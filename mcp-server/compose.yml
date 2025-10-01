@@ -5,6 +5,8 @@ services:
     profiles: ["cpu","small-gpu"]
     volumes:
       - ./models:/models:ro
+    ports:
+      - "8081:8080"
 
   mcp:
     build:

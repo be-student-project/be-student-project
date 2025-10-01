@@ -5,7 +5,7 @@ from typing import AsyncIterator, Dict, List, Optional, Union, Literal, Any, Typ
 class ToolCall(TypedDict, total=False):
     id: str
     type: Literal["function"]
-    function: Dict[str, Any]  # {"name": str, "arguments": str(JSON)}
+    function: Dict[str, Any]
 
 class ChatMessage(TypedDict, total=False):
     role: Literal["system", "user", "assistant", "tool"]
