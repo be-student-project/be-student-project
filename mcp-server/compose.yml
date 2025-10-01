@@ -1,30 +1,20 @@
-version: "3.9"
 services:
-  mcp:
-    build: app
-    #image: mcp-server:edge
-    restart: unless-stopped
-    environment:
-      PROVIDER: ${PROVIDER:-llamacpp}
-      MODEL: ${MODEL:-/models/llama3.1-8b-q4_k_m.gguf}
-      RUNTIME_URL: ${RUNTIME_URL:-http://runtime:8080}
-    ports: ["8080:8080"]
-    read_only: true
-    tmpfs: ["/tmp:size=64m,mode=1777"]
-    security_opt:
-      - no-new-privileges:true
-    cap_drop: ["ALL"]
-    depends_on: [runtime]
-
   runtime:
     image: ghcr.io/ggerganov/llama.cpp:server
-    command: [
-      "--model","/models/llama3.1-8b-q4_k_m.gguf",
-      "--port","8080","--ctx-size","8192","--parallel","2"
-    ]
-    profiles: ["cpu", "small-gpu"]
+    command: ["--model","/models/Qwen3-8B-Q4_K_M.gguf","--port","8080","--ctx-size","8192","--parallel","2"]
+    profiles: ["cpu","small-gpu"]
     volumes:
       - ./models:/models:ro
-    read_only: true
-    tmpfs: ["/tmp:size=64m,mode=1777"]
-    cap_drop: ["ALL"]
+
+  mcp:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    environment:
+      PROVIDER: llamacpp
+      MODEL: /models/Qwen3-8B-Q4_K_M.gguf
+      RUNTIME_URL: http://runtime:8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      - runtime

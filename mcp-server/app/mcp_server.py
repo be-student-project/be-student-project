@@ -1,38 +1,61 @@
-from fastapi import FastAPI, WebSocket
-from typing import Dict, Any
-from pydantic import BaseModel, Field
+import asyncio, json, os, time, uuid
+from typing import Any, Dict
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, StreamingResponse, PlainTextResponse
+from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+from providers.factory import build_provider
 
 app = FastAPI()
+PROVIDER = None
 
-# Simple tool schema example
-class ReadFileArgs(BaseModel):
-    path: str = Field(..., pattern=r"^[\w./-]{1,256}$")
+REQ_COUNTER = Counter("http_requests_total","HTTP requests",["path","method","code"])
+LATENCY = Histogram("http_request_seconds","Request duration seconds",["path","method"])
 
-def read_file_tool(args: ReadFileArgs) -> Dict[str, Any]:
-    p = args.path
-    with open(p, "r", encoding="utf-8") as f:
-        return {"path": p, "content": f.read()[:200_000]}
+@app.on_event("startup")
+async def _startup():
+    global PROVIDER
+    PROVIDER = build_provider()
 
-TOOLS = {
-    "read_file": {
-        "schema": ReadFileArgs,
-        "handler": read_file_tool,
-        "description": "Read a small text file from allowed paths",
-    }
-}
+@app.get("/health")
+def health():
+    return {"status":"ok"}
 
-@app.websocket("/mcp")
-async def mcp_ws(ws: WebSocket):
-    await ws.accept()
+@app.get("/metrics")
+def metrics():
+    return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+def _request_id() -> str:
+    return uuid.uuid4().hex[:12]
+
+@app.post("/v1/chat/completions")
+async def chat_completions(req: Request):
+    t0 = time.perf_counter()
+    rid = _request_id()
+    payload: Dict[str, Any] = await req.json()
+    messages = payload.get("messages", [])
+    tools = payload.get("tools")
+    tool_choice = payload.get("tool_choice")
+    stream = bool(payload.get("stream", True))
+    extra = {k: v for k, v in payload.items()
+             if k not in {"messages","tools","tool_choice","model","stream"}}
+
+    async def stream_gen():
+        try:
+            async for chunk in PROVIDER.chat(messages, tools=tools, tool_choice=tool_choice, stream=True, **extra):
+                # chunk["sse"] already includes proper 'data: ...' lines from the runtime
+                yield chunk["sse"]
+        finally:
+            pass
+
     try:
-        while True:
-            req = await ws.receive_json()
-            # Minimal JSON‑RPC 2.0 style
-            if req.get("method") == "tools/call":
-                name = req["params"]["name"]
-                tool = TOOLS[name]
-                args = tool["schema"](**req["params"].get("arguments", {}))
-                result = tool["handler"](args)
-                await ws.send_json({"jsonrpc": "2.0", "id": req["id"], "result": result})
-    except Exception:
-        await ws.close()
+        if stream:
+            resp = StreamingResponse(stream_gen(), media_type="text/event-stream")
+            code = 200
+        else:
+            result = await PROVIDER.chat(messages, tools=tools, tool_choice=tool_choice, stream=False, **extra)
+            resp = JSONResponse(result)
+            code = 200
+        return resp
+    finally:
+        LATENCY.labels("/v1/chat/completions", "POST").observe(time.perf_counter() - t0)
+        REQ_COUNTER.labels("/v1/chat/completions","POST",str(200)).inc()
