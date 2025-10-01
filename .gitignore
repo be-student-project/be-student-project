@@ -417,5 +417,5 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
-#IntelliJ workspace.xml
-workspace.xml
+#JetBrains user settings
+.idea
