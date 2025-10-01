@@ -1,9 +1,9 @@
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN adduser --uid 10001 --disabled-password --gecos "" app && \
-    pip install --no-cache-dir fastapi uvicorn[standard] aiohttp pydantic prometheus-client
+RUN adduser --uid 10001 --disabled-password --gecos "" app
+RUN pip install --no-cache-dir fastapi uvicorn[standard] aiohttp pydantic prometheus-client
 WORKDIR /app
-COPY app /app
+COPY . /app
 USER 10001:10001
 # Read-only rootfs friendly: write to /tmp only
 ENV MPLCONFIGDIR=/tmp

@@ -1,8 +1,8 @@
 version: "3.9"
 services:
   mcp:
-    build: ./
-    image: mcp-server:edge
+    build: app
+    #image: mcp-server:edge
     restart: unless-stopped
     environment:
       PROVIDER: ${PROVIDER:-llamacpp}
@@ -28,29 +28,3 @@ services:
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]
     cap_drop: ["ALL"]
-
-  vllm:
-    image: vllm/vllm-openai:latest
-    profiles: ["big-gpu"]
-    runtime: nvidia
-    environment:
-      - NVIDIA_VISIBLE_DEVICES=all
-    command: ["--model","meta-llama/Llama-3.1-8B-Instruct","--port","8000","--tensor-parallel-size","1"]
-    ports: ["8000:8000"]
-    shm_size: "2g"
-
-  redis:
-    image: redis:7-alpine
-    profiles: ["with-cache"]
-    command: ["redis-server","--save","","--appendonly","no"]
-    read_only: true
-    tmpfs: ["/data:size=32m"]
-
-  qdrant:
-    image: qdrant/qdrant:latest
-    profiles: ["with-rag"]
-    volumes:
-      - ./qdrant:/qdrant/storage
-    environment: { QDRANT__SERVICE__GRPC_PORT: 6334 }
-    ulimits:
-      memlock: { soft: -1, hard: -1 }
