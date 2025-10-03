@@ -13,6 +13,7 @@ services:
     build:
       context: ./app
       dockerfile: Dockerfile
+      target: base
     environment:
       PROVIDER: llamacpp
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
@@ -27,3 +28,21 @@ services:
       timeout: 3s
       retries: 5
       start_period: 10s
+
+  db:
+    container_name: mysql_db
+    restart: always
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+      target: db
+    environment:
+      MYSQL_ROOT_PASSWORD: "${DB_PSW}"
+      MYSQL_DATABASE: "${DB_NAME}"
+    ports:
+      - "${DB_PORT}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+volumes:
+  mysql-data:
