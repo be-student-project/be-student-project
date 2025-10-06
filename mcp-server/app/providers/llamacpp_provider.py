@@ -36,7 +36,6 @@ class LlamaCppProvider(LlmProvider):
         session = aiohttp.ClientSession(timeout=self.timeout)
 
         if stream:
-            # IMPORTANT: return an async *generator object* (not a coroutine)
             async def _stream() -> AsyncIterator[bytes]:
                 buf_lines: list[bytes] = []
                 try:
