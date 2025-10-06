@@ -76,12 +76,14 @@ def handle_date(date : datetime) -> datetime:
     offset: timedelta = date.utcoffset()
     print(offset)
     # convert to expected format, excluding microseconds
+    date = datetime(date.year, date.month, date.day, date.hour, date.minute,
+                          date.second)
 
     if offset:
         #print(offset + datetime.now().astimezone().utcoffset())
-        date += datetime.now().astimezone().utcoffset()
+        date -= (offset - datetime.now().astimezone().utcoffset())
     else:
-        date += datetime.now().astimezone().utcoffset()
+        date -= datetime.now().astimezone().utcoffset()
     return date
 
 def date_within_range(date : datetime) -> bool:
@@ -112,13 +114,12 @@ def get_sensor_readings(sensor_id : int, start_date : datetime, end_date : datet
     if start_date > end_date:
         end_date = TIMESTAMP_MAX
 
-    #with engine.connect() as conn:
-    #    result = conn.execute(
-    #        select(readings).join_from(readings, sensors).
-    #        where(sensors.id == sensor_id)
-    #    # mappings converts rows to "readable" format
-    #    ).mappings().all()
-    #return __convert_sequence_to_python_types(result)
-
-get_sensor_readings(1, datetime.strptime("2020-11-01 01:00:00+07:00", DATE_FORMAT), datetime.strptime("2020-12-01 01:00:00-07:00", DATE_FORMAT))
-
+    with ENGINE.connect() as conn:
+        result = conn.execute(
+            select(readings).join_from(readings, sensors).
+            where(sensors.id == sensor_id).
+            where(readings.date >= start_date).
+            where(readings.date <= end_date)
+        # mappings converts rows to "readable" format
+        ).mappings().all()
+    return __convert_sequence_to_python_types(result)
