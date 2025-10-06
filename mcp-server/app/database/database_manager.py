@@ -71,6 +71,17 @@ def get_all_sensor_readings(sensor_id : int) -> list:
 #assert l[0].__class__ == dict
 #print(l)
 
+
+
+# maybe more robust handling? currently null is converted to TIMESTAMP_MIN or TIMESTAMP_MAX
+def handle_date_string(date_str : str) -> datetime:
+    date : datetime | None = None
+    try:
+        date = datetime.strptime(date_str, DATE_FORMAT)
+    finally:
+        return date
+
+
 def handle_date(date : datetime) -> datetime:
     # save utc offset (if exists) before removing. mysql does not take time zone
     offset: timedelta = date.utcoffset()
@@ -90,7 +101,10 @@ def date_within_range(date : datetime) -> bool:
     else:
         return True
 
-def get_sensor_readings(sensor_id : int, start_date : datetime, end_date : datetime) -> list:
+def get_sensor_readings(sensor_id : int, start_date_str : str, end_date_str : str) -> list:
+    start_date : datetime = handle_date_string(start_date_str)
+    end_date : datetime = handle_date_string(end_date_str)
+
     if not start_date:
         start_date = TIMESTAMP_MIN
     else:
