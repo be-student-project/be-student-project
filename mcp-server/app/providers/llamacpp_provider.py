@@ -1,6 +1,9 @@
+from typing import AsyncIterator, Dict, Any, List, Union
+
 import aiohttp
-from typing import AsyncIterator, Dict, Any, List, Optional, Union
+
 from .base import LlmProvider, ChatMessage, ChatResult
+
 
 class LlamaCppProvider(LlmProvider):
     def __init__(self, base_url: str, model: str, timeout: float = 120):

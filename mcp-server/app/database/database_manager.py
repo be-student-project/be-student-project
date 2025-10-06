@@ -1,7 +1,8 @@
 import os
+from datetime import datetime, timedelta
+
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, Sequence, RowMapping, URL, select
-from datetime import datetime, timedelta
 
 from entity import mock_sensors_tables
 
@@ -20,7 +21,7 @@ URL_OBJECT = URL.create(
 ENGINE = create_engine(URL_OBJECT, echo=True)
 
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S%z"
-# add 1 day to min and deduct 1 day from max to lazily account for time zone conversions
+# add 1 day to min and deduct 1 day from max to lazily account for timezone conversions
 TIMESTAMP_MIN = datetime(1970, 1, 2, 0, 0, 1)
 TIMESTAMP_MAX = datetime(2038, 1, 18, 3, 14, 7)
 
@@ -82,9 +83,7 @@ def handle_date_string(date_str : str) -> datetime:
         return date
 
 
-def handle_date(date : datetime) -> datetime:
-    # save utc offset (if exists) before removing. mysql does not take time zone
-    offset: timedelta = date.utcoffset()
+def handle_date(date : datetime, offset : timedelta) -> datetime:
     # convert to expected format, excluding microseconds
     date = datetime(date.year, date.month, date.day, date.hour, date.minute,
                           date.second)
@@ -105,11 +104,16 @@ def get_sensor_readings(sensor_id : int, start_date_str : str, end_date_str : st
     start_date : datetime = handle_date_string(start_date_str)
     end_date : datetime = handle_date_string(end_date_str)
 
+    start_date_tz : timedelta | None = None
+    end_date_tz : timedelta | None = None
+
     if not start_date:
         start_date = TIMESTAMP_MIN
     else:
-        # can't compare naive and aware (time zone) datetimes, need to convert first
-        start_date = handle_date(start_date)
+        # save offset before removing from datetime. mysql does not take timezone
+        start_date_tz = start_date.utcoffset()
+        # can't compare naive and aware (timezone) datetimes, need to convert first
+        start_date = handle_date(start_date, start_date_tz)
         if not date_within_range(start_date):
             start_date = TIMESTAMP_MIN
         print (start_date)
@@ -117,14 +121,21 @@ def get_sensor_readings(sensor_id : int, start_date_str : str, end_date_str : st
     if not end_date:
         end_date = TIMESTAMP_MAX
     else:
-        # can't compare naive and aware (time zone) datetimes, need to convert first
-        end_date = handle_date(end_date)
+        # save offset before removing from datetime. mysql does not take timezone
+        end_date_tz = end_date.utcoffset()
+        # can't compare naive and aware (timezone) datetimes, need to convert first
+        end_date = handle_date(end_date, end_date_tz)
         if not date_within_range(end_date):
             end_date = TIMESTAMP_MAX
         print(end_date)
 
+    # TODO: add better error response?
+    if start_date_tz != end_date_tz:
+        return None
+
     if start_date > end_date:
         end_date = TIMESTAMP_MAX
+
 
     with ENGINE.connect() as conn:
         result = conn.execute(
@@ -134,6 +145,14 @@ def get_sensor_readings(sensor_id : int, start_date_str : str, end_date_str : st
             where(readings.date <= end_date)
         # mappings converts rows to "readable" format
         ).mappings().all()
-        # TODO: convert result datetimes back to input time zone
-    return __convert_sequence_to_python_types(result)
+        converted_result : list[dict] = __convert_sequence_to_python_types(result)
+
+        # convert back to input timezone
+        if start_date_tz:
+            offset : timedelta = (start_date_tz - datetime.now().astimezone().utcoffset())
+            for r in converted_result:
+                # TODO: hardcoded, fix
+                r['date'] += offset
+
+    return converted_result
 

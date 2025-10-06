@@ -417,5 +417,8 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
-#JetBrains user settings
+# JetBrains user settings
 .idea
+
+# Large model files
+models/

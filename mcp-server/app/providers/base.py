@@ -1,6 +1,8 @@
 from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from typing import AsyncIterator, Dict, List, Optional, Union, Literal, Any, TypedDict
+
 
 class ToolCall(TypedDict, total=False):
     id: str
