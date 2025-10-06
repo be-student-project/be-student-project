@@ -134,5 +134,6 @@ def get_sensor_readings(sensor_id : int, start_date_str : str, end_date_str : st
             where(readings.date <= end_date)
         # mappings converts rows to "readable" format
         ).mappings().all()
+        # TODO: convert result datetimes back to input time zone
     return __convert_sequence_to_python_types(result)
 
