@@ -74,13 +74,11 @@ def get_all_sensor_readings(sensor_id : int) -> list:
 def handle_date(date : datetime) -> datetime:
     # save utc offset (if exists) before removing. mysql does not take time zone
     offset: timedelta = date.utcoffset()
-    print(offset)
     # convert to expected format, excluding microseconds
     date = datetime(date.year, date.month, date.day, date.hour, date.minute,
                           date.second)
 
     if offset:
-        #print(offset + datetime.now().astimezone().utcoffset())
         date -= (offset - datetime.now().astimezone().utcoffset())
     else:
         date -= datetime.now().astimezone().utcoffset()
@@ -123,3 +121,4 @@ def get_sensor_readings(sensor_id : int, start_date : datetime, end_date : datet
         # mappings converts rows to "readable" format
         ).mappings().all()
     return __convert_sequence_to_python_types(result)
+
