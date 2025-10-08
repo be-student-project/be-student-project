@@ -20,10 +20,14 @@ URL_OBJECT = URL.create(
 # echo prints logs to the terminal
 ENGINE = create_engine(URL_OBJECT, echo=True)
 
+# '%z' follows this format: '±HHMM[SS[.ffffff]]'
+# can optionally take ':' as separator, e.g '+03:00'.
+# full format: YYYY-mm-dd [HH:MM:SS±HHMM[SS[.ffffff]]]
+# symbols within brackets are optional
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S%z"
 # add 1 day to min and deduct 1 day from max to lazily account for timezone conversions
-TIMESTAMP_MIN = datetime(1970, 1, 2, 0, 0, 1)
-TIMESTAMP_MAX = datetime(2038, 1, 18, 3, 14, 7)
+TIMESTAMP_MIN = datetime.strptime("1970-01-02 00:00:01+00:00", DATE_FORMAT)
+TIMESTAMP_MAX = datetime.strptime("2038-01-18 03:14:07+00:00", DATE_FORMAT)
 
 sensors = mock_sensors_tables.MockSensors
 readings = mock_sensors_tables.MockSensorReadings
@@ -82,24 +86,14 @@ def handle_date_string(date_str : str) -> datetime:
     finally:
         return date
 
-
-def handle_date(date : datetime, offset : timedelta) -> datetime:
-    # convert to expected format, excluding microseconds
-    date = datetime(date.year, date.month, date.day, date.hour, date.minute,
-                          date.second)
-
-    if offset:
-        date -= (offset - datetime.now().astimezone().utcoffset())
-    else:
-        date -= datetime.now().astimezone().utcoffset()
-    return date
-
-def date_within_range(date : datetime) -> bool:
+def is_within_timestamp_range(date : datetime) -> bool:
     if date < TIMESTAMP_MIN or date > TIMESTAMP_MAX:
         return False
     else:
         return True
 
+# function will return results in the server's timezone if input is null or missing time zone.
+# returns null only if start and end timezones don't match
 def get_sensor_readings(sensor_id : int, start_date_str : str, end_date_str : str) -> list:
     start_date : datetime = handle_date_string(start_date_str)
     end_date : datetime = handle_date_string(end_date_str)
@@ -107,31 +101,44 @@ def get_sensor_readings(sensor_id : int, start_date_str : str, end_date_str : st
     start_date_tz : timedelta | None = None
     end_date_tz : timedelta | None = None
 
+    tz_to_add_to_result : timedelta | None = None
+
+    # bools used to identify whether start or end dates are going to be replaced by defaults
+    is_start_date_null : bool = False
+    is_end_date_null : bool = False
+
     if not start_date:
-        start_date = TIMESTAMP_MIN
+        is_start_date_null = True
     else:
-        # save offset before removing from datetime. mysql does not take timezone
         start_date_tz = start_date.utcoffset()
-        # can't compare naive and aware (timezone) datetimes, need to convert first
-        start_date = handle_date(start_date, start_date_tz)
-        if not date_within_range(start_date):
-            start_date = TIMESTAMP_MIN
-        print (start_date)
+        if not is_within_timestamp_range(start_date):
+            is_start_date_null = True
 
     if not end_date:
-        end_date = TIMESTAMP_MAX
+        is_end_date_null = True
     else:
-        # save offset before removing from datetime. mysql does not take timezone
         end_date_tz = end_date.utcoffset()
-        # can't compare naive and aware (timezone) datetimes, need to convert first
-        end_date = handle_date(end_date, end_date_tz)
-        if not date_within_range(end_date):
-            end_date = TIMESTAMP_MAX
-        print(end_date)
+        if not is_within_timestamp_range(end_date):
+            is_end_date_null = True
 
-    # TODO: add better error response?
+    # add better error response?
     if start_date_tz != end_date_tz:
         return None
+
+    # these conditions set default values and determine which timezone to send the results back in
+    if is_start_date_null or is_end_date_null:
+        if is_start_date_null and is_end_date_null:
+            start_date = TIMESTAMP_MIN
+            end_date = TIMESTAMP_MAX
+        elif is_end_date_null:
+            end_date = TIMESTAMP_MAX
+            tz_to_add_to_result = start_date_tz
+        else:
+            start_date = TIMESTAMP_MIN
+            tz_to_add_to_result = end_date_tz
+    else:
+        # only need to look at one
+        tz_to_add_to_result = start_date_tz
 
     if start_date > end_date:
         end_date = TIMESTAMP_MAX
@@ -147,12 +154,12 @@ def get_sensor_readings(sensor_id : int, start_date_str : str, end_date_str : st
         ).mappings().all()
         converted_result : list[dict] = __convert_sequence_to_python_types(result)
 
-        # convert back to input timezone
-        if start_date_tz:
-            offset : timedelta = (start_date_tz - datetime.now().astimezone().utcoffset())
+        # convert back to input timezone. hardcoded, fix?
+        if tz_to_add_to_result:
             for r in converted_result:
-                # TODO: hardcoded, fix
-                r['date'] += offset
+                r['date'] += (tz_to_add_to_result - datetime.now().astimezone().utcoffset())
 
     return converted_result
+
+#print(get_sensor_readings(1, "2020-01-01 00:00:00+03:00", "2025-10-07 03:14:07"))
 
