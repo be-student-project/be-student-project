@@ -62,20 +62,6 @@ def get_sensor(sensor_id : int) -> dict:
 
 #assert get_sensor(1).__class__ == dict
 
-def get_all_sensor_readings(sensor_id : int) -> list:
-    with ENGINE.connect() as conn:
-        result = conn.execute(
-            select(readings).join_from(readings, sensors).
-            where(sensors.id == sensor_id)
-        # mappings converts rows to "readable" format
-        ).mappings().all()
-    return __convert_sequence_to_python_types(result)
-
-#l = get_sensor_readings(1)
-#assert l.__class__ == list
-#assert l[0].__class__ == dict
-#print(l)
-
 
 
 # maybe more robust handling? currently null is converted to TIMESTAMP_MIN or TIMESTAMP_MAX
