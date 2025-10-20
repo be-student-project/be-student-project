@@ -48,8 +48,10 @@ def make_windows(X: np.ndarray, seq_len: int) -> np.ndarray:
     N = max(0, T - seq_len + 1)
     if N == 0:
         return np.empty((0, seq_len, F), dtype=X.dtype)
-    out = np.lib.stride_tricks.sliding_window_view(X, (seq_len, F))[:,0,0,:]
-    return out  # shape (N, seq_len, F)
+
+    out = np.lib.stride_tricks.sliding_window_view(X, (seq_len, F))[:, 0, :, :]
+    assert out.shape == (N, seq_len, F), f"Unexpected window shape {out.shape}, expected {(N, seq_len, F)}"
+    return out
 
 def synth_dataset(n_steps: int, seq_len: int, val_frac: float = 0.1, seed: int = 42) -> Tuple[np.ndarray, np.ndarray]:
     X = synth_normal_series(n_steps=n_steps, seed=seed)

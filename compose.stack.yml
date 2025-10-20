@@ -1,0 +1,39 @@
+services:
+  insight:
+    build:
+      context: ./insight-backend
+      dockerfile: Dockerfile
+    environment:
+      EXPLAIN_PROVIDER: mcp
+      MCP_BASE_URL: http://mcp:8090
+      OPCUA_ENDPOINT: opc.tcp://opc-sim:4840/freeopcua/server/
+      OPCUA_NS_INDEX: 2
+      OPCUA_EQUIPMENT: Equipment_1,Equipment_2,Equipment_3
+      OPCUA_POLL_INTERVAL: 1.0
+    depends_on:
+      - mcp
+      - opc-sim
+    ports:
+      - "8088:8088"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8088/status"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
+  opc-sim:
+    build:
+      context: ./simulator
+      dockerfile: Dockerfile
+    environment:
+      EQUIP: 3
+      INTERVAL: 1.0
+    ports:
+      - "4840:4840"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4840/"]
+      interval: 30s
+      timeout: 2s
+      retries: 3
+      start_period: 5s

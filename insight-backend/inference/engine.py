@@ -29,7 +29,6 @@ class AnomalyEngine:
         self.model.load_state_dict(torch.load(PATHS.models / "lstm_ae.pt", map_location=self.device))
         self.model.eval()
 
-        # streaming buffer per equipment
         self.buffers: dict[str, deque] = {}
 
     def _scale(self, x: np.ndarray) -> np.ndarray:

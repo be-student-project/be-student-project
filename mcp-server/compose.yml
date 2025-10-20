@@ -2,11 +2,11 @@ services:
   runtime:
     container_name: mcp_runtime
     image: ghcr.io/ggerganov/llama.cpp:server
-    command: ["--model","/models/Qwen3-8B-Q4_K_M.gguf","--port","8080","--ctx-size","8192","--parallel","2"]
+    command: ["--model","/models/Qwen3-8B-Q4_K_M.gguf","--port","8090","--ctx-size","8192","--parallel","2"]
     volumes:
       - ./models:/models:ro
     ports:
-      - "8081:8080"
+      - "8091:8090"
 
   mcp:
     container_name: mcp_server
@@ -17,13 +17,13 @@ services:
     environment:
       PROVIDER: llamacpp
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
-      RUNTIME_URL: http://runtime:8080
+      RUNTIME_URL: http://runtime:8090
     ports:
-      - "8080:8080"
+      - "8090:8090"
     depends_on:
       - runtime
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8080/health',timeout=2).getcode()==200 else sys.exit(1)"]
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8090/health',timeout=2).getcode()==200 else sys.exit(1)"]
       interval: 10s
       timeout: 3s
       retries: 5

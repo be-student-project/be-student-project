@@ -1,116 +1,166 @@
-# opcua_client/streamer.py
 from __future__ import annotations
-import asyncio
-import json
-import time
-from typing import Dict, List, Callable, Awaitable, Optional
-
-from opcua import Client
+import asyncio, json, time
+from typing import Dict, List, Callable, Awaitable, Optional, Tuple
+from opcua import Client, ua
 from inference.engine import AnomalyEngine
-from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX, OPCUA_EQUIPMENT, OPCUA_POLL_INTERVAL, EXPLAIN_PROVIDER
+from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX, OPCUA_EQUIPMENT, EXPLAIN_PROVIDER
 from explanation.templates import explain as template_explain
 from explanation.mcp_client import generate_explanation_async
 
 FEATURES = ["Temperature","Pressure","Torque","Humidity","Voltage","Watts"]
 
+class _SubHandler(object):
+    """
+    FreeOpcUa subscription handler. Called from a background thread by the client.
+    We forward events into the asyncio loop via a thread-safe queue.
+    """
+    def __init__(self, node_map: Dict[str, Tuple[str,str]], put_fn):
+        # nodeid_str -> (equipment_id, feature)
+        self.node_map = node_map
+        self.put = put_fn
+
+    def datachange_notification(self, node, val, data):
+        try:
+            key = node.nodeid.to_string()
+            equip, feat = self.node_map.get(key, (None, None))
+            if equip is None:
+                return
+            # push into asyncio queue (type: "sample-update")
+            self.put({
+                "type": "sample-update",
+                "equipment_id": equip,
+                "feature": feat,
+                "value": float(val),
+                "ts": time.time(),
+            })
+        except Exception:
+            # swallow handler errors to keep subscription alive
+            pass
+
 class Streamer:
     """
-    Polls OPC UA values -> scores -> publishes events to subscribers.
-    Subscribers are async callables that accept a dict event.
+    Subscription-based streamer:
+      - connects to OPC UA
+      - subscribes to all feature nodes for configured equipments
+      - maintains last-known values
+      - every update computes a full sample and scores it
+      - publishes score events; if anomalous, fetch explanation (MCP or template)
     """
     def __init__(self, engine: AnomalyEngine):
         self.engine = engine
         self.client: Optional[Client] = None
-        self._task: Optional[asyncio.Task] = None
-        self._subs: set[Callable[[dict], Awaitable[None]]] = set()
-        self._running = asyncio.Event()
+        self.sub = None
+        self._subsinks: set[Callable[[dict], Awaitable[None]]] = set()
+        self._run_task: Optional[asyncio.Task] = None
+        self._queue: asyncio.Queue = asyncio.Queue()
+        self._running = False
+        # state
+        self._last: Dict[str, Dict[str, float]] = {eq: {f: 0.0 for f in FEATURES} for eq in OPCUA_EQUIPMENT}
+        self._node_map: Dict[str, Tuple[str,str]] = {}  # nodeid_str -> (equipment, feature)
+
+    def subscribe(self, fn: Callable[[dict], Awaitable[None]]) -> None:
+        self._subsinks.add(fn)
+    def unsubscribe(self, fn: Callable[[dict], Awaitable[None]]) -> None:
+        self._subsinks.discard(fn)
 
     async def start(self):
-        self._running.set()
-        self._task = asyncio.create_task(self._run(), name="opcua-streamer")
+        self._running = True
+        await self._connect_and_subscribe()
+        self._run_task = asyncio.create_task(self._drain_loop(), name="opcua-subscriber")
 
     async def stop(self):
-        self._running.clear()
-        if self._task:
-            await self._task
-            self._task = None
-        if self.client:
-            try:
+        self._running = False
+        if self._run_task:
+            self._run_task.cancel()
+            try: await self._run_task
+            except: pass
+            self._run_task = None
+        try:
+            if self.sub:
+                self.sub.delete()
+        except Exception:
+            pass
+        try:
+            if self.client:
                 self.client.disconnect()
-            except Exception:
-                pass
-            self.client = None
-
-    def subscribe(self, fn: Callable[[dict], Awaitable[None]]):
-        self._subs.add(fn)
-    def unsubscribe(self, fn: Callable[[dict], Awaitable[None]]):
-        self._subs.discard(fn)
+        except Exception:
+            pass
+        self.client = None
 
     async def _publish(self, ev: dict):
-        coros = [sub(ev) for sub in list(self._subs)]
-        if coros:
-            await asyncio.gather(*coros, return_exceptions=True)
+        if self._subsinks:
+            await asyncio.gather(*(sink(ev) for sink in list(self._subsinks)), return_exceptions=True)
 
-    def _connect(self):
-        c = Client(OPCUA_ENDPOINT)
-        c.connect()
-        return c
+    async def _drain_loop(self):
+        while self._running:
+            msg = await self._queue.get()
+            if msg.get("type") != "sample-update":
+                continue
+            equip = msg["equipment_id"]
+            feat  = msg["feature"]
+            val   = msg["value"]
+            self._last[equip][feat] = val
 
-    def _read_equipment_snapshot(self, equipment: str) -> Dict[str, float]:
+            # build a full sample using last-known values
+            snap = dict(self._last[equip])
+            res = self.engine.score_stream_sample(equip, snap)
+            if not res.get("ready"):
+                continue
+
+            event = {
+                "type": "score",
+                "equipment_id": equip,
+                "anomaly": res["anomaly"],
+                "score": res["score"],
+                "threshold": res["threshold"],
+                "per_feature": res["per_feature"],
+                "recent": snap,
+                "ts": time.time()
+            }
+
+            if res["anomaly"]:
+                try:
+                    if EXPLAIN_PROVIDER == "mcp":
+                        txt = await generate_explanation_async(equip, res["per_feature"], res["score"], res["threshold"], snap)
+                        event["explanation"] = txt
+                    else:
+                        event["explanation"] = template_explain(equip, res["per_feature"], res["score"], res["threshold"], snap)["message"]
+                except Exception as e:
+                    fallback = template_explain(equip, res["per_feature"], res["score"], res["threshold"], snap)["message"]
+                    event["explanation"] = f"Explanation error: {e}; fallback: {fallback}"
+
+            await self._publish(event)
+
+    async def _connect_and_subscribe(self):
+        loop = asyncio.get_running_loop()
+        # do blocking OPC UA setup in a thread
+        await asyncio.to_thread(self._blocking_setup, loop)
+
+    def _blocking_setup(self, loop: asyncio.AbstractEventLoop):
+        self.client = Client(OPCUA_ENDPOINT)
+        self.client.connect()
+
         root = self.client.get_root_node()
-        # Objects -> SimulatedData -> Equipment_X -> var
-        sim = root.get_child([f"0:Objects", f"{OPCUA_NS_INDEX}:SimulatedData", f"{OPCUA_NS_INDEX}:{equipment}"])
-        vals: Dict[str, float] = {}
-        for f in FEATURES:
-            node = sim.get_child([f"{OPCUA_NS_INDEX}:{f}"])
-            vals[f] = float(node.get_value())
-        return vals
+        # Objects -> SimulatedData -> Equipment_X -> variables
+        sim = root.get_child([f"0:Objects", f"{OPCUA_NS_INDEX}:SimulatedData"])
+        nodes_to_monitor = []
 
-    async def _run(self):
-        # connect
-        self.client = self._connect()
-        try:
-            while self._running.is_set():
-                t0 = time.monotonic()
-                for equip in OPCUA_EQUIPMENT:
-                    snap = self._read_equipment_snapshot(equip)
-                    res = self.engine.score_stream_sample(equip, snap)
-                    if not res.get("ready"):
-                        continue
+        # initial read + map
+        for equip in OPCUA_EQUIPMENT:
+            eqnode = sim.get_child([f"{OPCUA_NS_INDEX}:{equip}"])
+            for f in FEATURES:
+                vnode = eqnode.get_child([f"{OPCUA_NS_INDEX}:{f}"])
+                nodeid_str = vnode.nodeid.to_string()
+                self._node_map[nodeid_str] = (equip, f)
+                # seed last-known values
+                try:
+                    self._last[equip][f] = float(vnode.get_value())
+                except Exception:
+                    pass
+                nodes_to_monitor.append(vnode)
 
-                    event = {
-                        "type": "score",
-                        "equipment_id": equip,
-                        "anomaly": res["anomaly"],
-                        "score": res["score"],
-                        "threshold": res["threshold"],
-                        "per_feature": res["per_feature"],
-                        "recent": snap,
-                        "ts": time.time()
-                    }
-
-                    # If anomalous, enrich with explanation
-                    if res["anomaly"]:
-                        try:
-                            if EXPLAIN_PROVIDER == "mcp":
-                                txt = await generate_explanation_async(
-                                    equip, res["per_feature"], res["score"], res["threshold"], snap
-                                )
-                                event["explanation"] = txt
-                            else:
-                                # deterministic templates fallback
-                                message = template_explain(equip, res["per_feature"], res["score"], res["threshold"], snap)
-                                event["explanation"] = message["message"]
-                        except Exception as e:
-                            event["explanation"] = f"Explanation error: {e}"
-
-                    await self._publish(event)
-
-                # pacing
-                dt = time.monotonic() - t0
-                await asyncio.sleep(max(0.0, OPCUA_POLL_INTERVAL - dt))
-        finally:
-            try:
-                self.client.disconnect()
-            except Exception:
-                pass
+        # create subscription (publishing interval in ms)
+        handler = _SubHandler(self._node_map, put_fn=lambda ev: loop.call_soon_threadsafe(self._queue.put_nowait, ev))
+        self.sub = self.client.create_subscription(250, handler)  # ~4Hz, adjust as you wish
+        for n in nodes_to_monitor:
+            self.sub.subscribe_data_change(n)

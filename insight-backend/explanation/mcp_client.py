@@ -1,8 +1,8 @@
-import asyncio
 import json
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Optional, AsyncIterator
 
 import httpx
+from httpx import HTTPStatusError, RequestError, ReadTimeout, ConnectTimeout
 
 from config import MCP_BASE_URL, MCP_MODEL
 
@@ -26,23 +26,55 @@ def _build_messages(equipment_id: str, per_feature: Dict[str, float], score: flo
     }
     return [{"role": "system", "content": _SYSTEM_PROMPT}, user]
 
-async def generate_explanation_async(equipment_id: str, per_feature: Dict[str, float], score: float, threshold: float, recent: Optional[Dict[str, float]] = None) -> str:
-    """
-    Calls your MCP gateway -> llama.cpp (/v1/chat/completions). Non-streaming for simplicity.
-    """
+async def generate_explanation_async(
+    equipment_id: str,
+    per_feature: Dict[str, float],
+    score: float,
+    threshold: float,
+    recent: Optional[Dict[str, float]] = None
+) -> str:
+    """Non-streaming convenience used by the anomaly poller."""
     url = f"{MCP_BASE_URL.rstrip('/')}/v1/chat/completions"
     payload = {
         "model": MCP_MODEL,
         "messages": _build_messages(equipment_id, per_feature, score, threshold, recent),
         "stream": False
     }
-
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        r = await client.post(url, json=payload)
-        r.raise_for_status()
-        data = r.json()
-        # OpenAI-compatible: choices[0].message.content
-        try:
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, read=30.0, connect=10.0)) as client:
+            r = await client.post(url, json=payload)
+            r.raise_for_status()
+            data = r.json()
             return data["choices"][0]["message"]["content"]
-        except Exception:
-            return f"Explanation unavailable (unexpected response): {data}"
+    except (ConnectTimeout, ReadTimeout) as e:
+        raise RuntimeError(f"MCP timeout: {e.__class__.__name__}") from e
+    except HTTPStatusError as e:
+        body = (e.response.text or "")[:1000]
+        raise RuntimeError(f"MCP HTTP {e.response.status_code}: {body}") from e
+    except RequestError as e:
+        raise RuntimeError(f"MCP request error: {e}") from e
+    except Exception as e:
+        raise RuntimeError(f"MCP unexpected error: {e}") from e
+
+async def stream_explanation_sse(
+    equipment_id: str,
+    per_feature: Dict[str, float],
+    score: float,
+    threshold: float,
+    recent: Optional[Dict[str, float]] = None
+) -> AsyncIterator[bytes]:
+    """
+    SSE relay: open MCP streaming and pass its SSE bytes through unchanged.
+    """
+    url = f"{MCP_BASE_URL.rstrip('/')}/v1/chat/completions"
+    payload = {
+        "model": MCP_MODEL,
+        "messages": _build_messages(equipment_id, per_feature, score, threshold, recent),
+        "stream": True
+    }
+    async with httpx.AsyncClient(timeout=None) as client:
+        async with client.stream("POST", url, json=payload) as resp:
+            resp.raise_for_status()
+            async for chunk in resp.aiter_raw():
+                if chunk:
+                    yield chunk

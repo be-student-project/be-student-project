@@ -1,6 +1,6 @@
-# api/server.py
 import asyncio
 import json
+import base64
 from typing import List, Dict, Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -10,16 +10,19 @@ from pydantic import BaseModel, Field
 from config import FEATURES, EXPLAIN_PROVIDER
 from inference.engine import AnomalyEngine
 from explanation.templates import explain as template_explain
-from explanation.mcp_client import generate_explanation_async
+from explanation.mcp_client import generate_explanation_async, stream_explanation_sse
 from opcua_client.streamer import Streamer
 
-app = FastAPI(title="Insight Backend", version="0.2.0",
-              description="Live anomaly streaming (SSE/WS) + LLM explanations (local MCP)")
+app = FastAPI(
+    title="Insight Backend",
+    version="0.2.1",
+    description="Live anomaly streaming (SSE/WS) + LLM explanations (local MCP)"
+)
 
 ENGINE = AnomalyEngine()
 STREAMER = Streamer(ENGINE)
 
-# ---------- Pydantic models ----------
+# ---------- Pydantic models (define BEFORE using them) ----------
 class DetectRequest(BaseModel):
     equipment_id: str = Field(..., examples=["Equipment_1"])
     features: List[str] = Field(default=FEATURES, description="Feature order used in samples")
@@ -40,10 +43,13 @@ class ExplainRequest(BaseModel):
     threshold: float
     recent: Optional[Dict[str, float]] = None
 
+class ExplainStreamRequest(ExplainRequest):
+    """Identical payload to ExplainRequest, used for the streaming endpoint."""
+    pass
+
 # ---------- Lifespan: start/stop background streamer ----------
 @app.on_event("startup")
 async def _startup():
-    # attach SSE/WS broadcast sinks
     STREAMER.subscribe(_broadcast_event)
     await STREAMER.start()
 
@@ -58,13 +64,13 @@ _heartbeat_interval = 15.0
 
 async def _broadcast_event(ev: dict):
     data = f"data: {json.dumps(ev, separators=(',',':'))}\n\n"
+    # SSE
     for q in list(_sse_subscribers):
         try:
             q.put_nowait(data)
         except Exception:
             _sse_subscribers.discard(q)
-
-    # best-effort WS broadcast
+    # WebSocket
     dead: list[WebSocket] = []
     for ws in list(_ws_subscribers):
         try:
@@ -101,17 +107,18 @@ def detect(req: DetectRequest):
 @app.post("/explain")
 async def explain_endpoint(req: ExplainRequest):
     if EXPLAIN_PROVIDER == "mcp":
-        txt = await generate_explanation_async(req.equipment_id, req.per_feature, req.score, req.threshold, req.recent)
+        txt = await generate_explanation_async(
+            req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
+        )
         return {"equipment_id": req.equipment_id, "message": txt}
     else:
-        return template_explain(req.equipment_id, req.per_feature, req.score, req.threshold, req.recent)
+        return template_explain(
+            req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
+        )
 
-# ---------- SSE ----------
+# ---------- SSE: anomaly event stream ----------
 @app.get("/stream/sse")
 async def stream_sse():
-    """
-    Server-Sent Events endpoint. Each connect gets its own queue.
-    """
     q: asyncio.Queue[str] = asyncio.Queue(maxsize=100)
     _sse_subscribers.add(q)
 
@@ -119,12 +126,12 @@ async def stream_sse():
         try:
             # initial hello
             yield "event: hello\ndata: {\"ok\":true}\n\n"
-            # heartbeat loop
+            # heartbeat
             async def heartbeat():
                 while True:
                     await asyncio.sleep(_heartbeat_interval)
                     try:
-                        q.put_nowait(": keep-alive\n\n")  # comment frame
+                        q.put_nowait(": keep-alive\n\n")
                     except Exception:
                         break
             hb_task = asyncio.create_task(heartbeat())
@@ -142,17 +149,84 @@ async def stream_sse():
     }
     return StreamingResponse(event_gen(), headers=headers)
 
-# ---------- WebSocket ----------
+# ---------- WebSocket: anomaly event stream ----------
 @app.websocket("/stream/ws")
 async def stream_ws(ws: WebSocket):
     await ws.accept()
     _ws_subscribers.add(ws)
     try:
-        # echo ping/pong or ignore messages
         while True:
             try:
-                await ws.receive_text()
+                await ws.receive_text()  # no-op; keeps connection open
             except WebSocketDisconnect:
                 break
     finally:
         _ws_subscribers.discard(ws)
+
+# ---------- SSE: explanation stream relay ----------
+@app.post("/explain/stream")
+async def explain_stream(req: ExplainStreamRequest):
+    """
+    SSE relay of MCP streaming completions.
+    - Content-Type: text/event-stream
+    - Body: { equipment_id, per_feature, score, threshold, recent? }
+    """
+    headers = {
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+        "Content-Type": "text/event-stream",
+    }
+
+    # Template fallback: one-shot SSE
+    if EXPLAIN_PROVIDER != "mcp":
+        async def _oneshot():
+            msg = template_explain(
+                req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
+            )["message"]
+            yield f"data: {json.dumps({'content': msg})}\n\n".encode("utf-8")
+        return StreamingResponse(_oneshot(), headers=headers)
+
+    # MCP relay: forward raw SSE chunks
+    async def _relay():
+        async for chunk in stream_explanation_sse(
+            req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
+        ):
+            if chunk:
+                yield chunk
+
+    return StreamingResponse(_relay(), headers=headers)
+
+def _b64json_decode(s: str) -> dict:
+    if not s: return {}
+    # pad and decode
+    pad = '=' * (-len(s) % 4)
+    return json.loads(base64.urlsafe_b64decode(s + pad).decode("utf-8"))
+
+@app.get("/explain/stream/get")
+async def explain_stream_get(
+    equipment_id: str,
+    score: float,
+    threshold: float,
+    pf: str,             # urlsafe base64(JSON per_feature)
+    rv: str | None = None  # urlsafe base64(JSON recent values)
+):
+    headers = {
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+        "Content-Type": "text/event-stream",
+    }
+    per_feature = _b64json_decode(pf)
+    recent = _b64json_decode(rv) if rv else None
+
+    if EXPLAIN_PROVIDER != "mcp":
+        async def _oneshot():
+            msg = template_explain(equipment_id, per_feature, score, threshold, recent)["message"]
+            yield f"data: {json.dumps({'content': msg})}\n\n".encode("utf-8")
+        return StreamingResponse(_oneshot(), headers=headers)
+
+    async def _relay():
+        async for chunk in stream_explanation_sse(equipment_id, per_feature, score, threshold, recent):
+            if chunk: yield chunk
+    return StreamingResponse(_relay(), headers=headers)
