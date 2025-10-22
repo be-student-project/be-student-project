@@ -2,7 +2,8 @@ import os
 from datetime import datetime, timedelta
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, Sequence, RowMapping, URL, select
+from sqlalchemy import create_engine, Sequence, RowMapping, URL, select, text
+from sqlalchemy.dialects.mssql import information_schema
 
 from entity import mock_sensors_tables
 
@@ -17,8 +18,39 @@ URL_OBJECT = URL.create(
     database=os.getenv("DB_NAME")
 )
 
+LLM_URL_OBJECT = URL_OBJECT.set(username=os.getenv("DB_LLM_USER")).set(password=os.getenv("DB_LLM_PSW"))
+
 # echo prints logs to the terminal
 ENGINE = create_engine(URL_OBJECT, echo=True)
+LLM_ENGINE = create_engine(LLM_URL_OBJECT, echo=True)
+
+# create read-only user for LLM; should only be used on startup but won't cause adverse behavior regardless
+def create_llm_database_user():
+    # transaction
+    with ENGINE.begin() as conn:
+        conn.execute(
+            text(f"CREATE USER IF NOT EXISTS "
+            f"'{os.getenv('DB_LLM_USER')}'@'{os.getenv('DB_HOST')}' IDENTIFIED BY '{os.getenv('DB_LLM_PSW')}'"))
+        # currently only gets permissions on specified db, not all dbs.
+        # should ignore if privileges already exist
+        conn.execute(text(f"GRANT SELECT ON {os.getenv('DB_NAME')}.* TO '{os.getenv('DB_LLM_USER')}'@'{os.getenv('DB_HOST')}'"))
+        # refresh privileges
+        conn.execute(text("FLUSH PRIVILEGES"))
+
+def fetch_db_schema_tables() -> list[dict]:
+    with LLM_ENGINE.connect() as conn:
+        result = conn.execute(
+            select(information_schema.columns).where(table_schema=os.getenv("DB_NAME")).
+            order_by(information_schema.tables.name).order_by(information_schema.tables.ordinal_position))
+    return __convert_sequence_to_python_types(result)
+
+def fetch_llm_db_login() -> dict:
+    return dict({"username": os.getenv("DB_LLM_USER"), "password": os.getenv("")})
+
+
+
+
+# only root database connections below
 
 # '%z' follows this format: '±HHMM[SS[.ffffff]]'
 # can optionally take ':' as separator, e.g '+03:00'.
@@ -32,13 +64,13 @@ TIMESTAMP_MAX = datetime.strptime("2038-01-18 03:14:07+00:00", DATE_FORMAT)
 sensors = mock_sensors_tables.MockSensors
 readings = mock_sensors_tables.MockSensorReadings
 
-def __convert_sequence_to_python_types(sequence : Sequence[RowMapping]) -> list:
+def __convert_sequence_to_python_types(sequence : Sequence[RowMapping]) -> list[dict]:
     l = [dict] * len(sequence)
     for i, r in enumerate(sequence):
         l[i] = dict(r)
     return l
 
-def get_all_sensors() -> list:
+def get_all_sensors() -> list[dict]:
     with ENGINE.connect() as conn:
         result = conn.execute(
             select(sensors)
