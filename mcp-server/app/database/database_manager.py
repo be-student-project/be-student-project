@@ -41,12 +41,15 @@ def fetch_db_schema_tables() -> list[dict]:
     with LLM_ENGINE.connect() as conn:
         result = conn.execute(
             select(information_schema.columns).where(table_schema=os.getenv("DB_NAME")).
-            order_by(information_schema.tables.name).order_by(information_schema.tables.ordinal_position))
+            order_by(information_schema.tables.name).order_by(information_schema.tables.ordinal_position)).all()
     return __convert_sequence_to_python_types(result)
 
-def fetch_llm_db_login() -> dict:
-    return dict({"username": os.getenv("DB_LLM_USER"), "password": os.getenv("")})
-
+def fetch_llm_db_login() -> list:
+    with LLM_ENGINE.connect() as conn:
+        result = conn.execute(text(f"SHOW GRANTS FOR CURRENT_USER")).all()
+    converted_result = __convert_sequence_to_python_types(result)
+    converted_result.append(dict({"database_url": LLM_URL_OBJECT}))
+    return converted_result
 
 
 

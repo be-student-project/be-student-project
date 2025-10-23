@@ -1,4 +1,4 @@
-FROM python:3.13.7-bookworm AS base
+FROM python:3.13.9-bookworm AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN adduser --uid 10001 --disabled-password --gecos "" app
 COPY requirements.txt /requirements.txt
