@@ -1,0 +1,239 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Root>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.INativeAPI, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Utilities.NativeAPIWinForms, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.INativeAPI, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Utilities.NativeAPI, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.Utilities.WindowThreadHelper, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Utilities.DispatcherThreadHelper, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.Security.SecurityMessageFilterBase, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Security.SecurityMessageFilter, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.Printer.IGdiWrapper, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Printer.GdiPrinter.GdiWrapperPC, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.MessageFilter.TouchToMouseMessageFilterBase, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.MessageFilter.TouchToMouseMessageFilter, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.MessageFilter.DelayMouseInputMessageFilterBase, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.MessageFilter.DelayMouseInputMessageFilter, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.MessageFilter.MessageFilterBase, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.MessageFilter.MessageFilter, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.MessageFilter.MessageFilter, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.MessageFilter.MessageFilterSimulation, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.MessageFilter.BeepMessageFilterBase, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.MessageFilter.BeepMessageFilter, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IKeyboardHelper, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Keyboard.KeyboardHelper, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.FilePath.IFilePathLogic, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.FileLogic.FilePathLogic, Common, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.Printer.ISerialPrinterCF, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Printer.SerialPrinter.SerialPrinterCF, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.Printer.IGdiPrinterCF, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Printer.GdiPrinter.GdiPrinterCF, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.Printer.IGdiWrapper, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Printer.GdiPrinter.GdiWrapperCE, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.Security.SecurityMessageFilterBase, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Security.SecurityMessageFilterCF, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IKeyboardHelper, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Keyboard.KeyboardHelperCF, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.FilePath.IFilePathLogic, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.FileLogic.FilePathLogicCF, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.INativeAPI, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Utilities.NativeAPICF, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.Utilities.WindowThreadHelper, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.Utilities.WinFormsThreadHelper, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.MessageFilter.BeepMessageFilterBase, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.MessageFilter.BeepMessageFilterCF, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.MessageFilter.DelayMouseInputMessageFilterBase, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.MessageFilter.DelayMouseInputMessageFilterCF, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Common.MessageFilter.MessageFilterBase, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Common.MessageFilter.MessageFilterCF, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.TouchListBox.ICheckBoxCell, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.TouchListBox.CheckBoxCell, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.TouchListBox.ITouchListBox, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.TouchListBox.TouchListBoxControl, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.TouchComboBox.ITouchComboBox, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.TouchComboBox.TouchComboBoxControl, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.Screen.Momentary.MessageFilters.KeyUpDownMessageFilterBase, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Screen.Momentary.MessageFilters.KeyUpDownMessageFilter, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.Screen.Momentary.MessageFilters.MouseUpDownMessageFilterBase, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Screen.Momentary.MessageFilters.MouseUpDownMessageFilter, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.RollerPanel.IRollerPanel, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.RollerPanel.RollerPanelControl, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.DateTimeRoller.IDateTimeRoller, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.DateTimeRoller.DateTimeRollerControl, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.DateTimePicker.IDateTimePicker, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.DateTimePicker.DateTimePickerControl, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IStringFormatProvider, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Controls.StringFormatProvider, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IInputTextBox, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Controls.InputTextBox, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.AnimatedLabel.IAnimatedLabel, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.AnimatedLabel.AnimatedLabelControl, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.ActionMenu.IActionMenu, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.ActionMenu.ActionMenuControl, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.TouchListBox.ICheckBoxCell, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.TouchListBox.CheckBoxCellCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.TouchListBox.ITouchListBox, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.TouchListBox.TouchListBoxControlCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.TouchComboBox.ITouchComboBox, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.TouchComboBox.TouchComboBoxControlCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.Screen.Momentary.MessageFilters.KeyUpDownMessageFilterBase, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Screen.Momentary.MessageFilters.KeyUpDownMessageFilterCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.Screen.Momentary.MessageFilters.MouseUpDownMessageFilterBase, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Screen.Momentary.MessageFilters.MouseUpDownMessageFilterCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IExceptionDialog, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Runtime.ExceptionDialog, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.RollerPanel.IRollerPanel, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.RollerPanel.RollerPanelControlCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IPdfViewer, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.PdfViewer.PdfViewerWestTekCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="ArmV7" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IPdfViewer, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.PdfViewer.PdfViewerCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="x86, ArmV4I" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IPdfViewer, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.PdfViewer.PdfViewerSim, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.Logic.IDatabaseViewerLogic, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Logic.DatabaseViewerLogic, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.DateTimeRoller.IDateTimeRoller, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.DateTimeRoller.DateTimeRollerControlCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.DateTimePicker.IDateTimePicker, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.DateTimePicker.DateTimePickerControlCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.AnimatedLabel.IAnimatedLabel, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.AnimatedLabel.AnimatedLabelControlCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IStringFormatProvider, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Controls.StringFormatProviderCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.IInputTextBox, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.Controls.InputTextBoxCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Controls.ActionMenu.IActionMenu, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Controls.ActionMenu.ActionMenuControlCF, ControlsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Storage.Common.IStorage, Storage.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" InstanceType="Storage.Providers.SQLiteDatabase.SQLiteDatabaseCF, SQLiteDatabase, Version=8.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Storage.Common.IStorage, Storage.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" InstanceType="Storage.Providers.SQLiteDatabase.SQLiteDatabase, SQLiteDatabase, Version=8.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Storage.Providers.SQLiteDatabase.ISQLiteStorageProvider, SQLiteDatabaseCommonCF, Version=8.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" InstanceType="Storage.Providers.SQLiteDatabase.SQLiteDatabaseProvider, SQLiteDatabase, Version=8.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Storage.Common.IStorage, Storage.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" InstanceType=", SQLiteDatabaseCF, Version=8.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Storage.Providers.SQLiteDatabase.ISQLiteStorageProvider, SQLiteDatabaseCommonCF, Version=8.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" InstanceType=", SQLiteDatabaseCF, Version=8.0.0.0, Culture=neutral, PublicKeyToken=f9bf78ad04ede021" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.ISplashService, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.SplashService.SplashService, Tools, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.Reporting.IReportGenerator, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.Reporting.ReportGenerator, Tools, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.Reporting.IReportHandling, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.Reporting.ReportHandling, Tools, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.INetworkService, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.Network.NetworkService, Tools, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.License.ILicenseService, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.License.LicenseService, Tools, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.ICpuInfoService, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.CpuInfo.CpuInfoService, Tools, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.SecureMail.ISmtp, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.RebexSecureMail.SecureMail, Tools, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Tools.InProcess.InProcessReferencedFilesCF, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.InProcess.InProcessReferencedFilesCF, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.ISplashService, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.SplashService.SplashServiceCF, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.SecureMail.ISmtp, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.RebexSecureMail.SecureMailCF, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.Reporting.IReportHandling, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.Reporting.ReportHandlingCF, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.Reporting.IReportGenerator, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.Reporting.Generating.ReportGeneratorCF, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.INetworkService, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.Network.NetworkServiceCF, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.License.ILicenseService, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.License.LicenseServiceCF, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+    <CandidateUsage Platform="Windows" CpuArchitecture="Any" ForSimulation="true" />
+  </Candidate>
+  <Candidate ExportType="Neo.ApplicationFramework.Interfaces.ICpuInfoService, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" InstanceType="Neo.ApplicationFramework.Tools.CpuInfo.CpuInfoServiceCF, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ExportTypePriorityOrder="0">
+    <CandidateUsage Platform="WindowsCE" CpuArchitecture="Any" ForSimulation="false" />
+  </Candidate>
+</Root>

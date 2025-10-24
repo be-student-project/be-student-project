@@ -1,0 +1,26 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31612.314
+MinimumVisualStudioVersion = 17.0.31612.314
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MCP", "MCP.csproj", "{cdf63a65-5714-4181-ac42-7139d57f2744}"
+EndProject
+Global
+# For now we disable all configurations that we do not intend the end user to use from Visual Studio. 
+# Long term we should remove redundant configurations. 
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{cdf63a65-5714-4181-ac42-7139d57f2744}.Debug|x64.ActiveCfg = Debug|x64
+		{cdf63a65-5714-4181-ac42-7139d57f2744}.Debug|x64.Build.0 = Debug|x64
+		{cdf63a65-5714-4181-ac42-7139d57f2744}.Release|x64.ActiveCfg = Release|x64
+		{cdf63a65-5714-4181-ac42-7139d57f2744}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {82E0A50D-991D-46A7-BBFD-ED082EE67F2D}
+	EndGlobalSection
+EndGlobal
