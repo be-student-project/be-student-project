@@ -4,7 +4,7 @@ VisualStudioVersion = 17.5.2.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ix-chat-system", "ix-chat-system", "{B6B05CFD-D194-7C96-B886-4C8942EE55BC}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ix-client", "ix-chat-system\ix-client\ix-client.csproj", "{8C60305E-917A-7CD5-2450-8B3B1B5BFB17}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ix-client", "ix-client.csproj", "{8C60305E-917A-7CD5-2450-8B3B1B5BFB17}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

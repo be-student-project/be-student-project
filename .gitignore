@@ -20,7 +20,7 @@ mono_crash.*
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/
-[Rr]elease/
+#[Rr]elease/
 [Rr]eleases/
 x64/
 x86/
@@ -36,9 +36,12 @@ bld/
 
 # Build results on 'Bin' directories
 **/[Bb]in/*
-# Uncomment if you have tasks that rely on *.refresh files to move binaries
-# (https://github.com/github/gitignore/pull/3736)
-#!**/[Bb]in/*.refresh
+# Visual Studio ignore Bin but not nuget packages in Release
+!**/[Bb]in/**/[Rr]elease/
+!**/[Bb]in/**/[Rr]elease/*.nupkg
+!**/[Bb]in/**/[Rr]elease/**/*.nupkg
+**/bin/Release/net48
+**/bin/Release/netstandard2.0
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
@@ -209,7 +212,7 @@ publish/
 PublishScripts/
 
 # NuGet Packages
-*.nupkg
+#*.nupkg 
 # NuGet Symbol Packages
 *.snupkg
 # The packages folder can be ignored because of Package Restore
@@ -422,3 +425,4 @@ FodyWeavers.xsd
 
 # Large model files
 models/
+
