@@ -1,0 +1,184 @@
+<?xml version="1.0"?>
+<CrossReferences xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Version="3.1.976.0">
+  <Categories>
+    <Category Name="AlarmViewer">
+      <Items />
+    </Category>
+    <Category Name="Alias">
+      <Items />
+    </Category>
+    <Category Name="AliasInstanceDataItem">
+      <Items />
+    </Category>
+    <Category Name="ChangeActiveControllersAction">
+      <Items />
+    </Category>
+    <Category Name="DatabaseService">
+      <Items />
+    </Category>
+    <Category Name="DatabaseViewer">
+      <Items />
+    </Category>
+    <Category Name="DataLogger">
+      <Items />
+    </Category>
+    <Category Name="Events">
+      <Items>
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button1" TargetProperty="Actions" Event="Click" Action="Increment Analog" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button4" TargetProperty="Actions" Event="Click" Action="Decrement Analog" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button3" TargetProperty="Actions" Event="Click" Action="Increment Analog" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button2" TargetProperty="Actions" Event="Click" Action="Decrement Analog" />
+      </Items>
+    </Category>
+    <Category Name="Expression">
+      <Items />
+    </Category>
+    <Category Name="Font">
+      <Items>
+        <Item Target="JoystickSimulator.Slider" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="JoystickSimulator.AnalogNumeric5" TargetProperty="FontFamily" Source="Arial" />
+        <Item Target="JoystickSimulator.AnalogNumeric4" TargetProperty="FontFamily" Source="Arial" />
+        <Item Target="JoystickSimulator.Group3.Button1" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="JoystickSimulator.Group3.Button4" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="JoystickSimulator.Group3.Button3" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="JoystickSimulator.Group3.Button2" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="JoystickSimulator.AnalogNumeric1" TargetProperty="FontFamily" Source="Arial" />
+        <Item Target="JoystickSimulator.Text" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="JoystickSimulator.Text1" TargetProperty="FontFamily" Source="Tahoma" />
+      </Items>
+    </Category>
+    <Category Name="GlobalDataItem">
+      <Items>
+        <Item Target="JoystickSimulator.Ellipse" TargetProperty="Canvas.Left" Source="Tags.Application_GVL_JoyStick_OrderPortStbd" />
+        <Item Target="JoystickSimulator.Ellipse" TargetProperty="Canvas.Top" Source="Tags.Application_GVL_JoyStick_OrderFwdAft" />
+        <Item Target="JoystickSimulator.Slider" TargetProperty="Value" Source="Tags.Application_GVL_JoyStick_OrderRotation" />
+        <Item Target="JoystickSimulator.AnalogNumeric5" TargetProperty="Value" Source="Tags.Application_GVL_JoyStick_OrderPortStbd" />
+        <Item Target="JoystickSimulator.AnalogNumeric4" TargetProperty="Value" Source="Tags.Application_GVL_JoyStick_OrderFwdAft" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button1" TargetProperty="Actions" Source="Tags.Application_GVL_JoyStick_OrderFwdAft" Event="Click" Action="Increment Analog" Param="" />
+        <Item Target="JoystickSimulator.Group3.Button1" TargetProperty="Value" Source="Tags.Application_GVL_JoyStick_OrderFwdAft" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button4" TargetProperty="Actions" Source="Tags.Application_GVL_JoyStick_OrderPortStbd" Event="Click" Action="Decrement Analog" Param="" />
+        <Item Target="JoystickSimulator.Group3.Button4" TargetProperty="Value" Source="Tags.Application_GVL_JoyStick_OrderPortStbd" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button3" TargetProperty="Actions" Source="Tags.Application_GVL_JoyStick_OrderPortStbd" Event="Click" Action="Increment Analog" Param="" />
+        <Item Target="JoystickSimulator.Group3.Button3" TargetProperty="Value" Source="Tags.Application_GVL_JoyStick_OrderPortStbd" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button2" TargetProperty="Actions" Source="Tags.Application_GVL_JoyStick_OrderFwdAft" Event="Click" Action="Decrement Analog" Param="" />
+        <Item Target="JoystickSimulator.Group3.Button2" TargetProperty="Value" Source="Tags.Application_GVL_JoyStick_OrderFwdAft" />
+        <Item Target="JoystickSimulator.AnalogNumeric1" TargetProperty="Value" Source="Tags.Application_GVL_JoyStick_OrderRotation" />
+        <Item Target="JoystickSimulator.Text" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Application_GVL_JoyStick_CalibrationModeActive" />
+        <Item Target="JoystickSimulator.Picture2" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Application_GVL_JoyStick_CalibrationModeActive" />
+        <Item Target="JoystickSimulator.Text1" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Application_GVL_JoyStick_CalibrationSave" />
+        <Item Target="JoystickSimulator.Picture" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Application_GVL_JoyStick_CalibrationSave" />
+      </Items>
+    </Category>
+    <Category Name="InvalidAction">
+      <Items />
+    </Category>
+    <Category Name="LegacyAction">
+      <Items />
+    </Category>
+    <Category Name="LegacyItems">
+      <Items>
+        <Item xsi:type="LegacyItemMetadata" ScreenName="JoystickSimulator" ItemName="LegacyScreenObjects">
+          <Details />
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="Metadata">
+      <Items>
+        <Item xsi:type="DesignerProjectItemMetadata" ItemName="ScreenObjects" ScreenName="JoystickSimulator">
+          <Details>
+            <Detail>
+              <Key>Line</Key>
+              <Value>2</Value>
+            </Detail>
+            <Detail>
+              <Key>Ellipse</Key>
+              <Value>1</Value>
+            </Detail>
+            <Detail>
+              <Key>Slider</Key>
+              <Value>1</Value>
+            </Detail>
+            <Detail>
+              <Key>AnalogNumericFX</Key>
+              <Value>3</Value>
+            </Detail>
+            <Detail>
+              <Key>Button</Key>
+              <Value>4</Value>
+            </Detail>
+            <Detail>
+              <Key>Label</Key>
+              <Value>2</Value>
+            </Detail>
+            <Detail>
+              <Key>Picture</Key>
+              <Value>2</Value>
+            </Detail>
+          </Details>
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="MultipleLanguage">
+      <Items />
+    </Category>
+    <Category Name="Object">
+      <Items />
+    </Category>
+    <Category Name="Recipe">
+      <Items />
+    </Category>
+    <Category Name="Renderable">
+      <Items>
+        <Item Target="JoystickSimulator.Slider" Source="JoystickSimulator.m_Slider.bmp" />
+      </Items>
+    </Category>
+    <Category Name="Report">
+      <Items />
+    </Category>
+    <Category Name="Screen">
+      <Items>
+        <Item xsi:type="ScreenObjectsCrossReferenceItem">
+          <ObjectsCount>15</ObjectsCount>
+          <ScreenName>JoystickSimulator</ScreenName>
+        </Item>
+        <Item xsi:type="ScreenIDItem" ScreenID="310">
+          <ScreenName>JoystickSimulator</ScreenName>
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="Script">
+      <Items />
+    </Category>
+    <Category Name="StructuredTag">
+      <Items>
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button1" TargetProperty="Actions" Source="Tags.Application_GVL_JoyStick_OrderFwdAft" Event="Click" Action="Increment Analog" Param="" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button4" TargetProperty="Actions" Source="Tags.Application_GVL_JoyStick_OrderPortStbd" Event="Click" Action="Decrement Analog" Param="" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button3" TargetProperty="Actions" Source="Tags.Application_GVL_JoyStick_OrderPortStbd" Event="Click" Action="Increment Analog" Param="" />
+        <Item xsi:type="ActionItem" Target="JoystickSimulator.Group3.Button2" TargetProperty="Actions" Source="Tags.Application_GVL_JoyStick_OrderFwdAft" Event="Click" Action="Decrement Analog" Param="" />
+      </Items>
+    </Category>
+    <Category Name="Symbol">
+      <Items>
+        <Item xsi:type="SymbolItem" Target="JoystickSimulator.Group3.Button1" Source="arrow_up" Width="14" Height="19" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="JoystickSimulator.Group3.Button4" Source="arrow_left" Width="19" Height="14" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="JoystickSimulator.Group3.Button3" Source="arrow_right" Width="19" Height="14" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="JoystickSimulator.Group3.Button2" Source="arrow_down" Width="14" Height="19" IsAnimated="false" />
+      </Items>
+    </Category>
+    <Category Name="TextIDs">
+      <Items />
+    </Category>
+    <Category Name="TextLibrary">
+      <Items />
+    </Category>
+    <Category Name="TrendViewer">
+      <Items />
+    </Category>
+    <Category Name="Uri">
+      <Items />
+    </Category>
+    <Category Name="WebBrowserSecurity">
+      <Items />
+    </Category>
+  </Categories>
+</CrossReferences>

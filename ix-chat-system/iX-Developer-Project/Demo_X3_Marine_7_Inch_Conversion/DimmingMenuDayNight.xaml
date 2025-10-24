@@ -1,0 +1,377 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<?neo version='3.1.976.0' LastConverterVersion='2.53.13'?>
+<nacs:ScreenWindow Top="27" Left="516" Topmost="False" Title="DimmingMenuDayNight" ResizeMode="NoResize" SizeToContent="WidthAndHeight" WindowStartupLocation="Manual" WindowState="Normal" BorderStyle="SingleBorder" ModalScreen="False" ScreenSize="249, 178" ScreenPosition="516, 27" ScreenTitle="" ScreenID="31" TemplateScreen="{x:Null}" PopupScreen="True" StyleName="Default" IsCacheable="False" Background="#FFFCFCFC" Width="249" Height="178" Panel.ZIndex="1" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:nacs="clr-namespace:Neo.ApplicationFramework.Controls.Screen;assembly=Controls" xmlns:nai="clr-namespace:Neo.ApplicationFramework.Interfaces;assembly=Interfaces" xmlns:nacxs="clr-namespace:Neo.ApplicationFramework.Common.Xaml.Serializer;assembly=Common" xmlns:nac="clr-namespace:Neo.ApplicationFramework.Controls;assembly=Controls" xmlns:nacsd="clr-namespace:Neo.ApplicationFramework.Controls.Screen.Design;assembly=Controls" xmlns:nac1="clr-namespace:Neo.ApplicationFramework.Common;assembly=Common" xmlns:nata="clr-namespace:Neo.ApplicationFramework.Tools.Action;assembly=Tools" xmlns:s="clr-namespace:System;assembly=mscorlib" xmlns:nacc="clr-namespace:Neo.ApplicationFramework.Controls.Controls;assembly=Controls" xmlns:nacs1="clr-namespace:Neo.ApplicationFramework.Controls.Symbol;assembly=Controls" xmlns:nacd="clr-namespace:Neo.ApplicationFramework.Common.Data;assembly=CommonCF" xmlns:nacd1="clr-namespace:Neo.ApplicationFramework.Common.Dynamics;assembly=CommonCF" xmlns:nac2="clr-namespace:Neo.ApplicationFramework.Common;assembly=CommonCF" xmlns:nacc1="clr-namespace:Neo.ApplicationFramework.Common.Converters;assembly=Common" xmlns:nacd2="clr-namespace:Neo.ApplicationFramework.Common.Dynamics;assembly=Common" xmlns:nacgl="clr-namespace:Neo.ApplicationFramework.Common.Graphics.Logic;assembly=CommonCF" xmlns:nacb="clr-namespace:Neo.ApplicationFramework.Controls.Blink;assembly=Controls" x:Class="Neo.ApplicationFramework.Generated.DimmingMenuDayNight">
+  <nai:ScriptProperties.ScriptEvents>
+    <nai:ScriptEventList>
+      <nacxs:EventHandlerInfo EventName="Opened" MethodName="DimmingMenuDayNight_Opened" />
+    </nai:ScriptEventList>
+  </nai:ScriptProperties.ScriptEvents>
+  <nacs:ElementCanvas Name="m_EditorCanvas" Width="249" Height="178" FocusVisualStyle="{x:Null}" AllowDrop="True" ClipToBounds="True" Focusable="True" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType">
+    <nac:Button ButtonAppearance="Rounded" Text="" RequiresTransparency="True" SymbolTransparent="False" Transparent="Hidden" FontSize="9" Name="m_BrightDayBtn" Width="43" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="5" Canvas.Left="25" Canvas.Top="86" nacsd:EditorProperties.IsLocked="True" Style="{nac1:StyleMarkupExtension DefaultCF}">
+      <nac:Button.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Button.TextDecorations>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList />
+      </nai:ActionProperties.Actions>
+      <nai:ScriptProperties.ScriptEvents>
+        <nai:ScriptEventList>
+          <nacxs:EventHandlerInfo EventName="MouseUp" MethodName="BrightDayBtn_MouseUp" />
+        </nai:ScriptEventList>
+      </nai:ScriptProperties.ScriptEvents>
+    </nac:Button>
+    <nac:Button ButtonAppearance="Rounded" Text="" RequiresTransparency="True" SymbolTransparent="False" Transparent="Hidden" FontSize="9" Name="m_DayBtn" Width="43" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="6" Canvas.Left="76" Canvas.Top="86" Style="{nac1:StyleMarkupExtension DefaultCF}">
+      <nac:Button.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Button.TextDecorations>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList />
+      </nai:ActionProperties.Actions>
+      <nai:ScriptProperties.ScriptEvents>
+        <nai:ScriptEventList>
+          <nacxs:EventHandlerInfo EventName="MouseUp" MethodName="DayBtn_MouseUp" />
+        </nai:ScriptEventList>
+      </nai:ScriptProperties.ScriptEvents>
+    </nac:Button>
+    <nac:Button ButtonAppearance="Rounded" Text="" RequiresTransparency="True" SymbolTransparent="False" Transparent="Hidden" FontSize="9" Name="m_DuskBtn" Width="43" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="7" Canvas.Left="124" Canvas.Top="87" Style="{nac1:StyleMarkupExtension DefaultCF}">
+      <nac:Button.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Button.TextDecorations>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList>
+          <nata:Action Name="Set Analog">
+            <nata:Action.ActionMethodInfo>
+              <nata:ActionMethodInfo Name="SetAnalog" ObjectName="Tags.dayBtn" EventName="Click" ReferenceType="Global" ObjectParentName="" ObjectPathProvider="" ObjectPath="" ExplicitAuditTrail="False" IsAsync="False">
+                <nata:ActionMethodInfo.ActionParameterInfo>
+                  <nai:ActionParameterInfoList>
+                    <nata:ActionParameterInfo Position="0" ParameterName="newValue" ParameterTypeString="Neo.ApplicationFramework.Interfaces.VariantValue, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" TagName="">
+                      <nata:ActionParameterInfo.Value>
+                        <s:Int16>0</s:Int16>
+                      </nata:ActionParameterInfo.Value>
+                    </nata:ActionParameterInfo>
+                  </nai:ActionParameterInfoList>
+                </nata:ActionMethodInfo.ActionParameterInfo>
+              </nata:ActionMethodInfo>
+            </nata:Action.ActionMethodInfo>
+          </nata:Action>
+        </nai:ActionList>
+      </nai:ActionProperties.Actions>
+      <nai:ScriptProperties.ScriptEvents>
+        <nai:ScriptEventList>
+          <nacxs:EventHandlerInfo EventName="MouseUp" MethodName="DuskBtn_MouseUp" />
+        </nai:ScriptEventList>
+      </nai:ScriptProperties.ScriptEvents>
+    </nac:Button>
+    <nac:Button ButtonAppearance="Rounded" Text="" RequiresTransparency="True" SymbolTransparent="False" Transparent="Hidden" FontSize="9" Name="m_NightBtn" Width="43" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="8" Canvas.Left="172" Canvas.Top="87" nacsd:EditorProperties.IsLocked="False" Style="{nac1:StyleMarkupExtension DefaultCF}">
+      <nac:Button.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Button.TextDecorations>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList />
+      </nai:ActionProperties.Actions>
+      <nai:ScriptProperties.ScriptEvents>
+        <nai:ScriptEventList>
+          <nacxs:EventHandlerInfo EventName="MouseUp" MethodName="NightBtn_MouseUp" />
+        </nai:ScriptEventList>
+      </nai:ScriptProperties.ScriptEvents>
+    </nac:Button>
+    <nacc:Rectangle Fill="{x:Null}" Stroke="#FF575757" Name="m_Rectangle1" Width="214" Height="128" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="12" Canvas.Left="16" Canvas.Top="28" nacsd:EditorProperties.IsLocked="False" nacsd:EditorProperties.IsHidden="False" />
+    <nacs1:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_ToggleBtn" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="10" Canvas.Left="194" Canvas.Top="121" nacsd:EditorProperties.IsHidden="False">
+      <nacs1:Symbol.Resources>
+        <ResourceDictionary>
+          <nacc1:VariantValueConverter x:Key="ValueConverter" />
+        </ResourceDictionary>
+      </nacs1:Symbol.Resources>
+      <nacs1:Symbol.Value>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.togglebutton_brilliance].Value" Converter="{StaticResource ValueConverter}" ValidatesOnExceptions="True" />
+      </nacs1:Symbol.Value>
+      <nacs1:Symbol.SymbolIntervalMapper>
+        <nacd1:SymbolIntervalMapper>
+          <nacd1:SymbolIntervalMapper.Intervals>
+            <nacd1:SymbolIntervalList>
+              <nacd1:SymbolInterval>
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="toggle_switch_dusk_off" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="1" End="1">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="toggle_switch_dusk_on" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="2" End="2">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="toggle_switch_night_off" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="3" End="3">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="toggle_switch_night_on" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="4" End="4">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="toggle_switch_day_off" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="5" End="5">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="toggle_switch_day_on" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+            </nacd1:SymbolIntervalList>
+          </nacd1:SymbolIntervalMapper.Intervals>
+        </nacd1:SymbolIntervalMapper>
+      </nacs1:Symbol.SymbolIntervalMapper>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList>
+          <nata:Action Name="Set Analog">
+            <nata:Action.ActionMethodInfo>
+              <nata:ActionMethodInfo Name="SetAnalog" ObjectName="Tags.SystemTagBacklightBrightnessLevel" EventName="MouseDown" ReferenceType="Global" ObjectParentName="" ObjectPathProvider="" ObjectPath="" ExplicitAuditTrail="False" IsAsync="False">
+                <nata:ActionMethodInfo.ActionParameterInfo>
+                  <nai:ActionParameterInfoList>
+                    <nata:ActionParameterInfo Position="0" ParameterName="newValue" ParameterTypeString="Neo.ApplicationFramework.Interfaces.VariantValue, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" TagName="">
+                      <nata:ActionParameterInfo.Value>
+                        <s:Int16>100</s:Int16>
+                      </nata:ActionParameterInfo.Value>
+                    </nata:ActionParameterInfo>
+                  </nai:ActionParameterInfoList>
+                </nata:ActionMethodInfo.ActionParameterInfo>
+              </nata:ActionMethodInfo>
+            </nata:Action.ActionMethodInfo>
+          </nata:Action>
+        </nai:ActionList>
+      </nai:ActionProperties.Actions>
+      <nai:ScriptProperties.ScriptEvents>
+        <nai:ScriptEventList>
+          <nacxs:EventHandlerInfo EventName="MouseDown" MethodName="ToggleBtn_MouseDown" />
+        </nai:ScriptEventList>
+      </nai:ScriptProperties.ScriptEvents>
+    </nacs1:Symbol>
+    <nac:Label AutoSize="True" WordWrap="False" AutoStretchFont="False" Text="Auto brilliance" Background="#00FFFFFF" Foreground="#FFFFFFFF" FontFamily="Segoe UI" FontSize="9" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="2.25,0,2.25,1" Name="m_Text1" Width="Auto" Height="Auto" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="11" Canvas.Left="29" Canvas.Top="127">
+      <nac:Label.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Label.TextDecorations>
+    </nac:Label>
+    <nac:Button ButtonAppearance="Rounded" Text="" RequiresTransparency="True" SymbolTransparent="False" Transparent="Hidden" FontSize="9" Name="m_dayNight" Width="106" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="13" Canvas.Left="16" Canvas.Top="32" nacsd:EditorProperties.IsLocked="False" Style="{nac1:StyleMarkupExtension DefaultCF}">
+      <nac:Button.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Button.TextDecorations>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList>
+          <nata:MultiAction Name="Multi Action">
+            <nata:MultiAction.Actions>
+              <nai:ActionList>
+                <nata:Action Name="Close Screen">
+                  <nata:Action.ActionMethodInfo>
+                    <nata:ActionMethodInfo Name="Close" ObjectName="" EventName="Click" ReferenceType="This" ObjectParentName="" ObjectPathProvider="" ObjectPath="" ExplicitAuditTrail="True" IsAsync="False" />
+                  </nata:Action.ActionMethodInfo>
+                </nata:Action>
+                <nata:Action Name="Show Screen">
+                  <nata:Action.ActionMethodInfo>
+                    <nata:ActionMethodInfo Name="Show" ObjectName="DimmingMenuBrilliance" EventName="Click" ReferenceType="Global" ObjectParentName="" ObjectPathProvider="Neo.ApplicationFramework.Tools.Action.ScreenInstanceObjectPathProvider, ToolsIde, Version=2.47.417.0, Culture=neutral, PublicKeyToken=null" ObjectPath="" ExplicitAuditTrail="False" IsAsync="False">
+                      <nata:ActionMethodInfo.ActionParameterInfo>
+                        <nai:ActionParameterInfoList>
+                          <nata:ActionParameterInfo Position="0" Value="{x:Null}" ParameterName="position" ParameterTypeString="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" TagName="" />
+                        </nai:ActionParameterInfoList>
+                      </nata:ActionMethodInfo.ActionParameterInfo>
+                    </nata:ActionMethodInfo>
+                  </nata:Action.ActionMethodInfo>
+                </nata:Action>
+              </nai:ActionList>
+            </nata:MultiAction.Actions>
+            <nata:MultiAction.ActionMethodInfo>
+              <nata:ActionMethodInfo Name="" ObjectName="" EventName="Click" ReferenceType="Global" ObjectParentName="" ObjectPathProvider="" ObjectPath="" ExplicitAuditTrail="False" IsAsync="False" />
+            </nata:MultiAction.ActionMethodInfo>
+          </nata:MultiAction>
+        </nai:ActionList>
+      </nai:ActionProperties.Actions>
+    </nac:Button>
+    <nacs1:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture2" Width="370" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="3" Canvas.Left="16" Canvas.Top="28" nacsd:EditorProperties.IsLocked="False" nacsd:EditorProperties.IsHidden="False">
+      <nacs1:Symbol.Resources>
+        <ResourceDictionary>
+          <nacc1:VariantValueConverter x:Key="ValueConverter" />
+        </ResourceDictionary>
+      </nacs1:Symbol.Resources>
+      <nacs1:Symbol.Value>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.popUpTheme].Value" Converter="{StaticResource ValueConverter}" ValidatesOnExceptions="True" />
+      </nacs1:Symbol.Value>
+      <nacs1:Symbol.SymbolIntervalMapper>
+        <nacd1:SymbolIntervalMapper>
+          <nacd1:SymbolIntervalMapper.Intervals>
+            <nacd1:SymbolIntervalList>
+              <nacd1:SymbolInterval>
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="popup_daynight_dusk" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="1" End="1">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="popup_daynight_night" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="2" End="2">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="popup_daynight_day" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="3" End="3">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="popup_daynight_bright" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+            </nacd1:SymbolIntervalList>
+          </nacd1:SymbolIntervalMapper.Intervals>
+        </nacd1:SymbolIntervalMapper>
+      </nacs1:Symbol.SymbolIntervalMapper>
+    </nacs1:Symbol>
+    <nacc:Rectangle Fill="#FF4C4C4C" Name="m_BackgroundPop" Width="250" Height="178" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="1" Canvas.Left="0" Canvas.Top="0" nacsd:EditorProperties.IsLocked="True" nacsd:EditorProperties.IsHidden="False">
+      <nacc:Rectangle.Resources>
+        <ResourceDictionary>
+          <nacd2:BrushDynamicsConverter x:Key="StrokeConverter">
+            <nacd2:BrushDynamicsConverter.BrushIntervalMapper>
+              <nacd1:BrushCFIntervalMapper>
+                <nacd1:BrushCFIntervalMapper.Intervals>
+                  <nacd1:BrushCFIntervalList>
+                    <nacd1:BrushCFInterval>
+                      <nacd1:BrushCFInterval.Value>
+                        <nacgl:BrushCF StartColor="87, 87, 87" EndColor="" FillDirection="None" />
+                      </nacd1:BrushCFInterval.Value>
+                    </nacd1:BrushCFInterval>
+                    <nacd1:BrushCFInterval Start="1" End="1">
+                      <nacd1:BrushCFInterval.Value>
+                        <nacgl:BrushCF StartColor="Blue" EndColor="" FillDirection="None" />
+                      </nacd1:BrushCFInterval.Value>
+                    </nacd1:BrushCFInterval>
+                    <nacd1:BrushCFInterval Start="2" End="2">
+                      <nacd1:BrushCFInterval.Value>
+                        <nacgl:BrushCF StartColor="126, 126, 126" EndColor="" FillDirection="None" />
+                      </nacd1:BrushCFInterval.Value>
+                    </nacd1:BrushCFInterval>
+                    <nacd1:BrushCFInterval Start="3" End="3">
+                      <nacd1:BrushCFInterval.Value>
+                        <nacgl:BrushCF StartColor="128, 107, 0" EndColor="" FillDirection="None" />
+                      </nacd1:BrushCFInterval.Value>
+                    </nacd1:BrushCFInterval>
+                  </nacd1:BrushCFIntervalList>
+                </nacd1:BrushCFIntervalMapper.Intervals>
+                <nacd1:BrushCFIntervalMapper.DefaultValue>
+                  <nacgl:BrushCF StartColor="Black" EndColor="" FillDirection="None" />
+                </nacd1:BrushCFIntervalMapper.DefaultValue>
+              </nacd1:BrushCFIntervalMapper>
+            </nacd2:BrushDynamicsConverter.BrushIntervalMapper>
+          </nacd2:BrushDynamicsConverter>
+        </ResourceDictionary>
+      </nacc:Rectangle.Resources>
+      <nacc:Rectangle.Stroke>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.theme].Value" Converter="{StaticResource StrokeConverter}" ValidatesOnExceptions="True">
+          <Binding.FallbackValue>
+            <SolidColorBrush>#FF000000</SolidColorBrush>
+          </Binding.FallbackValue>
+        </Binding>
+      </nacc:Rectangle.Stroke>
+    </nacc:Rectangle>
+    <nacs1:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_CloseBtn" Width="32" Height="33" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="14" Canvas.Left="228" Canvas.Top="2">
+      <nacs1:Symbol.Resources>
+        <ResourceDictionary>
+          <nacc1:VariantValueConverter x:Key="ValueConverter" />
+        </ResourceDictionary>
+      </nacs1:Symbol.Resources>
+      <nacs1:Symbol.Value>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.PopupClose].Value" Converter="{StaticResource ValueConverter}" ValidatesOnExceptions="True" />
+      </nacs1:Symbol.Value>
+      <nacs1:Symbol.SymbolIntervalMapper>
+        <nacd1:SymbolIntervalMapper>
+          <nacd1:SymbolIntervalMapper.Intervals>
+            <nacd1:SymbolIntervalList>
+              <nacd1:SymbolInterval>
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="close_button_dusk" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="1" End="1">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="close_button_night" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="2" End="2">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="close_button_bright" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="3" End="3">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="close_button_day" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+            </nacd1:SymbolIntervalList>
+          </nacd1:SymbolIntervalMapper.Intervals>
+        </nacd1:SymbolIntervalMapper>
+      </nacs1:Symbol.SymbolIntervalMapper>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList>
+          <nata:Action Name="Close Screen">
+            <nata:Action.ActionMethodInfo>
+              <nata:ActionMethodInfo Name="Close" ObjectName="" EventName="MouseDown" ReferenceType="This" ObjectParentName="" ObjectPathProvider="" ObjectPath="" ExplicitAuditTrail="True" IsAsync="False" />
+            </nata:Action.ActionMethodInfo>
+          </nata:Action>
+        </nai:ActionList>
+      </nai:ActionProperties.Actions>
+    </nacs1:Symbol>
+    <nac:Label AutoSize="True" MultiLine="True" WordWrap="False" AutoStretchFont="False" Text="This feature only works in Bridge Conning screen!&#xD;&#xA;Change on the menu or click here to go to screen." TextDecorations="{x:Null}" Background="#00FFFFFF" Foreground="#FFFFFFFF" FontFamily="Segoe UI" FontSize="8" FontStyle="Normal" FontWeight="Bold" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="2,0,2,1" Name="m_ErrorMessage" Width="Auto" Height="Auto" RenderTransformOrigin="0.5,0.5" Visibility="Hidden" Panel.ZIndex="15" Canvas.Left="17" Canvas.Top="59" nacb:BlinkProperties.VisibleDynamicsValue="False">
+      <nai:ActionProperties.Actions>
+        <nai:ActionList>
+          <nata:Action Name="Show Screen">
+            <nata:Action.ActionMethodInfo>
+              <nata:ActionMethodInfo Name="Show" ObjectName="BridgeConning" EventName="MouseDown" ReferenceType="Global" ObjectParentName="" ObjectPathProvider="Neo.ApplicationFramework.Tools.Action.ScreenInstanceObjectPathProvider, ToolsIde, Version=2.53.62540.0, Culture=neutral, PublicKeyToken=null" ObjectPath="Default" ExplicitAuditTrail="False" IsAsync="False">
+                <nata:ActionMethodInfo.ActionParameterInfo>
+                  <nai:ActionParameterInfoList>
+                    <nata:ActionParameterInfo Position="0" Value="{x:Null}" ParameterName="position" ParameterTypeString="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" TagName="" />
+                  </nai:ActionParameterInfoList>
+                </nata:ActionMethodInfo.ActionParameterInfo>
+              </nata:ActionMethodInfo>
+            </nata:Action.ActionMethodInfo>
+          </nata:Action>
+        </nai:ActionList>
+      </nai:ActionProperties.Actions>
+    </nac:Label>
+    <nacs1:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture3" Width="324" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="4" Canvas.Left="23" Canvas.Top="83" nacsd:EditorProperties.IsLocked="False" nacsd:EditorProperties.IsHidden="False">
+      <nacs1:Symbol.Resources>
+        <ResourceDictionary>
+          <nacc1:VariantValueConverter x:Key="ValueConverter" />
+        </ResourceDictionary>
+      </nacs1:Symbol.Resources>
+      <nacs1:Symbol.Value>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.dayBtn].Value" Converter="{StaticResource ValueConverter}" ValidatesOnExceptions="True" />
+      </nacs1:Symbol.Value>
+      <nacs1:Symbol.SymbolIntervalMapper>
+        <nacd1:SymbolIntervalMapper>
+          <nacd1:SymbolIntervalMapper.Intervals>
+            <nacd1:SymbolIntervalList>
+              <nacd1:SymbolInterval>
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="dimmenuicons_dusk" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="1" End="1">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="dimmenicons_bright" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="2" End="2">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="dimmenicon_day" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="3" End="3">
+                <nacd1:SymbolInterval.Value>
+                  <nac2:MultiSymbolItem SymbolName="dimmenicons_night" Transparent="False" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+            </nacd1:SymbolIntervalList>
+          </nacd1:SymbolIntervalMapper.Intervals>
+        </nacd1:SymbolIntervalMapper>
+      </nacs1:Symbol.SymbolIntervalMapper>
+    </nacs1:Symbol>
+  </nacs:ElementCanvas>
+</nacs:ScreenWindow>

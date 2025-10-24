@@ -1,0 +1,390 @@
+<?xml version="1.0"?>
+<CrossReferences xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Version="3.1.976.0">
+  <Categories>
+    <Category Name="AlarmViewer">
+      <Items />
+    </Category>
+    <Category Name="Alias">
+      <Items />
+    </Category>
+    <Category Name="AliasInstanceDataItem">
+      <Items />
+    </Category>
+    <Category Name="ChangeActiveControllersAction">
+      <Items />
+    </Category>
+    <Category Name="DatabaseService">
+      <Items />
+    </Category>
+    <Category Name="DatabaseViewer">
+      <Items />
+    </Category>
+    <Category Name="DataLogger">
+      <Items />
+    </Category>
+    <Category Name="Events">
+      <Items>
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture1" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture9" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture2" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture3" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture8" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture6" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture10" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture5" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture11" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture4" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture7" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+      </Items>
+    </Category>
+    <Category Name="Expression">
+      <Items />
+    </Category>
+    <Category Name="Font">
+      <Items>
+        <Item Target="WaterBallast.Text6" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.AnalogNumeric5" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Text1" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.AnalogNumeric" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Text2" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Text3" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Text4" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.tank.LinearMeter4" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="WaterBallast.tank.Group33.AnalogNumeric15" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.tank.Group33.AnalogNumeric14" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.tank.Group33.AnalogNumeric16" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.tank.Group33.Text21" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.tank.Group33.Text22" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.tank.Group33.Text23" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.tank.Group33.Text24" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group14.LinearMeter1" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="WaterBallast.Group14.Group15.AnalogNumeric4" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group14.Group15.AnalogNumeric6" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group14.Group15.AnalogNumeric7" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group14.Group15.Text9" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group14.Group15.Text10" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group14.Group15.Text11" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group14.Group15.Text12" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group27.LinearMeter3" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="WaterBallast.Group27.Group28.AnalogNumeric11" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group27.Group28.AnalogNumeric12" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group27.Group28.AnalogNumeric13" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group27.Group28.Text17" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group27.Group28.Text18" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group27.Group28.Text19" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group27.Group28.Text20" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group21.LinearMeter2" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="WaterBallast.Group21.Group22.AnalogNumeric8" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group21.Group22.AnalogNumeric9" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group21.Group22.AnalogNumeric10" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group21.Group22.Text13" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group21.Group22.Text14" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group21.Group22.Text15" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group21.Group22.Text16" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group6.LinearMeter" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="WaterBallast.Group6.Group8.AnalogNumeric1" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group6.Group8.AnalogNumeric2" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group6.Group8.AnalogNumeric3" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group6.Group8.Text" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group6.Group8.Text5" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group6.Group8.Text7" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="WaterBallast.Group6.Group8.Text8" TargetProperty="FontFamily" Source="Segoe UI" />
+      </Items>
+    </Category>
+    <Category Name="GlobalDataItem">
+      <Items>
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture1" TargetProperty="Actions" Source="Tags.Ballastpump" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture1" TargetProperty="Value" Source="Tags.Ballastpump" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture9" TargetProperty="Actions" Source="Tags.Valve4" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture9" TargetProperty="Value" Source="Tags.Valve4" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture2" TargetProperty="Actions" Source="Tags.Valve3" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture2" TargetProperty="Value" Source="Tags.Valve3" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture3" TargetProperty="Actions" Source="Tags.Valve2" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture3" TargetProperty="Value" Source="Tags.Valve2" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture8" TargetProperty="Actions" Source="Tags.Valve1" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture8" TargetProperty="Value" Source="Tags.Valve1" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture6" TargetProperty="Actions" Source="Tags.Valve8" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture6" TargetProperty="Value" Source="Tags.Valve8" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture10" TargetProperty="Actions" Source="Tags.Valve7" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture10" TargetProperty="Value" Source="Tags.Valve7" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture5" TargetProperty="Actions" Source="Tags.Valve6" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture5" TargetProperty="Value" Source="Tags.Valve6" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture11" TargetProperty="Actions" Source="Tags.Valve5" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture11" TargetProperty="Value" Source="Tags.Valve5" />
+        <Item Target="WaterBallast.Line1" TargetProperty="Stroke" Source="Tags.Valve4" />
+        <Item Target="WaterBallast.Line2" TargetProperty="Stroke" Source="Tags.Valve3" />
+        <Item Target="WaterBallast.Line13" TargetProperty="Stroke" Source="Tags.Ballastpump" />
+        <Item Target="WaterBallast.Text6" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.AnalogNumeric5" TargetProperty="Value" Source="Tags.BallastpumpSuction" />
+        <Item Target="WaterBallast.AnalogNumeric5" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Text1" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.AnalogNumeric" TargetProperty="Value" Source="Tags.BallastpumpPressure" />
+        <Item Target="WaterBallast.AnalogNumeric" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Line6" TargetProperty="Stroke" Source="Tags.Valve8" />
+        <Item Target="WaterBallast.Line5" TargetProperty="Stroke" Source="Tags.Valve7" />
+        <Item Target="WaterBallast.Line3" TargetProperty="Stroke" Source="Tags.Valve2" />
+        <Item Target="WaterBallast.Line4" TargetProperty="Stroke" Source="Tags.Valve1" />
+        <Item Target="WaterBallast.Line7" TargetProperty="Stroke" Source="Tags.Valve6" />
+        <Item Target="WaterBallast.Line8" TargetProperty="Stroke" Source="Tags.Valve5" />
+        <Item Target="WaterBallast.Text2" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Text3" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Line9" TargetProperty="Stroke" Source="Tags.Valve9" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture4" TargetProperty="Actions" Source="Tags.Valve9" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture4" TargetProperty="Value" Source="Tags.Valve9" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture7" TargetProperty="Actions" Source="Tags.Valve10" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="WaterBallast.MultiPicture7" TargetProperty="Value" Source="Tags.Valve10" />
+        <Item Target="WaterBallast.Line15" TargetProperty="Stroke" Source="Tags.Valve10" />
+        <Item Target="WaterBallast.Text4" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group2.Line20" TargetProperty="Stroke" Source="Tags.Valve7" />
+        <Item Target="WaterBallast.Group2.Line21" TargetProperty="Stroke" Source="Tags.Valve7" />
+        <Item Target="WaterBallast.Group.Line17" TargetProperty="Stroke" Source="Tags.Valve7" />
+        <Item Target="WaterBallast.Group.Line18" TargetProperty="Stroke" Source="Tags.Valve7" />
+        <Item Target="WaterBallast.Group7.Line26" TargetProperty="Stroke" Source="Tags.Valve9" />
+        <Item Target="WaterBallast.Group7.Line29" TargetProperty="Stroke" Source="Tags.Valve9" />
+        <Item Target="WaterBallast.Group4.Line24" TargetProperty="Stroke" Source="Tags.Ballastpump" />
+        <Item Target="WaterBallast.Group4.Line25" TargetProperty="Stroke" Source="Tags.Ballastpump" />
+        <Item Target="WaterBallast.Group1.Line16" TargetProperty="Stroke" Source="Tags.Ballastpump" />
+        <Item Target="WaterBallast.Group1.Line19" TargetProperty="Stroke" Source="Tags.Ballastpump" />
+        <Item Target="WaterBallast.Group3.Line22" TargetProperty="Stroke" Source="Tags.Valve10" />
+        <Item Target="WaterBallast.Group3.Line23" TargetProperty="Stroke" Source="Tags.Valve10" />
+        <Item Target="WaterBallast.Line27" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Valve8" />
+        <Item Target="WaterBallast.Line28" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Valve4" />
+        <Item Target="WaterBallast.Line30" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Valve2" />
+        <Item Target="WaterBallast.Line31" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Valve6" />
+        <Item Target="WaterBallast.Line32" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Valve7" />
+        <Item Target="WaterBallast.Line33" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Valve3" />
+        <Item Target="WaterBallast.Line34" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Valve1" />
+        <Item Target="WaterBallast.Line35" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.Valve5" />
+        <Item Target="WaterBallast.tank.LinearMeter4" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.tank.LinearMeter4" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="WaterBallast.tank.Group33.Line105" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.tank.Group33.AnalogNumeric15" TargetProperty="Value" Source="Tags.ballastDensity" />
+        <Item Target="WaterBallast.tank.Group33.AnalogNumeric15" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.tank.Group33.AnalogNumeric14" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.tank.Group33.AnalogNumeric14" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.tank.Group33.AnalogNumeric16" TargetProperty="Value" Source="Tags.ballastVolume" />
+        <Item Target="WaterBallast.tank.Group33.AnalogNumeric16" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.tank.Group33.Text22" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.tank.Group33.Text24" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.tank.Group33.Rectangle" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="WaterBallast.tank.Group33.Rectangle" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group14.LinearMeter1" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.Group14.LinearMeter1" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group14.Group15.Line" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group14.Group15.AnalogNumeric4" TargetProperty="Value" Source="Tags.ballastDensity" />
+        <Item Target="WaterBallast.Group14.Group15.AnalogNumeric4" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group14.Group15.AnalogNumeric6" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.Group14.Group15.AnalogNumeric6" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group14.Group15.AnalogNumeric7" TargetProperty="Value" Source="Tags.ballastVolume" />
+        <Item Target="WaterBallast.Group14.Group15.AnalogNumeric7" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group14.Group15.Text10" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group14.Group15.Text12" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group14.Group15.Rectangle1" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group14.Group15.Rectangle1" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.LinearMeter3" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.Group27.LinearMeter3" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.Group28" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.Group28.Line77" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.Group28.AnalogNumeric11" TargetProperty="Value" Source="Tags.ballastDensity" />
+        <Item Target="WaterBallast.Group27.Group28.AnalogNumeric11" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.Group28.AnalogNumeric12" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.Group27.Group28.AnalogNumeric12" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.Group28.AnalogNumeric13" TargetProperty="Value" Source="Tags.ballastVolume" />
+        <Item Target="WaterBallast.Group27.Group28.AnalogNumeric13" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.Group28.Text18" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.Group28.Text20" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.Group28.Rectangle2" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group27.Group28.Rectangle2" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group21.LinearMeter2" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.Group21.LinearMeter2" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group21.Group22.Line63" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group21.Group22.AnalogNumeric8" TargetProperty="Value" Source="Tags.ballastDensity" />
+        <Item Target="WaterBallast.Group21.Group22.AnalogNumeric8" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group21.Group22.AnalogNumeric9" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.Group21.Group22.AnalogNumeric9" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group21.Group22.AnalogNumeric10" TargetProperty="Value" Source="Tags.ballastVolume" />
+        <Item Target="WaterBallast.Group21.Group22.AnalogNumeric10" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group21.Group22.Text14" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group21.Group22.Text16" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group21.Group22.Rectangle3" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group21.Group22.Rectangle3" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group6.LinearMeter" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.Group6.LinearMeter" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group6.Group8.Line36" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group6.Group8.AnalogNumeric1" TargetProperty="Value" Source="Tags.ballastDensity" />
+        <Item Target="WaterBallast.Group6.Group8.AnalogNumeric1" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group6.Group8.AnalogNumeric2" TargetProperty="Value" Source="Tags.ballastProcent" />
+        <Item Target="WaterBallast.Group6.Group8.AnalogNumeric2" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group6.Group8.AnalogNumeric3" TargetProperty="Value" Source="Tags.ballastVolume" />
+        <Item Target="WaterBallast.Group6.Group8.AnalogNumeric3" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group6.Group8.Text5" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group6.Group8.Text8" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group6.Group8.Rectangle4" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="WaterBallast.Group6.Group8.Rectangle4" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="WaterBallast.MultiPicture" TargetProperty="Value" Source="Tags.theme" />
+      </Items>
+    </Category>
+    <Category Name="InvalidAction">
+      <Items />
+    </Category>
+    <Category Name="LegacyAction">
+      <Items />
+    </Category>
+    <Category Name="LegacyItems">
+      <Items>
+        <Item xsi:type="LegacyItemMetadata" ScreenName="WaterBallast" ItemName="LegacyScreenObjects">
+          <Details />
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="Metadata">
+      <Items>
+        <Item xsi:type="DesignerProjectItemMetadata" ItemName="ScreenObjects" ScreenName="WaterBallast" TemplateScreen="Menu">
+          <Details>
+            <Detail>
+              <Key>Symbol</Key>
+              <Value>12</Value>
+            </Detail>
+            <Detail>
+              <Key>Line</Key>
+              <Value>110</Value>
+            </Detail>
+            <Detail>
+              <Key>Ellipse</Key>
+              <Value>6</Value>
+            </Detail>
+            <Detail>
+              <Key>Label</Key>
+              <Value>25</Value>
+            </Detail>
+            <Detail>
+              <Key>AnalogNumericFX</Key>
+              <Value>17</Value>
+            </Detail>
+            <Detail>
+              <Key>Picture</Key>
+              <Value>2</Value>
+            </Detail>
+            <Detail>
+              <Key>LinearMeter</Key>
+              <Value>5</Value>
+            </Detail>
+            <Detail>
+              <Key>Rectangle</Key>
+              <Value>5</Value>
+            </Detail>
+          </Details>
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="MultipleLanguage">
+      <Items />
+    </Category>
+    <Category Name="Object">
+      <Items />
+    </Category>
+    <Category Name="Recipe">
+      <Items />
+    </Category>
+    <Category Name="Renderable">
+      <Items>
+        <Item Target="WaterBallast.tank.LinearMeter4" Source="WaterBallast.m_LinearMeter4.bmp" />
+        <Item Target="WaterBallast.Group14.LinearMeter1" Source="WaterBallast.m_LinearMeter1.bmp" />
+        <Item Target="WaterBallast.Group27.LinearMeter3" Source="WaterBallast.m_LinearMeter3.bmp" />
+        <Item Target="WaterBallast.Group21.LinearMeter2" Source="WaterBallast.m_LinearMeter2.bmp" />
+        <Item Target="WaterBallast.Group6.LinearMeter" Source="WaterBallast.m_LinearMeter.bmp" />
+      </Items>
+    </Category>
+    <Category Name="Report">
+      <Items />
+    </Category>
+    <Category Name="Screen">
+      <Items>
+        <Item xsi:type="ScreenObjectsCrossReferenceItem">
+          <ObjectsCount>182</ObjectsCount>
+          <ScreenName>WaterBallast</ScreenName>
+        </Item>
+        <Item xsi:type="ScreenIDItem" ScreenID="33">
+          <ScreenName>WaterBallast</ScreenName>
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="Script">
+      <Items />
+    </Category>
+    <Category Name="StructuredTag">
+      <Items>
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture1" TargetProperty="Actions" Source="Tags.Ballastpump" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture9" TargetProperty="Actions" Source="Tags.Valve4" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture2" TargetProperty="Actions" Source="Tags.Valve3" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture3" TargetProperty="Actions" Source="Tags.Valve2" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture8" TargetProperty="Actions" Source="Tags.Valve1" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture6" TargetProperty="Actions" Source="Tags.Valve8" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture10" TargetProperty="Actions" Source="Tags.Valve7" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture5" TargetProperty="Actions" Source="Tags.Valve6" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture11" TargetProperty="Actions" Source="Tags.Valve5" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture4" TargetProperty="Actions" Source="Tags.Valve9" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="WaterBallast.MultiPicture7" TargetProperty="Actions" Source="Tags.Valve10" Event="MouseDown" Action="Toggle Tag" Param="" />
+      </Items>
+    </Category>
+    <Category Name="Symbol">
+      <Items>
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture1" Source="motor button digital" Width="64" Height="64" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture1" Source="motor button digital" Width="64" Height="64" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture1" Source="motor button digital start" Width="64" Height="64" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture9" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture9" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture9" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture2" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture2" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture2" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture3" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture3" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture3" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture8" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture8" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture8" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture6" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture6" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture6" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture10" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture10" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture10" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture5" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture5" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture5" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture11" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture11" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture11" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.Picture11" Source="filter" Width="29" Height="29" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.Picture7" Source="filter" Width="29" Height="29" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture4" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture4" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture4" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture7" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture7" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture7" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_dusk_right" Width="493" Height="535" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_dusk_right" Width="493" Height="535" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_bright_right" Width="493" Height="535" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_day_right" Width="493" Height="535" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_night_right" Width="493" Height="535" IsAnimated="false" />
+      </Items>
+    </Category>
+    <Category Name="TextIDs">
+      <Items />
+    </Category>
+    <Category Name="TextLibrary">
+      <Items />
+    </Category>
+    <Category Name="TrendViewer">
+      <Items />
+    </Category>
+    <Category Name="Uri">
+      <Items />
+    </Category>
+    <Category Name="WebBrowserSecurity">
+      <Items />
+    </Category>
+  </Categories>
+</CrossReferences>

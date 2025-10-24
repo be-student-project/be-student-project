@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?neo version='3.1.976.0' LastConverterVersion='2.53.13'?>
+<NeoItem d1p1:Serializer="Neo.ApplicationFramework.Common.Serialization.ObjectSerializer" xmlns:d1p1="urn:Neo.ApplicationFramework.Serializer">
+  <Object d1p1:type="Neo.ApplicationFramework.Tools.OpcClient.DataSourceContainer, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DriverInitializationString="" DriverFormat="MPD" Driver="Demo_Pre3.Demo_Pre3.1" Servername="Beijer.InprocessNeo.2" Node="" TargetInfoString="vNext;WinCe8;vNext;Exter iX;X3 7&quot;;en;" d1p1:Site.Name="Controller1" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d">
+    <OpcUaNamespaceInfos>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.OpcUaClient.OpcUaNamespaceInfos, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" />
+    </OpcUaNamespaceInfos>
+    <DataItems>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.OpcClient.DataItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ItemID="C2" DataType="DT_INTEGER2" d1p1:Site.Name="DataItem3" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" />
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.OpcClient.DataItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ItemID="C3" DataType="DT_INTEGER2" d1p1:Site.Name="DataItem4" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" />
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.OpcClient.DataItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" ItemID="C4" DataType="DT_INTEGER2" d1p1:Site.Name="DataItem5" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" />
+    </DataItems>
+  </Object>
+</NeoItem>

@@ -1,0 +1,251 @@
+<?xml version="1.0"?>
+<CrossReferences xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Version="3.1.976.0">
+  <Categories>
+    <Category Name="AlarmViewer">
+      <Items />
+    </Category>
+    <Category Name="Alias">
+      <Items />
+    </Category>
+    <Category Name="AliasInstanceDataItem">
+      <Items />
+    </Category>
+    <Category Name="ChangeActiveControllersAction">
+      <Items />
+    </Category>
+    <Category Name="DatabaseService">
+      <Items />
+    </Category>
+    <Category Name="DatabaseViewer">
+      <Items />
+    </Category>
+    <Category Name="DataLogger">
+      <Items />
+    </Category>
+    <Category Name="Events">
+      <Items>
+        <Item xsi:type="ActionItem" Target="Menu.MenuBridgeConning" TargetProperty="Actions" Event="MouseDown" Action="Multi Action" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuHome" TargetProperty="Actions" Event="MouseDown" Action="Multi Action" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuMachinery" TargetProperty="Actions" Event="MouseDown" Action="Multi Action" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuWaterBallast" TargetProperty="Actions" Event="MouseDown" Action="Multi Action" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture2" TargetProperty="Actions" Event="MouseDown" Action="Show Screen" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuAlarm" TargetProperty="Actions" Event="MouseDown" Action="Multi Action" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture6" TargetProperty="Actions" Event="MouseDown" Action="Multi Action" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture7" TargetProperty="Actions" Event="MouseDown" Action="Show Screen" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture8" TargetProperty="Actions" Event="MouseDown" Action="Show Screen" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture9" TargetProperty="Actions" Event="MouseDown" Action="Show Screen" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuPanelSettings" TargetProperty="Actions" Event="MouseDown" Action="Multi Action" />
+      </Items>
+    </Category>
+    <Category Name="Expression">
+      <Items>
+        <Item Target="Menu.Text1" TargetProperty="Value" Source="replace_text" />
+      </Items>
+    </Category>
+    <Category Name="Font">
+      <Items>
+        <Item Target="Menu.Text" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="Menu.DigitalClock" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="Menu.Text1" TargetProperty="FontFamily" Source="Segoe UI" />
+      </Items>
+    </Category>
+    <Category Name="GlobalDataItem">
+      <Items>
+        <Item Target="Menu.Text" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="Menu.DigitalClock" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="Menu.Text1" TargetProperty="Value" Source="Tags.SystemTagCurrentScreenName" />
+        <Item Target="Menu.Text1" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuBridgeConning" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item Target="Menu.MenuBridgeConning" TargetProperty="Value" Source="Tags.theme" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuHome" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item Target="Menu.MenuHome" TargetProperty="Value" Source="Tags.theme" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuMachinery" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item Target="Menu.MenuMachinery" TargetProperty="Value" Source="Tags.theme" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuWaterBallast" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item Target="Menu.MenuWaterBallast" TargetProperty="Value" Source="Tags.theme" />
+        <Item Target="Menu.menuTop" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="Menu.menuTop" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="Menu.menuLeft" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="Menu.menuLeft" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="Menu.MultiPicture2" TargetProperty="Value" Source="Tags.theme" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuAlarm" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item Target="Menu.MenuAlarm" TargetProperty="Value" Source="Tags.theme" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture6" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item Target="Menu.MultiPicture6" TargetProperty="Value" Source="Tags.theme" />
+        <Item Target="Menu.MultiPicture7" TargetProperty="Value" Source="Tags.theme" />
+        <Item Target="Menu.MultiPicture8" TargetProperty="Value" Source="Tags.theme" />
+        <Item Target="Menu.MultiPicture9" TargetProperty="Value" Source="Tags.theme" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuPanelSettings" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item Target="Menu.MenuPanelSettings" TargetProperty="Value" Source="Tags.theme" />
+      </Items>
+    </Category>
+    <Category Name="InvalidAction">
+      <Items />
+    </Category>
+    <Category Name="LegacyAction">
+      <Items />
+    </Category>
+    <Category Name="LegacyItems">
+      <Items>
+        <Item xsi:type="LegacyItemMetadata" ScreenName="Menu" ItemName="LegacyScreenObjects">
+          <Details />
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="Metadata">
+      <Items>
+        <Item xsi:type="DesignerProjectItemMetadata" ItemName="ScreenObjects" ScreenName="Menu">
+          <Details>
+            <Detail>
+              <Key>Label</Key>
+              <Value>2</Value>
+            </Detail>
+            <Detail>
+              <Key>Line</Key>
+              <Value>1</Value>
+            </Detail>
+            <Detail>
+              <Key>DigitalClock</Key>
+              <Value>1</Value>
+            </Detail>
+            <Detail>
+              <Key>Symbol</Key>
+              <Value>11</Value>
+            </Detail>
+            <Detail>
+              <Key>Rectangle</Key>
+              <Value>2</Value>
+            </Detail>
+          </Details>
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="MultipleLanguage">
+      <Items />
+    </Category>
+    <Category Name="Object">
+      <Items />
+    </Category>
+    <Category Name="Recipe">
+      <Items />
+    </Category>
+    <Category Name="Renderable">
+      <Items />
+    </Category>
+    <Category Name="Report">
+      <Items />
+    </Category>
+    <Category Name="Screen">
+      <Items>
+        <Item xsi:type="ActionItem" Target="Menu.MenuBridgeConning" TargetProperty="Actions" Source="BridgeConning" Event="MouseDown" Action="Show Screen" Param="Default" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuHome" TargetProperty="Actions" Source="Home" Event="MouseDown" Action="Show Screen" Param="Default" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuMachinery" TargetProperty="Actions" Source="MachineryOverview" Event="MouseDown" Action="Show Screen" Param="Default" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuWaterBallast" TargetProperty="Actions" Source="WaterBallast" Event="MouseDown" Action="Show Screen" Param="Default" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture2" TargetProperty="Actions" Source="MenuApp" Event="MouseDown" Action="Show Screen" Param="Default" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuAlarm" TargetProperty="Actions" Source="SystemPage" Event="MouseDown" Action="Show Screen" Param="Default" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture6" TargetProperty="Actions" Source="SystemPage" Event="MouseDown" Action="Show Screen" Param="Default" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture7" TargetProperty="Actions" Source="DimmingMenuBrilliance" Event="MouseDown" Action="Show Screen" Param="" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture8" TargetProperty="Actions" Source="Login" Event="MouseDown" Action="Show Screen" Param="" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture9" TargetProperty="Actions" Source="AppChange" Event="MouseDown" Action="Show Screen" Param="Default" />
+        <Item xsi:type="ScreenObjectsCrossReferenceItem">
+          <ObjectsCount>17</ObjectsCount>
+          <ScreenName>Menu</ScreenName>
+        </Item>
+        <Item xsi:type="ScreenIDItem" ScreenID="11">
+          <ScreenName>Menu</ScreenName>
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="Script">
+      <Items>
+        <Item Target="Menu.Script.cs" Source="Tags.WindDirection" />
+        <Item Target="Menu.Script.cs" Source="Tags.CurrentDirection" />
+      </Items>
+    </Category>
+    <Category Name="StructuredTag">
+      <Items>
+        <Item xsi:type="ActionItem" Target="Menu.MenuBridgeConning" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuHome" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuMachinery" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuWaterBallast" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuAlarm" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="Menu.MultiPicture6" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="Menu.MenuPanelSettings" TargetProperty="Actions" Source="Tags.ClosePopup" Event="MouseDown" Action="Reset Tag" Param="" />
+      </Items>
+    </Category>
+    <Category Name="Symbol">
+      <Items>
+        <Item xsi:type="SymbolItem" Target="Menu.MenuBridgeConning" Source="bridge_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuBridgeConning" Source="bridge_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuBridgeConning" Source="bridge_icon_bright" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuBridgeConning" Source="bridge_icon_day" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuBridgeConning" Source="bridge_icon_night" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuHome" Source="home_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuHome" Source="home_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuHome" Source="home_icon_day" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuHome" Source="home_icon_day" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuHome" Source="home_icon_night" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuMachinery" Source="machinery_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuMachinery" Source="machinery_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuMachinery" Source="machinery_icon_bright" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuMachinery" Source="machinery_icon_day" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuMachinery" Source="machinery_icon_night" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuWaterBallast" Source="water_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuWaterBallast" Source="water_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuWaterBallast" Source="water_icon_bright" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuWaterBallast" Source="waterballast_icon_day" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuWaterBallast" Source="water_icon_night" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture2" Source="menu_icon_dusk" Width="47" Height="47" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture2" Source="menu_icon_dusk" Width="47" Height="47" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture2" Source="menu_icon_hc" Width="47" Height="47" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture2" Source="menu_icon_day" Width="47" Height="47" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture2" Source="menu_icon_night" Width="47" Height="47" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuAlarm" Source="alarm_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuAlarm" Source="alarm_icon_dusk" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuAlarm" Source="alarm_icon_bright" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuAlarm" Source="alarm_icon_day" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuAlarm" Source="alarm_icon_night" Width="74" Height="74" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture6" Source="alarm_dusk" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture6" Source="alarm_dusk" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture6" Source="alarm_bright" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture6" Source="bell_menu_icon_day" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture6" Source="alarm_night" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture7" Source="brigthness_icon_dusk" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture7" Source="brigthness_icon_dusk" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture7" Source="brigthness_icon_bright" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture7" Source="theme_menu_icon_day" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture7" Source="brigthness_icon_night" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture8" Source="user_icon_dusk" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture8" Source="user_icon_dusk" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture8" Source="user_icon_bright" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture8" Source="user_menu_icon_day" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture8" Source="user_icon_night" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture9" Source="app_icon_dusk" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture9" Source="app_icon_dusk" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture9" Source="app_icon_bright" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture9" Source="apps_menu_icon_day" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MultiPicture9" Source="app_icon_night" Width="32" Height="32" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuPanelSettings" Source="os3_logo_dusk" Width="57" Height="61" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuPanelSettings" Source="os3_logo_dusk" Width="57" Height="61" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuPanelSettings" Source="os3_logo_bright" Width="57" Height="61" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuPanelSettings" Source="os3_logo_day" Width="57" Height="61" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="Menu.MenuPanelSettings" Source="os3_logo_night" Width="57" Height="61" IsAnimated="false" />
+      </Items>
+    </Category>
+    <Category Name="TextIDs">
+      <Items />
+    </Category>
+    <Category Name="TextLibrary">
+      <Items />
+    </Category>
+    <Category Name="TrendViewer">
+      <Items />
+    </Category>
+    <Category Name="Uri">
+      <Items />
+    </Category>
+    <Category Name="WebBrowserSecurity">
+      <Items />
+    </Category>
+  </Categories>
+</CrossReferences>

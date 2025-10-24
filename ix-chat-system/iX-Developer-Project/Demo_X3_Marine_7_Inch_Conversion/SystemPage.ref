@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Types Version="1.20.255.0">
+  <Type AssemblyQualifiedName="Neo.ApplicationFramework.Controls.DigitalClock, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" />
+  <Type AssemblyQualifiedName="Neo.ApplicationFramework.Controls.Label, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" />
+  <Type AssemblyQualifiedName="Neo.ApplicationFramework.Controls.Alarm.AlarmViewerFX, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" />
+  <Type AssemblyQualifiedName="Neo.ApplicationFramework.Controls.Button, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" />
+</Types>

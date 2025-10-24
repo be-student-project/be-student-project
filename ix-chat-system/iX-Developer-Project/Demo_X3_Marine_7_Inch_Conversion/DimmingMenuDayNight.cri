@@ -1,0 +1,182 @@
+<?xml version="1.0"?>
+<CrossReferences xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" Version="3.1.976.0">
+  <Categories>
+    <Category Name="AlarmViewer">
+      <Items />
+    </Category>
+    <Category Name="Alias">
+      <Items />
+    </Category>
+    <Category Name="AliasInstanceDataItem">
+      <Items />
+    </Category>
+    <Category Name="ChangeActiveControllersAction">
+      <Items />
+    </Category>
+    <Category Name="DatabaseService">
+      <Items />
+    </Category>
+    <Category Name="DatabaseViewer">
+      <Items />
+    </Category>
+    <Category Name="DataLogger">
+      <Items />
+    </Category>
+    <Category Name="Events">
+      <Items>
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.DuskBtn" TargetProperty="Actions" Event="Click" Action="Set Analog" />
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.ToggleBtn" TargetProperty="Actions" Event="MouseDown" Action="Set Analog" />
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.dayNight" TargetProperty="Actions" Event="Click" Action="Multi Action" />
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.CloseBtn" TargetProperty="Actions" Event="MouseDown" Action="Close Screen" />
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.ErrorMessage" TargetProperty="Actions" Event="MouseDown" Action="Show Screen" />
+      </Items>
+    </Category>
+    <Category Name="Expression">
+      <Items />
+    </Category>
+    <Category Name="Font">
+      <Items>
+        <Item Target="DimmingMenuDayNight.BrightDayBtn" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="DimmingMenuDayNight.DayBtn" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="DimmingMenuDayNight.DuskBtn" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="DimmingMenuDayNight.NightBtn" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="DimmingMenuDayNight.Text1" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="DimmingMenuDayNight.dayNight" TargetProperty="FontFamily" Source="Tahoma" />
+        <Item Target="DimmingMenuDayNight.ErrorMessage" TargetProperty="FontFamily" Source="Segoe UI" />
+      </Items>
+    </Category>
+    <Category Name="GlobalDataItem">
+      <Items>
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.DuskBtn" TargetProperty="Actions" Source="Tags.dayBtn" Event="Click" Action="Set Analog" Param="" />
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.ToggleBtn" TargetProperty="Actions" Source="Tags.SystemTagBacklightBrightnessLevel" Event="MouseDown" Action="Set Analog" Param="" />
+        <Item Target="DimmingMenuDayNight.ToggleBtn" TargetProperty="Value" Source="Tags.togglebutton_brilliance" />
+        <Item Target="DimmingMenuDayNight.MultiPicture2" TargetProperty="Value" Source="Tags.popUpTheme" />
+        <Item Target="DimmingMenuDayNight.BackgroundPop" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="DimmingMenuDayNight.CloseBtn" TargetProperty="Value" Source="Tags.PopupClose" />
+        <Item Target="DimmingMenuDayNight.MultiPicture3" TargetProperty="Value" Source="Tags.dayBtn" />
+      </Items>
+    </Category>
+    <Category Name="InvalidAction">
+      <Items />
+    </Category>
+    <Category Name="LegacyAction">
+      <Items />
+    </Category>
+    <Category Name="LegacyItems">
+      <Items>
+        <Item xsi:type="LegacyItemMetadata" ScreenName="DimmingMenuDayNight" ItemName="LegacyScreenObjects">
+          <Details />
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="Metadata">
+      <Items>
+        <Item xsi:type="DesignerProjectItemMetadata" ItemName="ScreenObjects" ScreenName="DimmingMenuDayNight">
+          <Details>
+            <Detail>
+              <Key>Button</Key>
+              <Value>5</Value>
+            </Detail>
+            <Detail>
+              <Key>Rectangle</Key>
+              <Value>2</Value>
+            </Detail>
+            <Detail>
+              <Key>Symbol</Key>
+              <Value>4</Value>
+            </Detail>
+            <Detail>
+              <Key>Label</Key>
+              <Value>2</Value>
+            </Detail>
+          </Details>
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="MultipleLanguage">
+      <Items />
+    </Category>
+    <Category Name="Object">
+      <Items />
+    </Category>
+    <Category Name="Recipe">
+      <Items />
+    </Category>
+    <Category Name="Renderable">
+      <Items />
+    </Category>
+    <Category Name="Report">
+      <Items />
+    </Category>
+    <Category Name="Screen">
+      <Items>
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.dayNight" TargetProperty="Actions" Source="DimmingMenuBrilliance" Event="Click" Action="Show Screen" Param="" />
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.ErrorMessage" TargetProperty="Actions" Source="BridgeConning" Event="MouseDown" Action="Show Screen" Param="Default" />
+        <Item xsi:type="ScreenObjectsCrossReferenceItem">
+          <ObjectsCount>13</ObjectsCount>
+          <ScreenName>DimmingMenuDayNight</ScreenName>
+        </Item>
+        <Item xsi:type="ScreenIDItem" ScreenID="31">
+          <ScreenName>DimmingMenuDayNight</ScreenName>
+        </Item>
+      </Items>
+    </Category>
+    <Category Name="Script">
+      <Items>
+        <Item Target="DimmingMenuDayNight.Script.cs" Source="Tags.ClosePopup" />
+        <Item Target="DimmingMenuDayNight.Script.cs" Source="Tags.theme" />
+        <Item Target="DimmingMenuDayNight.Script.cs" Source="Tags.popUpTheme" />
+        <Item Target="DimmingMenuDayNight.Script.cs" Source="Tags.togglebutton_brilliance" />
+        <Item Target="DimmingMenuDayNight.Script.cs" Source="Tags.dayBtn" />
+        <Item Target="DimmingMenuDayNight.Script.cs" Source="Tags.PopupClose" />
+      </Items>
+    </Category>
+    <Category Name="StructuredTag">
+      <Items>
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.DuskBtn" TargetProperty="Actions" Source="Tags.dayBtn" Event="Click" Action="Set Analog" Param="" />
+        <Item xsi:type="ActionItem" Target="DimmingMenuDayNight.ToggleBtn" TargetProperty="Actions" Source="Tags.SystemTagBacklightBrightnessLevel" Event="MouseDown" Action="Set Analog" Param="" />
+      </Items>
+    </Category>
+    <Category Name="Symbol">
+      <Items>
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.ToggleBtn" Source="toggle_switch_dusk_off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.ToggleBtn" Source="toggle_switch_dusk_off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.ToggleBtn" Source="toggle_switch_dusk_on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.ToggleBtn" Source="toggle_switch_night_off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.ToggleBtn" Source="toggle_switch_night_on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.ToggleBtn" Source="toggle_switch_day_off" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.ToggleBtn" Source="toggle_switch_day_on" Width="48" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture2" Source="popup_daynight_dusk" Width="370" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture2" Source="popup_daynight_dusk" Width="370" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture2" Source="popup_daynight_night" Width="370" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture2" Source="popup_daynight_day" Width="356" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture2" Source="popup_daynight_bright" Width="356" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.CloseBtn" Source="close_button_dusk" Width="32" Height="33" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.CloseBtn" Source="close_button_dusk" Width="32" Height="33" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.CloseBtn" Source="close_button_night" Width="32" Height="33" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.CloseBtn" Source="close_button_bright" Width="32" Height="33" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.CloseBtn" Source="close_button_day" Width="32" Height="33" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture3" Source="dimmenuicons_dusk" Width="324" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture3" Source="dimmenuicons_dusk" Width="324" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture3" Source="dimmenicons_bright" Width="324" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture3" Source="dimmenicon_day" Width="324" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="DimmingMenuDayNight.MultiPicture3" Source="dimmenicons_night" Width="324" Height="48" IsAnimated="false" />
+      </Items>
+    </Category>
+    <Category Name="TextIDs">
+      <Items />
+    </Category>
+    <Category Name="TextLibrary">
+      <Items />
+    </Category>
+    <Category Name="TrendViewer">
+      <Items />
+    </Category>
+    <Category Name="Uri">
+      <Items />
+    </Category>
+    <Category Name="WebBrowserSecurity">
+      <Items />
+    </Category>
+  </Categories>
+</CrossReferences>

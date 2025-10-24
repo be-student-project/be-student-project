@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?neo version='2.53.63213.0' LastConverterVersion='2.53.6'?>
+<NeoItem d1p1:Serializer="Neo.ApplicationFramework.Common.Serialization.ObjectSerializer" xmlns:d1p1="urn:Neo.ApplicationFramework.Serializer">
+  <Object d1p1:type="Neo.ApplicationFramework.Tools.Alarm.AlarmServer, ToolsCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null" SummaryAlarmComponentMode="Never" InternalAlarmDistribution="True" ExternalAlarmDistribution="False" d1p1:Site.Name="AlarmServer" ActionName="" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" ServerPort="1000" MaximumAlarmEventsToDistribute="100">
+    <AlarmGroups>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.Alarm.AlarmGroup, ToolsCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null" Name="Default" Text="Default" ActiveBackColor="191, 19, 41" InactiveBackColor="241, 204, 71" AcknowledgeBackColor="191, 191, 191" NormalBackColor="Window" ActiveForeColor="Black" InactiveForeColor="Black" AcknowledgeForeColor="Black" NormalForeColor="Black" EnableDistribution="False" d1p1:Site.Name="Default" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d">
+        <AlarmItems>
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.Alarm.AlarmItem, ToolsCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null" IsDigitalValue="False" History="True" RepeatCount="False" GroupId="d77b2c79-ade9-43b2-a64c-ff606e1cd09f" GroupName="Default" DisplayName="ME1Lub" Name="Default_ME1Lub" AcknowledgeRequired="False" EnableDistribution="False" StaticText="ME.1 Lub Oil Temperature too high" DefaultText="ME.1 Lub Oil Temperature too high" d1p1:Site.Name="Default_ME1Lub" ComparerType="GreaterThan" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d">
+            <TriggerValue>
+              <Object d1p1:type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="80" />
+            </TriggerValue>
+            <DynamicString>
+              <Object d1p1:type="Neo.ApplicationFramework.Common.Dynamics.DynamicString, CommonCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null" Text="ME.1 Lub Oil Temperature too high" />
+            </DynamicString>
+            <DataBindings>
+              <Object d1p1:type="Neo.ApplicationFramework.Common.Data.DynamicBinding, CommonCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null">
+                <InstanceDescriptor DeclaringType="Neo.ApplicationFramework.Common.Data.DynamicBinding, CommonCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null" Name=".ctor" MemberType="Constructor">
+                  <Parameter Name="PropertyName">
+                    <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Value" />
+                  </Parameter>
+                  <Parameter Name="DataSource" Value="Tags.LubeOilTemperature" />
+                  <Parameter Name="DataMember">
+                    <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Value" />
+                  </Parameter>
+                  <Parameter Name="FormattingEnabled">
+                    <Object d1p1:type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="True" />
+                  </Parameter>
+                  <Parameter Name="DataSourceUpdateMode">
+                    <Object d1p1:type="System.Windows.Forms.DataSourceUpdateMode, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+                      <InstanceDescriptor DeclaringType="System.Windows.Forms.DataSourceUpdateMode, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" Name="Never" MemberType="Field" />
+                    </Object>
+                  </Parameter>
+                  <Parameter Name="Converter" Value="" />
+                </InstanceDescriptor>
+              </Object>
+            </DataBindings>
+          </Object>
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.Alarm.AlarmItem, ToolsCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null" IsDigitalValue="False" History="False" RepeatCount="False" GroupId="d77b2c79-ade9-43b2-a64c-ff606e1cd09f" GroupName="Default" DisplayName="FullPerformance" Name="Default_FullPerformance" AcknowledgeRequired="False" EnableDistribution="False" StaticText="Performance too high" DefaultText="Performance too high" d1p1:Site.Name="Default_FullPerformance" ComparerType="GreaterThan" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d">
+            <TriggerValue>
+              <Object d1p1:type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="80" />
+            </TriggerValue>
+            <DynamicString>
+              <Object d1p1:type="Neo.ApplicationFramework.Common.Dynamics.DynamicString, CommonCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null" Text="Performance too high" />
+            </DynamicString>
+            <DataBindings>
+              <Object d1p1:type="Neo.ApplicationFramework.Common.Data.DynamicBinding, CommonCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null">
+                <InstanceDescriptor DeclaringType="Neo.ApplicationFramework.Common.Data.DynamicBinding, CommonCF, Version=2.53.63213.0, Culture=neutral, PublicKeyToken=null" Name=".ctor" MemberType="Constructor">
+                  <Parameter Name="PropertyName">
+                    <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Value" />
+                  </Parameter>
+                  <Parameter Name="DataSource" Value="Tags.FuelPerformance" />
+                  <Parameter Name="DataMember">
+                    <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Value" />
+                  </Parameter>
+                  <Parameter Name="FormattingEnabled">
+                    <Object d1p1:type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="True" />
+                  </Parameter>
+                  <Parameter Name="DataSourceUpdateMode">
+                    <Object d1p1:type="System.Windows.Forms.DataSourceUpdateMode, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+                      <InstanceDescriptor DeclaringType="System.Windows.Forms.DataSourceUpdateMode, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" Name="Never" MemberType="Field" />
+                    </Object>
+                  </Parameter>
+                  <Parameter Name="Converter" Value="" />
+                </InstanceDescriptor>
+              </Object>
+            </DataBindings>
+          </Object>
+        </AlarmItems>
+      </Object>
+    </AlarmGroups>
+  </Object>
+</NeoItem>
