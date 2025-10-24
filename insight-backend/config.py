@@ -35,5 +35,5 @@ OPCUA_POLL_INTERVAL = float(os.getenv("OPCUA_POLL_INTERVAL", "1.0"))
 EXPLAIN_PROVIDER = os.getenv("EXPLAIN_PROVIDER", "mcp")  # "mcp" or "template"
 
 # ---- Model (MCP proxy) ----
-MCP_BASE_URL = os.getenv("MCP_BASE_URL", "http://127.0.0.1:8080")
+MCP_BASE_URL = os.getenv("MCP_BASE_URL", "http://127.0.0.1:8090")
 MCP_MODEL = os.getenv("MCP_MODEL", "/models/Qwen3-8B-Q4_K_M.gguf")  # not strictly needed for MCP proxy, but included for completeness

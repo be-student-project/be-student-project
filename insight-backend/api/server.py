@@ -2,6 +2,7 @@ import asyncio
 import json
 import base64
 from typing import List, Dict, Optional
+import logging
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
@@ -51,7 +52,10 @@ class ExplainStreamRequest(ExplainRequest):
 @app.on_event("startup")
 async def _startup():
     STREAMER.subscribe(_broadcast_event)
-    await STREAMER.start()
+    try:
+        await STREAMER.start()
+    except Exception as e:
+        logging.exception("OPC UA streamer failed to start; continuing without streaming: %s", e)
 
 @app.on_event("shutdown")
 async def _shutdown():

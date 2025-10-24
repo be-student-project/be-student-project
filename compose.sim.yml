@@ -1,0 +1,10 @@
+services:
+  opc-sim:
+    build:
+      context: ./simulator
+      dockerfile: Dockerfile
+    environment:
+      EQUIP: ${EQUIP:-3}
+      INTERVAL: ${INTERVAL:-1.0}
+    ports:
+      - "4840:4840"
