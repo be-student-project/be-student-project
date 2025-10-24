@@ -1,0 +1,18 @@
+﻿<Project DefaultTargets="Build">
+  <ItemGroup Label="drivers-x86" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($(RuntimeIdentifier), '^(?i)win[0-9]{0,2}(-x86)(-aot){0,1}$'))">
+    <Content Include="C:\Program Files\Common Files\Beijers Shared\OPC Drivers\Demo_Pre3.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup Label="drivers-x64" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($(RuntimeIdentifier), '^(?i)win[0-9]{0,2}(-x64)(-aot){0,1}$'))">
+    <Content Include="C:\Program Files\Common Files\Beijers Shared\OPC Drivers\Demo_Pre3.dll.x64">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup Label="drivers-arm64" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($(RuntimeIdentifier), '^(?i)win[0-9]{0,2}(-arm64)(-aot){0,1}$'))">
+    <Content Include="C:\Program Files\Common Files\Beijers Shared\OPC Drivers\Demo_Pre3.dll.arm64">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup Label="drivers-gdc"></ItemGroup>
+</Project>

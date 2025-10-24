@@ -1,0 +1,22 @@
+{
+  "validationRulesList": [
+    {
+      "validationRuleName": "SqLiteTableSchemeValidator",
+      "requiredFiles": [
+        "Application://StorageTables.xml"
+      ]
+    },
+    {
+      "validationRuleName": "PlainTextSettingsValidator",
+      "requiredFiles": [
+        "appdata://Security.xml",
+        "appdata://EmailDevice1.xml",
+        "appdata://OpcUaServerRootComponent.xml",
+        "appdata://AlarmDistributor.xml",
+        "appdata://AddressBook.xml",
+        "appdata://tagmonitorsdata.xml",
+        "appdata://audittrail.db"
+      ]
+    }
+  ]
+}

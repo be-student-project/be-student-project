@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?neo version='3.1.976.0' LastConverterVersion='2.53.13'?>
+<NeoItem d1p1:Serializer="Neo.ApplicationFramework.Common.Serialization.ObjectSerializer" xmlns:d1p1="urn:Neo.ApplicationFramework.Serializer">
+  <Object d1p1:type="Neo.ApplicationFramework.Tools.OpcClient.DataSourceContainer, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DriverInitializationString="" DriverFormat="MPD" Driver="Demo_Pre3.Demo_Pre3.1" Servername="Beijer.InprocessNeo.2" Node="" TargetInfoString="vNext;WinCe8;vNext;Exter iX;X3 7&quot;;en;" d1p1:Site.Name="Controller1" ProjectGuid="cdf63a65-5714-4181-ac42-7139d57f2744">
+    <OpcUaNamespaceInfos>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.OpcUaClient.OpcUaNamespaceInfos, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" />
+    </OpcUaNamespaceInfos>
+  </Object>
+</NeoItem>
