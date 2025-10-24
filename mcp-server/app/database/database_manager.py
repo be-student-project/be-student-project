@@ -40,6 +40,7 @@ def create_llm_database_user():
 def fetch_db_schema_tables() -> list[dict]:
     with LLM_ENGINE.connect() as conn:
         result = conn.execute(
+            # currently only gets permissions on specified db, not all dbs
             select(information_schema.columns).where(table_schema=os.getenv("DB_NAME")).
             order_by(information_schema.tables.name).order_by(information_schema.tables.ordinal_position)).all()
     return __convert_sequence_to_python_types(result)
