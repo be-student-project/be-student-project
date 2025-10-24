@@ -1,6 +1,0 @@
-﻿<Project>
-  <PropertyGroup>
-    <DotNetMoniker>net8.0</DotNetMoniker>
-    <DisableImplicitNamespaceImports>true</DisableImplicitNamespaceImports>
-  </PropertyGroup>
-</Project>

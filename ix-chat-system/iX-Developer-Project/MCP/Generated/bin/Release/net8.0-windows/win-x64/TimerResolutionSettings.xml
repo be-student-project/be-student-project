@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Changing the content of this file is not supported -->
-<TimerResolutionSettings>
-  <ChangeTimerResolution>true</ChangeTimerResolution>
-  <BusyWait>false</BusyWait>
-</TimerResolutionSettings>
