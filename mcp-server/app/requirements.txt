@@ -4,5 +4,6 @@ aiohttp==3.12.15
 pydantic==2.11.9
 prometheus-client==0.23.1
 sqlalchemy==2.0.43
-pymysql==1.1.1
 python-dotenv==1.1.1
+jsonschema==4.23.0
+mysqlclient==2.2.7

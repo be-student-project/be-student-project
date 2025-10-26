@@ -13,7 +13,6 @@ FEATURE_TIPS = {
 }
 
 def explain(equipment_id: str, per_feature: Dict[str, float], score: float, threshold: float, recent: Dict[str, float] | None = None) -> Dict:
-    # Rank features by contribution
     ranked: List[tuple[str, float]] = sorted(per_feature.items(), key=lambda kv: kv[1], reverse=True)
     top_feats = [f for f,_ in ranked[:3]]
     bullets = [f"- {f}: {FEATURE_TIPS.get(f, 'Investigate sensor and process context.')}" for f in top_feats]

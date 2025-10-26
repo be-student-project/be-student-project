@@ -1,3 +1,4 @@
+from __future__ import annotations
 import json
 from typing import Dict, List, Any, Optional, AsyncIterator
 
@@ -5,6 +6,7 @@ import httpx
 from httpx import HTTPStatusError, RequestError, ReadTimeout, ConnectTimeout
 
 from config import MCP_BASE_URL, MCP_MODEL
+from .sanitize import sanitize_text
 
 _SYSTEM_PROMPT = """You are an industrial operations assistant. Be concise, specific, and safe.
 Explain anomalies using plain language and propose 1-3 pragmatic checks or actions.
@@ -26,6 +28,56 @@ def _build_messages(equipment_id: str, per_feature: Dict[str, float], score: flo
     }
     return [{"role": "system", "content": _SYSTEM_PROMPT}, user]
 
+# ---------- MCP <-> tools bridge ----------
+
+async def _mcp(method: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    url = f"{MCP_BASE_URL.rstrip('/')}/mcp"
+    headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "MCP-Protocol-Version": "2025-06-18",
+    }
+    tcfg = httpx.Timeout(connect=5.0, read=30.0, write=15.0, pool=30.0)
+    async with httpx.AsyncClient(timeout=tcfg) as client:
+        r = await client.post(url, headers=headers, json={
+            "jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}
+        })
+        r.raise_for_status()
+        return r.json()
+
+async def _discover_tools_openai() -> List[Dict[str, Any]]:
+    await _mcp("initialize", {"protocolVersion": "2025-06-18"})
+    res = await _mcp("tools/list", {})
+    tools = res.get("result", {}).get("tools", []) or []
+    # Project to OpenAI-style "tools"
+    out = []
+    for t in tools:
+        out.append({
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t.get("description") or t.get("title", ""),
+                "parameters": t.get("inputSchema", {"type": "object", "properties": {}})
+            }
+        })
+    return out
+
+async def _call_mcp_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    res = await _mcp("tools/call", {"name": name, "arguments": arguments})
+    result = res.get("result", {}) or {}
+    content = result.get("content") or []
+    text_parts = []
+    for c in content:
+        if isinstance(c, dict) and c.get("type") == "text":
+            text_parts.append(c.get("text", ""))
+    sc = result.get("structuredContent")
+    if sc is not None:
+        text_parts.append(f"[structured]: {json.dumps(sc, separators=(',',':'))}")
+    text = "\n".join([t for t in text_parts if t]).strip() or "OK"
+    return {"text": text, "raw": result}
+
+# ---------- Non-streaming completions with auto tools ----------
+
 async def generate_explanation_async(
     equipment_id: str,
     per_feature: Dict[str, float],
@@ -33,19 +85,72 @@ async def generate_explanation_async(
     threshold: float,
     recent: Optional[Dict[str, float]] = None
 ) -> str:
-    """Non-streaming convenience used by the anomaly poller."""
+    """
+    Calls MCP tools-aware LLM (auto). Executes at most one tool-call round,
+    then returns a sanitized final message.
+    """
     url = f"{MCP_BASE_URL.rstrip('/')}/v1/chat/completions"
-    payload = {
-        "model": MCP_MODEL,
-        "messages": _build_messages(equipment_id, per_feature, score, threshold, recent),
-        "stream": False
-    }
+    base_messages = _build_messages(equipment_id, per_feature, score, threshold, recent)
+
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, read=30.0, connect=10.0)) as client:
+        tools = await _discover_tools_openai()
+        payload = {
+            "model": MCP_MODEL,
+            "messages": base_messages,
+            "tools": tools,
+            "tool_choice": "auto",
+            "stream": False,
+        }
+
+        timeout = httpx.Timeout(connect=10.0, read=90.0, write=30.0, pool=90.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
             r = await client.post(url, json=payload)
             r.raise_for_status()
             data = r.json()
-            return data["choices"][0]["message"]["content"]
+
+        choices = data.get("choices", [])
+        if choices and isinstance(choices[0], dict):
+            msg = choices[0].get("message") or {}
+            tool_calls = msg.get("tool_calls") or []
+            if tool_calls:
+                follow = base_messages[:] + [msg]
+                for tc in tool_calls:
+                    name = tc.get("function", {}).get("name")
+                    args_json = tc.get("function", {}).get("arguments", "{}")
+                    try:
+                        args = json.loads(args_json) if isinstance(args_json, str) else (args_json or {})
+                    except Exception:
+                        args = {}
+                    result = await _call_mcp_tool(name, args)
+                    follow.append({
+                        "role": "tool",
+                        "tool_call_id": tc.get("id") or "",
+                        "name": name,
+                        "content": result["text"],
+                    })
+                final_payload = {
+                    "model": MCP_MODEL,
+                    "messages": follow,
+                    "tools": tools,
+                    "tool_choice": "none",
+                    "stream": False,
+                }
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    r2 = await client.post(url, json=final_payload)
+                    r2.raise_for_status()
+                    data = r2.json()
+
+        choices = data.get("choices", [])
+        if choices:
+            msg = choices[0].get("message")
+            if msg and isinstance(msg, dict) and "content" in msg:
+                return sanitize_text(msg["content"])
+            if "text" in choices[0]:
+                return sanitize_text(choices[0]["text"])
+
+        s = json.dumps(data)[:1000]
+        raise RuntimeError(f"Unexpected MCP response shape: {s}")
+
     except (ConnectTimeout, ReadTimeout) as e:
         raise RuntimeError(f"MCP timeout: {e.__class__.__name__}") from e
     except HTTPStatusError as e:
@@ -56,6 +161,8 @@ async def generate_explanation_async(
     except Exception as e:
         raise RuntimeError(f"MCP unexpected error: {e}") from e
 
+# ---------- Streaming relay ----------
+
 async def stream_explanation_sse(
     equipment_id: str,
     per_feature: Dict[str, float],
@@ -63,13 +170,15 @@ async def stream_explanation_sse(
     threshold: float,
     recent: Optional[Dict[str, float]] = None
 ) -> AsyncIterator[bytes]:
-    """
-    SSE relay: open MCP streaming and pass its SSE bytes through unchanged.
-    """
     url = f"{MCP_BASE_URL.rstrip('/')}/v1/chat/completions"
+
+    tools = await _discover_tools_openai()
+
     payload = {
         "model": MCP_MODEL,
         "messages": _build_messages(equipment_id, per_feature, score, threshold, recent),
+        "tools": tools,
+        "tool_choice": "auto",
         "stream": True
     }
     async with httpx.AsyncClient(timeout=None) as client:

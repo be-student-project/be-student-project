@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, Sequence, RowMapping, URL, select
 
-from entity import mock_sensors_tables
+from .entity import mock_sensors_tables
 
 load_dotenv("../../.env")
 

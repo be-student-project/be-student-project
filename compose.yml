@@ -5,7 +5,6 @@ services:
     command: ["--model","/models/Qwen3-8B-Q4_K_M.gguf","--port","8090","--ctx-size","8192","--parallel","2"]
     volumes:
       - ./mcp-server/models:/models:ro
-    # optional: expose runtime to host (curl from host)
     ports:
       - "8091:8090"
 
@@ -19,23 +18,20 @@ services:
       PROVIDER: llamacpp
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
       RUNTIME_URL: http://runtime:8090
-      # DB (used by your SQLAlchemy helper; set sane defaults)
-      DB_DRV: mysql+pymysql
+      DB_DRV: mysql+mysqldb
       DB_USER: ${DB_USER:-root}
       DB_PSW: ${DB_PSW:-root}
       DB_HOST: ${DB_HOST:-db}
       DB_PORT: ${DB_PORT:-3306}
-      DB_NAME: ${DB_NAME:-insight}
+      DB_NAME: mock_data
     volumes:
-      # live code mount (optional; remove if you prefer immutable image)
       - ./mcp-server/app:/app
     ports:
-      - "8090:8090"   # host 8090 → container 8090 (uvicorn)
+      - "8090:8090"
     depends_on:
       - runtime
       - db
     healthcheck:
-      # use Python – slim images don't have wget/curl by default
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8090/health',timeout=2).getcode()==200 else sys.exit(1)"]
       interval: 10s
       timeout: 3s
@@ -46,13 +42,15 @@ services:
     image: mysql:8.4
     container_name: mysql_db
     environment:
-      MYSQL_ROOT_PASSWORD: "${DB_PSW:-root}"
-      MYSQL_DATABASE: "${DB_NAME:-insight}"
+      DATA_SOURCE: file
+      MOCK_FILE: /app/mock/mock_data.json
+    #environment:
+    #  MYSQL_ROOT_PASSWORD: "${DB_PSW:-root}"
+    #  MYSQL_DATABASE: mock_data
     ports:
       - "${DB_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      # load your init SQL scripts:
       - ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro
 
   insight:

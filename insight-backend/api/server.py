@@ -22,8 +22,9 @@ app = FastAPI(
 
 ENGINE = AnomalyEngine()
 STREAMER = Streamer(ENGINE)
+logger = logging.getLogger("insight.api")
 
-# ---------- Pydantic models (define BEFORE using them) ----------
+# ---------- Pydantic models  ----------
 class DetectRequest(BaseModel):
     equipment_id: str = Field(..., examples=["Equipment_1"])
     features: List[str] = Field(default=FEATURES, description="Feature order used in samples")
@@ -110,11 +111,22 @@ def detect(req: DetectRequest):
 
 @app.post("/explain")
 async def explain_endpoint(req: ExplainRequest):
+    """
+    Non-streaming explanation. Always returns 200 with either:
+      { equipment_id, message }  OR  { equipment_id, message, error }
+    """
     if EXPLAIN_PROVIDER == "mcp":
-        txt = await generate_explanation_async(
-            req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
-        )
-        return {"equipment_id": req.equipment_id, "message": txt}
+        try:
+            txt = await generate_explanation_async(
+                req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
+            )
+            return {"equipment_id": req.equipment_id, "message": txt}
+        except Exception as e:
+            logger.exception("MCP /explain failed")
+            fallback = template_explain(
+                req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
+            )["message"]
+            return {"equipment_id": req.equipment_id, "message": fallback, "error": str(e)}
     else:
         return template_explain(
             req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
@@ -128,9 +140,7 @@ async def stream_sse():
 
     async def event_gen():
         try:
-            # initial hello
             yield "event: hello\ndata: {\"ok\":true}\n\n"
-            # heartbeat
             async def heartbeat():
                 while True:
                     await asyncio.sleep(_heartbeat_interval)
@@ -161,7 +171,7 @@ async def stream_ws(ws: WebSocket):
     try:
         while True:
             try:
-                await ws.receive_text()  # no-op; keeps connection open
+                await ws.receive_text()
             except WebSocketDisconnect:
                 break
     finally:
@@ -212,8 +222,8 @@ async def explain_stream_get(
     equipment_id: str,
     score: float,
     threshold: float,
-    pf: str,             # urlsafe base64(JSON per_feature)
-    rv: str | None = None  # urlsafe base64(JSON recent values)
+    pf: str,
+    rv: str | None = None
 ):
     headers = {
         "Cache-Control": "no-cache",
