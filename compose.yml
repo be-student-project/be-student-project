@@ -2,9 +2,21 @@ services:
   runtime:
     image: ghcr.io/ggerganov/llama.cpp:server
     container_name: mcp_runtime
-    command: ["--model","/models/Qwen3-8B-Q4_K_M.gguf","--port","8090","--ctx-size","8192","--parallel","2","--jinja"]
+    command:
+      - "--model"
+      - "/models/Qwen3-8B-Q4_K_M.gguf"
+      - "--port"
+      - "8090"
+      - "--ctx-size"
+      - "8192"
+      - "--parallel"
+      - "2"
+      - "--jinja"                     # enable full Jinja chat templating
+      - "--chat-template-file"        # load our OpenAI-style tools template
+      - "/models/templates/openai-tools-chatml.jinja"
     volumes:
       - ./mcp-server/models:/models:ro
+      - ./mcp-server/templates:/templates:ro   # <-- NEW: mount the template dir
     ports:
       - "8091:8090"
     networks: [iotmesh]
@@ -35,6 +47,18 @@ services:
       start_period: 15s
     networks: [iotmesh]
 
+  db:
+    image: mysql:8.4
+    container_name: mysql_db
+    environment:
+      DATA_SOURCE: file
+      MOCK_FILE: /app/mock/mock_data.json
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro
+
   insight:
     build:
       context: ./insight-backend
@@ -64,3 +88,6 @@ services:
 networks:
   iotmesh:
     external: true
+
+volumes:
+  mysql-data:
