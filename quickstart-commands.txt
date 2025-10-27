@@ -17,3 +17,6 @@ curl -s -X POST "http://localhost:8091/v1/chat/completions" \
   -H "Content-Type: application/json" \
   --data '{"model":"/models/Qwen3-8B-Q4_K_M.gguf","messages":[{"role":"user","content":"Say hi in one sentence."}],"stream":false}'
 
+Checks
+docker compose -f compose.sim.yml ps
+docker compose -f compose.sim.yml logs -n 50 NAME_HERE

@@ -1,4 +1,3 @@
-# main.py
 import argparse
 import time
 from simulation_server import SimulationServer

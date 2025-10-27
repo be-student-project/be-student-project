@@ -42,6 +42,7 @@ async def _mcp(method: str, params: Dict[str, Any]) -> Dict[str, Any]:
         r = await client.post(url, headers=headers, json={
             "jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}
         })
+
         r.raise_for_status()
         return r.json()
 

@@ -1,4 +1,3 @@
-# data_simulator.py
 import threading
 import time
 import random

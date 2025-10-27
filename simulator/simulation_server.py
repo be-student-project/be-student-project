@@ -1,4 +1,3 @@
-# simulation_server.py
 from opcua import Server
 
 class SimulationServer:
@@ -9,7 +8,7 @@ class SimulationServer:
         self.server.set_endpoint("opc.tcp://0.0.0.0:4840/freeopcua/server/")
         self.server.set_server_name("Industrial Data Simulation Server")
 
-        # Register a custom namespace for our data
+        # Register a custom namespace for data
         uri = "http://example.com/industrial/sim"
         self.namespace_idx = self.server.register_namespace(uri)
 
@@ -30,7 +29,7 @@ class SimulationServer:
             equip_node = self.simulation_node.add_object(self.namespace_idx, equip_name)
 
             # Define initial baseline values for the variables of this equipment (floats)
-            # We vary the baseline slightly per equipment to simulate differences
+            # Baseline varied slightly per equipment to simulate differences
             base_temp = 20.0 + (i - 1) * 1.5     # e.g., 20.0°C, 21.5°C, 23.0°C for equipment 1,2,3
             base_pressure = 1.0 + (i - 1) * 0.1  # e.g., 1.0 bar, 1.1 bar, ...
             base_torque = 50.0 + (i - 1) * 5.0   # e.g., 50 Nm, 55 Nm, ...
@@ -47,11 +46,6 @@ class SimulationServer:
             light_node = equip_node.add_variable(self.namespace_idx, "Light", base_light)
             voltage_node = equip_node.add_variable(self.namespace_idx, "Voltage", base_voltage)
             watts_node = equip_node.add_variable(self.namespace_idx, "Watts", base_watts)
-
-            # (Optional) make variables writable if clients need to write to them (not required for read-only simulation)
-            # temp_node.set_writable()
-            # pressure_node.set_writable()
-            # ... (and so on for other nodes if needed)
 
             # Store references in a dictionary for this equipment
             self.equipment_data[equip_name] = {

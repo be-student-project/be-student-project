@@ -2,11 +2,12 @@ services:
   runtime:
     image: ghcr.io/ggerganov/llama.cpp:server
     container_name: mcp_runtime
-    command: ["--model","/models/Qwen3-8B-Q4_K_M.gguf","--port","8090","--ctx-size","8192","--parallel","2"]
+    command: ["--model","/models/Qwen3-8B-Q4_K_M.gguf","--port","8090","--ctx-size","8192","--parallel","2","--jinja"]
     volumes:
       - ./mcp-server/models:/models:ro
     ports:
       - "8091:8090"
+    networks: [iotmesh]
 
   mcp:
     build:
@@ -18,40 +19,21 @@ services:
       PROVIDER: llamacpp
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
       RUNTIME_URL: http://runtime:8090
-      DB_DRV: mysql+mysqldb
-      DB_USER: ${DB_USER:-root}
-      DB_PSW: ${DB_PSW:-root}
-      DB_HOST: ${DB_HOST:-db}
-      DB_PORT: ${DB_PORT:-3306}
-      DB_NAME: mock_data
+      DATA_SOURCE: file
+      MOCK_FILE: /app/mock/mock_data.json
     volumes:
       - ./mcp-server/app:/app
     ports:
       - "8090:8090"
     depends_on:
       - runtime
-      - db
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8090/health',timeout=2).getcode()==200 else sys.exit(1)"]
       interval: 10s
       timeout: 3s
       retries: 5
       start_period: 15s
-
-  db:
-    image: mysql:8.4
-    container_name: mysql_db
-    environment:
-      DATA_SOURCE: file
-      MOCK_FILE: /app/mock/mock_data.json
-    #environment:
-    #  MYSQL_ROOT_PASSWORD: "${DB_PSW:-root}"
-    #  MYSQL_DATABASE: mock_data
-    ports:
-      - "${DB_PORT:-3306}:3306"
-    volumes:
-      - mysql-data:/var/lib/mysql
-      - ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro
+    networks: [iotmesh]
 
   insight:
     build:
@@ -59,13 +41,12 @@ services:
       dockerfile: Dockerfile
     environment:
       EXPLAIN_PROVIDER: mcp
-      MCP_BASE_URL: http://mcp:8090     # talk to MCP by service name (in-network)
-      OPCUA_ENDPOINT: ${OPCUA_ENDPOINT:-opc.tcp://opc-sim:4840/freeopcua/server/}
+      MCP_BASE_URL: http://mcp:8090
+      OPCUA_ENDPOINT: opc.tcp://opc-sim:4840/freeopcua/server/
       OPCUA_NS_INDEX: ${OPCUA_NS_INDEX:-2}
       OPCUA_EQUIPMENT: ${OPCUA_EQUIPMENT:-Equipment_1,Equipment_2,Equipment_3}
       OPCUA_POLL_INTERVAL: ${OPCUA_POLL_INTERVAL:-1.0}
     volumes:
-      # mount trained model + artifacts from host (required unless you train in-container)
       - ./insight-backend/models:/app/models
       - ./insight-backend/artifacts:/app/artifacts
     ports:
@@ -78,6 +59,8 @@ services:
       timeout: 3s
       retries: 5
       start_period: 20s
+    networks: [iotmesh]
 
-volumes:
-  mysql-data:
+networks:
+  iotmesh:
+    external: true

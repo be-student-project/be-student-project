@@ -208,7 +208,6 @@ async def mcp_endpoint(
                 REQ_COUNTER.labels(path, "POST", "200").inc()
                 return JSONResponse(_jsonrpc_result(id_, result))
             except Exception as e:
-                # Execution errors are not protocol errors; return isError result.
                 result = {
                     "content": [{"type": "text", "text": f"Tool execution error: {e}"}],
                     "isError": True

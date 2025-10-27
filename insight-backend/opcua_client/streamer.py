@@ -1,83 +1,146 @@
 from __future__ import annotations
-import asyncio, os, time
-from typing import Callable, Dict, Any, List
-from config import FEATURES
-from inference.engine import AnomalyEngine
-from .subscriber import subscribe_equipment_features
+import asyncio, os, time, logging
+from typing import Dict, Any, List, Callable, Awaitable
+from opcua import Client
 
-Callback = Callable[[Dict[str, Any]], None | Any]
+logger = logging.getLogger("insight.streamer")
+
+OPCUA_ENDPOINT   = os.getenv("OPCUA_ENDPOINT", "opc.tcp://opc-sim:4840/freeopcua/server/")
+OPCUA_NS_INDEX   = int(os.getenv("OPCUA_NS_INDEX", "2"))
+OPCUA_EQUIPMENT  = [x.strip() for x in os.getenv("OPCUA_EQUIPMENT", "Equipment_1").split(",")]
+SUB_INTERVAL_MS  = int(float(os.getenv("OPCUA_SUB_INTERVAL", "500")))
+
+class _Handler:
+    """Runs in FreeOpcUa thread; hand off to asyncio queue."""
+    def __init__(self, q: asyncio.Queue):
+        self.q = q
+    def datachange_notification(self, node, val, data):
+        try:
+            self.q.put_nowait((node, val, data))
+        except asyncio.QueueFull:
+            pass
 
 class Streamer:
-    def __init__(self, engine: AnomalyEngine):
-        self.engine = engine
-        self._subs: list[Callback] = []
-        self._q: asyncio.Queue = asyncio.Queue(maxsize=1000)
-        self._tasks: list[asyncio.Task] = []
+    """
+    Subscribes to OPC UA variable nodes:
+      Objects -> ns:SimulatedData -> ns:Equipment_N -> ns:Variable
+    Aggregates per-equipment samples and emits scoring events via callbacks.
+    """
+    def __init__(self, engine):
+        self._engine = engine
+        self._callbacks: list[Callable[[dict], Awaitable[None]]] = []
+        self._task: asyncio.Task | None = None
+        self._stop = asyncio.Event()
+
+        # runtime state
+        self._node_to_meta: dict[str, tuple[str,str]] = {}
         self._latest: dict[str, dict[str, float]] = {}
 
-        self._endpoint = os.getenv("OPCUA_ENDPOINT", "opc.tcp://opc-sim:4840/freeopcua/server/")
-        self._ns = int(os.getenv("OPCUA_NS_INDEX", "2"))
-        self._equip = [x.strip() for x in os.getenv("OPCUA_EQUIPMENT", "Equipment_1").split(",")]
-
-    def subscribe(self, cb: Callback):
-        if cb not in self._subs:
-            self._subs.append(cb)
+    def subscribe(self, cb: Callable[[dict], Awaitable[None]]):
+        self._callbacks.append(cb)
 
     async def start(self):
-        t_sub = asyncio.create_task(
-            subscribe_equipment_features(
-                self._q,
-                features=self.engine.features,
-                endpoint=self._endpoint,
-                ns=self._ns,
-                equipments=self._equip,
-                interval_ms=500,
-            )
-        )
-        t_cons = asyncio.create_task(self._consume_loop())
-        self._tasks.extend([t_sub, t_cons])
+        if self._task and not self._task.done():
+            return
+        self._stop.clear()
+        self._task = asyncio.create_task(self.run(), name="opcua-streamer")
 
     async def stop(self):
-        for t in self._tasks:
-            t.cancel()
-        self._tasks.clear()
-
-    async def _consume_loop(self):
-        while True:
-            change = await self._q.get()
-            equip = change.get("equipment")
-            feat = change.get("feature")
-            val = change.get("value")
-            if equip is None or feat is None or val is None:
-                continue
-
-            cur = self._latest.setdefault(equip, {})
-            cur[feat] = float(val)
-
-            # Only score when we have a complete feature vector
-            if all(f in cur for f in self.engine.features):
-                result = self.engine.score_stream_sample(equip, cur)
-                if result.get("ready"):
-                    evt = {
-                        "type": "score",
-                        "equipment_id": equip,
-                        "anomaly": bool(result["anomaly"]),
-                        "score": float(result["score"]),
-                        "threshold": float(result["threshold"]),
-                        "per_feature": result.get("per_feature", {}),
-                        "recent": {f: float(cur[f]) for f in self.engine.features},
-                        "ts": time.time(),
-                    }
-                    await self._broadcast(evt)
-
-    async def _broadcast(self, ev: Dict[str, Any]):
-        for cb in list(self._subs):
+        self._stop.set()
+        if self._task:
             try:
-                r = cb(ev)
-                if asyncio.iscoroutine(r):
-                    await r
+                await asyncio.wait_for(self._task, timeout=5)
             except Exception:
+                self._task.cancel()
+
+    async def _emit(self, ev: dict):
+        for cb in list(self._callbacks):
+            try:
+                await cb(ev)
+            except Exception:
+                logger.exception("broadcast failed")
+
+    async def run(self):
+        q: asyncio.Queue = asyncio.Queue(maxsize=1000)
+
+        while not self._stop.is_set():
+            client = Client(OPCUA_ENDPOINT)
+            sub = None
+            handles = None
+            try:
+                logger.info("Connecting to OPC UA: %s", OPCUA_ENDPOINT)
+                await asyncio.to_thread(client.connect)
+                logger.info("Connected.")
+
+                handler = _Handler(q)
+                sub = await asyncio.to_thread(client.create_subscription, SUB_INTERVAL_MS, handler)
+
+                self._node_to_meta.clear()
+                nodes: List[Any] = []
+
+                root = client.get_root_node()
+                for eq in OPCUA_EQUIPMENT:
+                    equip = root.get_child(["0:Objects",
+                                            f"{OPCUA_NS_INDEX}:SimulatedData",
+                                            f"{OPCUA_NS_INDEX}:{eq}"])
+                    for var_node in equip.get_children():
+                        try:
+                            browse_name = var_node.get_browse_name().Name
+                        except Exception:
+                            browse_name = str(var_node.nodeid)
+                        self._node_to_meta[str(var_node.nodeid)] = (eq, browse_name)
+                        nodes.append(var_node)
+
+                handles = await asyncio.to_thread(sub.subscribe_data_change, nodes)
+                logger.info("Subscribed to %d nodes across %d equipment", len(nodes), len(OPCUA_EQUIPMENT))
+
+                expected_features = list(self._engine.features)
+                self._latest = {eq: {} for eq in OPCUA_EQUIPMENT}
+
+                while not self._stop.is_set():
+                    try:
+                        node, val, data = await asyncio.wait_for(q.get(), timeout=1.0)
+                    except asyncio.TimeoutError:
+                        continue
+
+                    meta = self._node_to_meta.get(str(node.nodeid))
+                    if not meta:
+                        continue
+                    eq, feat = meta
+                    # Only keep features the model knows about
+                    if feat not in expected_features:
+                        continue
+                    try:
+                        self._latest[eq][feat] = float(val)
+                    except Exception:
+                        continue
+
+                    # When we have at least one value per feature, run scoring
+                    if all(f in self._latest[eq] for f in expected_features):
+                        result = self._engine.score_stream_sample(eq, self._latest[eq])
+                        if result.get("ready"):
+                            ev = {
+                                "type": "score",
+                                "ts": time.time(),
+                                "equipment_id": eq,
+                                "anomaly": result["anomaly"],
+                                "score": result["score"],
+                                "threshold": result["threshold"],
+                                "per_feature": result["per_feature"],
+                                "recent": self._latest[eq].copy()
+                            }
+                            await self._emit(ev)
+
+            except Exception as e:
+                logger.exception("Streamer crashed: %s", e)
+                await asyncio.sleep(2.0)
+            finally:
                 try:
-                    self._subs.remove(cb)
-                except ValueError:
+                    if sub and handles:
+                        await asyncio.to_thread(sub.unsubscribe, handles)
+                except Exception:
+                    pass
+                try:
+                    await asyncio.to_thread(client.disconnect)
+                except Exception:
                     pass
