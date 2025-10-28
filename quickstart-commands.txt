@@ -1,58 +1,77 @@
-docker compose -f compose.yml up -d --build
-docker compose -f compose.sim.yml up -d --build
-curl http://localhost:8088/status
-curl -N http://localhost:8088/stream/sse
-
-Train inside the container
-docker compose -f compose.yml run --rm insight \
-  python -m training.train --epochs 8 --seq-len 60 --samples 20000 --quantile 0.995
-
-
-docker compose -f compose.yml down
-docker compose -f compose.sim.yml down
-
-
-Tests
-curl -s -X POST "http://localhost:8091/v1/chat/completions" \
-  -H "Content-Type: application/json" \
-  --data '{"model":"/models/Qwen3-8B-Q4_K_M.gguf","messages":[{"role":"user","content":"Say hi in one sentence."}],"stream":false}'
-
-Checks
-docker compose -f compose.sim.yml ps
-docker compose -f compose.sim.yml logs -n 50 NAME_HERE
-
-
-Quick test checklist
-
-Recreate the network (once):
+Docker & Health-Check Cheatsheet (save me as dev-checks.md)
+Networks
+# Create shared network once (idempotent)
 docker network create iotmesh || true
 
-Bring up the simulator on the shared network:
+Build & Up
+# Full stack: runtime + mcp + db + insight
+docker compose -f compose.yml up -d --build
+
+# Simulator only (OPC UA server)
 docker compose -f compose.sim.yml up -d --build opc-sim
-Check it’s listening:
-docker compose -f compose.sim.yml logs -f opc-sim
 
-Bring up runtime + MCP + Insight:
-docker compose -f compose.yml up -d --build runtime mcp insight
+Down & Reset
+# Stop core stack
+docker compose -f compose.yml down
 
-Test the LLM endpoint:
-MCP health
-curl http://localhost:8090/health
+# Stop simulator
+docker compose -f compose.sim.yml down
 
-MCP initialize (JSON-RPC)
+# Full reset of DB data (re-runs init scripts on next up)
+docker compose -f compose.yml down -v
+docker volume rm beijerelectronicsstudentprojekt_mysql-data || true
+
+Quick Status & Logs
+# Container table
+docker compose -f compose.yml ps
+docker compose -f compose.sim.yml ps
+
+# Last N lines of logs
+docker compose -f compose.yml logs -n 100 mcp
+docker compose -f compose.yml logs -n 100 insight
+docker compose -f compose.yml logs -n 100 db
+docker compose -f compose.sim.yml logs -n 100 opc-sim
+
+# Follow logs
+docker compose -f compose.yml logs -f mcp
+
+Sanity Checks
+# MCP gateway liveness
+curl -s http://localhost:8090/health | python -m json.tool
+
+# MCP DB readiness (LLM read-only connection)
+curl -s http://localhost:8090/db/ready | python -m json.tool
+
+# Insight status
+curl -s http://localhost:8088/status | python -m json.tool
+
+# Insight SSE stream
+curl -N http://localhost:8088/stream/sse
+
+MCP JSON-RPC
+# Initialize
 curl -s -X POST http://localhost:8090/mcp \
   -H "Content-Type: application/json" \
   -H "MCP-Protocol-Version: 2025-06-18" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' | python -m json.tool
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
+  | python -m json.tool
 
-List tools
+# List tools
 curl -s -X POST http://localhost:8090/mcp \
   -H "Content-Type: application/json" \
   -H "MCP-Protocol-Version: 2025-06-18" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | python -m json.tool
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+  | python -m json.tool
 
-Explanations
-Non-stream
+LLM Runtime (llama.cpp server on 8091)
+# Simple completion
+curl -s -X POST "http://localhost:8091/v1/chat/completions" \
+  -H "Content-Type: application/json" \
+  --data '{"model":"/models/Qwen3-8B-Q4_K_M.gguf","messages":[{"role":"user","content":"Say hi in one sentence."}],"stream":false}' \
+  | python -m json.tool
+
+Insight Explain (non-stream + stream)
+# Non-stream explain
 curl -s -X POST http://localhost:8088/explain \
   -H "Content-Type: application/json" \
   -d '{
@@ -62,4 +81,52 @@ curl -s -X POST http://localhost:8088/explain \
     "recent":{"Temperature":22.1,"Pressure":1.0,"Torque":76.7,"Humidity":15.9,"Voltage":221.1,"Watts":260.0}
   }' | python -m json.tool
 
-Stream
+# Stream explain (SSE)
+curl -N -X POST http://localhost:8088/explain/stream \
+  -H "Content-Type: application/json" \
+  -d '{
+    "equipment_id":"Equipment_1",
+    "per_feature":{"Temperature":0.5,"Pressure":0.1,"Torque":0.9,"Humidity":0.2,"Voltage":0.05,"Watts":0.3},
+    "score":0.9,"threshold":0.8,
+    "recent":{"Temperature":22.1,"Pressure":1.0,"Torque":76.7,"Humidity":15.9,"Voltage":221.1,"Watts":260.0}
+  }'
+
+OPC UA Connectivity (from inside insight)
+# Resolve simulator hostname and test TCP with Python if netcat isn't present
+docker compose -f compose.yml exec insight sh -lc "getent hosts opc-sim; python - <<'PY'
+import socket, sys
+h='opc-sim'; p=4840
+try:
+    s=socket.create_connection((h,p),timeout=3); s.close()
+    print(f'tcp://{h}:{p} ok')
+except Exception as e:
+    print('tcp test failed:', e); sys.exit(1)
+PY"
+
+DB Connectivity
+# From mcp container (read-only path exercised by /db/ready)
+docker compose -f compose.yml exec mcp python - <<'PY'
+from sqlalchemy import text
+from database import database_manager as dbm
+with dbm.LLM_ENGINE.connect() as c:
+    print(c.execute(text("SELECT 1")).scalar())
+PY
+
+# From db container (root CLI)
+docker compose -f compose.yml exec db sh -lc 'mysql -uroot -proot -e "SELECT 1"'
+
+Training (inside insight)
+docker compose -f compose.yml run --rm insight \
+  python -m training.train --epochs 8 --seq-len 60 --samples 20000 --quantile 0.995
+
+Common Port/Bind Issues
+# Show host listeners to diagnose conflicts (PowerShell)
+# netstat -ano | findstr :3306
+
+# If host port is occupied, map db to a different host port (compose):
+# ports: ["8082:3306"]  # then connect to 127.0.0.1:8082 from host
+
+
+Train inside the container
+docker compose -f compose.yml run --rm insight \
+ python -m training.train --epochs 8 --seq-len 60 --samples 20000 --quantile 0.995
