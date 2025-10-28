@@ -11,12 +11,8 @@ services:
       - "8192"
       - "--parallel"
       - "2"
-      - "--jinja"                     # enable full Jinja chat templating
-      - "--chat-template-file"        # load our OpenAI-style tools template
-      - "/models/templates/openai-tools-chatml.jinja"
     volumes:
       - ./mcp-server/models:/models:ro
-      - ./mcp-server/templates:/templates:ro   # <-- NEW: mount the template dir
     ports:
       - "8091:8090"
     networks: [iotmesh]
@@ -31,33 +27,51 @@ services:
       PROVIDER: llamacpp
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
       RUNTIME_URL: http://runtime:8090
-      DATA_SOURCE: file
-      MOCK_FILE: /app/mock/mock_data.json
+
+      DB_DRV: mysql+mysqldb
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PSW: root
+      DB_NAME: mock_data
+
+      DB_LLM_USER: llm_ro
+      DB_LLM_PSW: llm_ro_password
     volumes:
       - ./mcp-server/app:/app
     ports:
       - "8090:8090"
     depends_on:
-      - runtime
+      runtime:
+        condition: service_started
+      db:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8090/health',timeout=2).getcode()==200 else sys.exit(1)"]
+      test: [ "CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8090/health',timeout=2).getcode()==200 and urllib.request.urlopen('http://localhost:8090/db/ready',timeout=2).getcode()==200 else sys.exit(1)" ]
       interval: 10s
       timeout: 3s
       retries: 5
-      start_period: 15s
+      start_period: 20s
     networks: [iotmesh]
 
   db:
     image: mysql:8.4
     container_name: mysql_db
     environment:
-      DATA_SOURCE: file
-      MOCK_FILE: /app/mock/mock_data.json
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: mock_data
     ports:
-      - "${DB_PORT:-3306}:3306"
+      - "8082:3306"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -proot || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [iotmesh]
 
   insight:
     build:

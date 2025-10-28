@@ -6,4 +6,5 @@ prometheus-client==0.23.1
 sqlalchemy==2.0.44
 python-dotenv==1.1.1
 jsonschema==4.23.0
+pymysql==1.1.1
 mysqlclient==2.2.7

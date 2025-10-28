@@ -1,0 +1,5 @@
+CREATE USER IF NOT EXISTS 'llm'@'%' IDENTIFIED BY 'llm_ro';
+
+GRANT SELECT ON `${DB_NAME:-insight}`.* TO 'llm'@'%';
+
+FLUSH PRIVILEGES;
