@@ -21,7 +21,7 @@ URL_OBJECT = URL.create(
 LLM_URL_OBJECT = URL_OBJECT.set(username=os.getenv("DB_LLM_USER")).set(password=os.getenv("DB_LLM_PSW"))
 
 # echo prints logs to the terminal
-ENGINE = create_engine(URL_OBJECT, echo=True)
+ENGINE = create_engine(URL_OBJECT, echo=True) #ska testa debug för att se vad den skriver då
 LLM_ENGINE = create_engine(LLM_URL_OBJECT, echo=True)
 
 # create read-only user for LLM; should only be used on startup but won't cause adverse behavior regardless
