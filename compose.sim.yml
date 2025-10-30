@@ -1,5 +1,6 @@
 services:
   opc-sim:
+    env_file: "sim.env"
     build:
       context: ./simulator
       dockerfile: Dockerfile

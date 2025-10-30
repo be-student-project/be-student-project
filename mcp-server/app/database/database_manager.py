@@ -8,7 +8,7 @@ from sqlalchemy.engine import Row, RowMapping
 
 from .entity import mock_sensors_tables
 
-load_dotenv("../../.env")
+load_dotenv("../../../.env")
 
 URL_OBJECT = URL.create(
     drivername=os.getenv("DB_DRV"),

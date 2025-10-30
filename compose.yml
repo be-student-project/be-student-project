@@ -28,15 +28,15 @@ services:
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
       RUNTIME_URL: http://runtime:8090
 
-      DB_DRV: mysql+mysqldb
-      DB_HOST: db
-      DB_PORT: "3306"
-      DB_USER: root
-      DB_PSW: root
-      DB_NAME: mock_data
+      DB_DRV: "${DB_DRV}"
+      DB_HOST: "${DB_HOST}"
+      DB_PORT: "${DB_PORT}"
+      DB_USER: "${DB_USER}"
+      DB_PSW: "${DB_PSW}"
+      DB_NAME: "${DB_NAME}"
 
-      DB_LLM_USER: llm_ro
-      DB_LLM_PSW: llm_ro_password
+      DB_LLM_USER: "${DB_LLM_USER}"
+      DB_LLM_PSW: "${DB_LLM_PSW}"
     volumes:
       - ./mcp-server/app:/app
     ports:
@@ -55,13 +55,13 @@ services:
     networks: [iotmesh]
 
   db:
-    image: mysql:8.4
+    image: mysql:9.5.0
     container_name: mysql_db
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: mock_data
     ports:
-      - "8082:3306"
+      - "${DB_PORT}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro
