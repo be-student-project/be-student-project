@@ -1,0 +1,78 @@
+@startuml
+title High-level Components: iX vs WebIQ with IXON & Insight Backend
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+package "OT/Machine Cell" {
+  [PLC / OPC UA Server] <<OPC UA>>
+  [Sensors/Actuators]
+  [Local DB/Historian] as Hist
+}
+
+package "iX Panel Path" {
+  [iX HMI Panel] as IX
+  [iX Web Server/API] as IXWeb
+}
+
+package "WebIQ Path" {
+  [WebIQ Runtime\n(Web server + OPC UA client)] as WebIQ
+  [WebIQ JS/LocalScript API\n(JS/REST/WebSocket integrations)] as WAPI
+  [WebIQ Local Storage\n(alarms/recipes/trends, e.g., SQLite)] as WDB
+}
+
+package "Edge/Remote Connectivity" {
+  [IXON Pro / SecureEdge\nEdge Gateway] as IXON
+  [Beijer CloudVPN / Remote Access] as CloudVPN
+  [IXON Cloud] as IXCloud
+}
+
+package "Insight Backend (Local Master)" {
+  [Insight Backend API\n(FastAPI: /status, /detect, /explain, streams)] as AI
+  [AnomalyEngine\n(LSTM-AE)] as AE
+}
+
+package "Remote Clients" {
+  actor "Operator\n(HMI Browser/iX/WebIQ UI)" as Op
+  [Engineering Workstation] as Eng
+}
+
+' --- Data paths ---
+
+' iX: panel reads OPC UA directly; optional web server/API
+IX -down-> "OPC UA" : OPC UA client
+IX --> IXWeb : HTTP(S) (optional)
+
+' WebIQ: runtime as web server + OPC UA client feeding browser HMI
+WebIQ -down-> "OPC UA" : OPC UA client
+WebIQ --> WDB : alarms/recipes/historic trends
+
+' WebIQ API to backend/remote services
+WAPI --> AI : HTTP(S) REST/WebSocket (explain, detect)
+WAPI --> Hist : optional queries (HTTP/SQL proxy)
+WAPI --> IXON : optional MQTT/HTTP via gateway (if used)
+
+' Insight Backend consumes OPC UA and publishes events to HMIs
+AI -down-> AE : scoring
+AI ..> "OPC UA" : reads snapshots (polling/subscriptions)
+AI --> WebIQ : SSE/WS anomaly events
+AI --> IX : SSE/WS anomaly events
+
+' Remote access options
+IXON <--> "OPC UA" : data collection / logging
+IXON --> IXCloud : secure tunnel + logs/alarms
+CloudVPN <--> IX : remote access to panel
+CloudVPN <--> WebIQ : remote access to runtime/web HMI
+Op --> WebIQ : Browser (HTTP/S)
+Op --> IXWeb : Browser (HTTP/S)
+Eng --> CloudVPN : Secure remote access
+Eng --> IXCloud : Fleet, alarms, dashboards (if used)
+
+' Legend
+note right of WAPI
+  WebIQ exposes an extensive API via
+  JavaScript/LocalScripts and can call
+  REST/WebSocket services for data and AI
+end note
+
+@enduml

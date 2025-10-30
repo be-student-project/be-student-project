@@ -1,0 +1,17 @@
+services:
+  opc-sim:
+    env_file: "sim.env"
+    build:
+      context: ./simulator
+      dockerfile: Dockerfile
+    environment:
+      EQUIP: ${EQUIP:-3}
+      INTERVAL: ${INTERVAL:-1.0}
+    ports:
+      - "4840:4840"
+    command: ["python","main.py","--equip","${EQUIP:-3}","--interval","${INTERVAL:-1.0}"]
+    networks: [iotmesh]
+
+networks:
+  iotmesh:
+    external: true
