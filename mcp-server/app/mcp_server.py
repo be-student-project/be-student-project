@@ -32,6 +32,7 @@ async def _startup() -> None:
     global PROVIDER
     PROVIDER = build_provider()
     try:
+        #TODO: throws error but functions OK?
         dbm.create_llm_database_user()
     except Exception as e:
         # Intentionally non-fatal: user may already exist.
@@ -59,12 +60,7 @@ def db_ready():
     """
     Readiness probe for database connectivity via the LLM read-only engine.
     """
-    try:
-        with dbm.LLM_ENGINE.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        return {"ok": True}
-    except Exception as e:
-        return JSONResponse({"ok": False, "detail": str(e)}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
+    return dbm.ping_llm()
 
 
 def _headers_sse() -> Dict[str, str]:

@@ -8,9 +8,11 @@ services:
       - "--port"
       - "8090"
       - "--ctx-size"
-      - "8192"
+      - "16384"
       - "--parallel"
       - "2"
+      #- "--gpu-layers"
+      #- "100"
     volumes:
       - ./mcp-server/models:/models:ro
     ports:
@@ -40,7 +42,7 @@ services:
     volumes:
       - ./mcp-server/app:/app
     ports:
-      - "8090:8090"
+      - "8090:${DB_PORT}"
     depends_on:
       runtime:
         condition: service_started
