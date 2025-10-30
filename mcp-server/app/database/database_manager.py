@@ -26,7 +26,10 @@ ENGINE = create_engine(URL_OBJECT, echo=True)
 LLM_ENGINE = create_engine(LLM_URL_OBJECT, echo=True)
 
 # create read-only user for LLM
-def create_llm_database_user():
+def create_llm_database_user() -> None:
+    """
+    Ensure read-only LLM user exists and has SELECT on the target database.
+    """
     with ENGINE.connect() as conn:
         llm_user = os.getenv("DB_LLM_USER")
         host = os.getenv("DB_HOST")
@@ -40,6 +43,9 @@ def create_llm_database_user():
         conn.execute(text("FLUSH PRIVILEGES"))
 
 def fetch_db_schema_tables() -> list[dict[str, Any]]:
+    """
+    Return a flattened list of columns for all tables in the current schema
+    """
     with LLM_ENGINE.connect() as conn:
         result = conn.execute(
             # currently only has permissions on specified db, not all dbs
@@ -48,6 +54,9 @@ def fetch_db_schema_tables() -> list[dict[str, Any]]:
     return _sequence_row_to_list_dict(result)
 
 def llm_select_query(query : str) -> list[dict[str, Any]]:
+    """
+    Execute a read-only SELECT query via the LLM user.
+    """
     with LLM_ENGINE.connect() as conn:
         result = conn.execute(text(query)).all()
     return _sequence_row_to_list_dict(result)
