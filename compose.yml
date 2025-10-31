@@ -1,6 +1,9 @@
 services:
   runtime:
+    # currently manual switch between cpu-only and cuda (nvidia).
+    # only "image" needs to be swapped
     image: ghcr.io/ggerganov/llama.cpp:server
+    #image: ghcr.io/ggerganov/llama.cpp:server-cuda
     container_name: mcp_runtime
     command:
       - "--model"
@@ -11,13 +14,20 @@ services:
       - "16384"
       - "--parallel"
       - "2"
-      #- "--gpu-layers"
-      #- "100"
+      - "--gpu-layers"
+      - "100"
     volumes:
       - ./mcp-server/models:/models:ro
     ports:
       - "8091:8090"
     networks: [iotmesh]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
 
   mcp:
     build:
