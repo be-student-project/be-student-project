@@ -1,0 +1,14 @@
+﻿{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug project",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/Generated/bin/Debug/net8.0-windows/win-x64/MCP.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}/Generated/bin/Debug/net8.0-windows/win-x64"
+        }
+    ]
+}

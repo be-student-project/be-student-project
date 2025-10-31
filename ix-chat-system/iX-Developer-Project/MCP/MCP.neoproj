@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?neo version='3.1.976.0' LastConverterVersion='2.53.13'?>
+<NeoItem d1p1:Serializer="Neo.ApplicationFramework.Common.Serialization.ObjectSerializer" xmlns:d1p1="urn:Neo.ApplicationFramework.Serializer">
+  <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.Project, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" GenerationNumber="3" IsConvertedFrom2x="False" ShowErrorUnsupportedAlarmDistributionSettings="False" IsOnScreenKeyboardEnabled="True" IsMultiLanguageTextIdsEnabled="False" KeyboardLayoutName="US" OverwriteFilesOnTarget="Select" ScreenCacheDefault="True" IsGcServerMode="False" IsPasswordEnabledOnTarget="False" IsRememberZipPasswordEnable="False" PasswordForZip="" InputDelay="2000" CurrentTargetPlatform="WindowsCE" CurrentTargetPlatformVersion="CE8" DesignerScreenBorderStyle="None" MainScreenTitle="MCP" Topmost="False" StartupLocation="0, 0" Version="3.1.976.0" UseWideScrollbars="False" AutomaticallyTurnOfBacklight="False" BacklightTimeout="900" KeyBeep="True" TouchBeep="True" TimeZoneId="-1" RegionLCID="0" AdjustForDaylightSaving="True" Guid="cdf63a65-5714-4181-ac42-7139d57f2744" ProjectRevision="179" TemplateProjectGuid="00000000-0000-0000-0000-000000000000" TemplateProjectFileTicks="0" FtpServerFriendlyNamesEnabled="False" EnableWatchDogSettings="False" WatchDogTimeOut="120" StructuredTagsEnabled="False" ScriptWarningsBehavior="Show" NuGetPackageSources="All" KeepBacklightOnIfNotifierWindowIsVisible="False" StartupObject="Screen1" VNextOverwriteFilesOnTarget="Select" IsProductionMode="False" IncludeSourceCode="False" PreviousUpgradeAssistantVersion="13" UpgradeAssistantVersion="13" SuppressUnsupportedFeatures="False" Name="MCP" Filename="MCP.neoproj" IsAlwaysHidden="False">
+    <SystemRequirements>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.SystemRequirements, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null">
+        <SerialPortTypes>
+          <Object d1p1:type="System.Collections.Generic.Dictionary`2[[System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089],[Neo.ApplicationFramework.Interfaces.SystemRequirements.SerialPortType, InterfacesIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null]], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+        </SerialPortTypes>
+        <NetworkInterfaceRequirements>
+          <Object d1p1:type="System.Collections.Generic.Dictionary`2[[System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089],[Neo.ApplicationFramework.Interfaces.SystemRequirements.NetworkInterfaceRequirements, InterfacesIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null]], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+        </NetworkInterfaceRequirements>
+        <TcpServerPortRequirements>
+          <Object d1p1:type="System.Collections.Generic.List`1[[Neo.ApplicationFramework.Interfaces.SystemRequirements.TcpServerPortRequirement, InterfacesIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null]], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+        </TcpServerPortRequirements>
+        <UdpServerPortRequirements>
+          <Object d1p1:type="System.Collections.Generic.List`1[[Neo.ApplicationFramework.Interfaces.SystemRequirements.UdpServerPortRequirement, InterfacesIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null]], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+        </UdpServerPortRequirements>
+      </Object>
+    </SystemRequirements>
+    <OnScreenKeyboardSizeProperties>
+      <Object d1p1:type="Neo.ApplicationFramework.Common.Keyboard.OnScreenKeyboardSizeProperties, CommonCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" EnableAlphaNumericCustomization="False" AlphaNumericWidthScalingSelected="True" AlphaNumericScalingValue="30" EnableNumericCustomization="False" NumericWidthScalingSelected="True" NumericScalingValue="30" />
+    </OnScreenKeyboardSizeProperties>
+    <StorageProviderSettings>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.Storage.LocallyHostedProjectStorageProviderSettings, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" RootDirectory="" CheckMaxSize="False" StorageLocationIsSdCard="True" DisplayName="SQLite Database">
+        <Settings>
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.Storage.ProjectStorageProviderSetting, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Key="BackupAtStartup">
+            <Value>
+              <Object d1p1:type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="False" />
+            </Value>
+          </Object>
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.Storage.ProjectStorageProviderSetting, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Key="MaxSize">
+            <Value>
+              <Object d1p1:type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="0" />
+            </Value>
+          </Object>
+        </Settings>
+      </Object>
+    </StorageProviderSettings>
+    <FeatureDependencies>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.FeatureDependency, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" FriendlyName="NuGet support" Md5Hash="7133C87D5A15219EF676BFF2F97FA276" IsEssential="True">
+        <TypeOfFeature>
+          <Object d1p1:type="System.RuntimeType, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+        </TypeOfFeature>
+      </Object>
+    </FeatureDependencies>
+    <VisibleLanguageColumns>
+      <Object d1p1:type="System.Collections.Generic.List`1[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+        <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Default Text" />
+      </Object>
+    </VisibleLanguageColumns>
+    <ComPortModes>
+      <Object d1p1:type="System.Collections.Generic.Dictionary`2[[Neo.ApplicationFramework.Interfaces.ComPort, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null],[Neo.ApplicationFramework.Interfaces.PortMode, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null]], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+        <KeyValuePair>
+          <Key>
+            <Object d1p1:type="Neo.ApplicationFramework.Interfaces.ComPort, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null">
+              <InstanceDescriptor DeclaringType="Neo.ApplicationFramework.Interfaces.ComPort, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="COM1" MemberType="Field" />
+            </Object>
+          </Key>
+          <Value>
+            <Object d1p1:type="Neo.ApplicationFramework.Interfaces.PortMode, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null">
+              <InstanceDescriptor DeclaringType="Neo.ApplicationFramework.Interfaces.PortMode, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Nonconfigurable" MemberType="Field" />
+            </Object>
+          </Value>
+        </KeyValuePair>
+        <KeyValuePair>
+          <Key>
+            <Object d1p1:type="Neo.ApplicationFramework.Interfaces.ComPort, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null">
+              <InstanceDescriptor DeclaringType="Neo.ApplicationFramework.Interfaces.ComPort, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="COM2" MemberType="Field" />
+            </Object>
+          </Key>
+          <Value>
+            <Object d1p1:type="Neo.ApplicationFramework.Interfaces.PortMode, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null">
+              <InstanceDescriptor DeclaringType="Neo.ApplicationFramework.Interfaces.PortMode, InterfacesCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="rs422" MemberType="Field" />
+            </Object>
+          </Value>
+        </KeyValuePair>
+      </Object>
+    </ComPortModes>
+    <FtpServerSettings>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.FtpServer.FtpServerSettings, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" FtpServerEnabled="False" FtpServerAllowAnonymous="False" FtpServerSdCardAccess="False" FtpServerUsbAccess="False" FtpServerDefaultDir="" NTLMUser="" NTLMPassword="" />
+    </FtpServerSettings>
+    <InstalledPackages>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.NuGetPackages.PackageReference, NuGetToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Id="Beijer.Ix.ChatClient" Version="0.3.0" />
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.NuGetPackages.PackageReference, NuGetToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Id="AI-Controls" Version="1.0.2" />
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.NuGetPackages.PackageReference, NuGetToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Id="Net.Codecrete.QrCodeGenerator" Version="2.0.7" />
+    </InstalledPackages>
+    <VncServerSettings>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.VncServer.VncServerSettings, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" VncServerEnabled="False" VncTcpPort="5900" VncHttpTcpPort="5800" VncViewOnlyPassword="" VncFullAccessPassword="" VncActiveConnectionNotification="False" />
+    </VncServerSettings>
+    <ProjectItems>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.GroupProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Functions" Filename="Functions.neo" IsAlwaysHidden="False">
+        <ProjectItems>
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.DesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.Symbol.SymbolStorageItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="ProjectImages" Filename="ProjectImages.neo" IsAlwaysHidden="True" />
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.DesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.SNTP.SntpClientRootComponent, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="SntpClientRootComponent" Filename="SntpClientRootComponent.neo" IsAlwaysHidden="True" />
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.DesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.ProjectConfiguration.ProjectConfiguration, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="ProjectConfiguration" Filename="ProjectConfiguration.neo" IsAlwaysHidden="True" />
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.Expressions.ExpressionDesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.Expressions.ExpressionManager, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Expressions" Filename="Expressions.neo" IsAlwaysHidden="True" />
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.DesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.Security.SecurityManager, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Security" Filename="Security.neo" IsAlwaysHidden="False" />
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.DesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.License.LicenseRootComponent, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="LicenseRootComponent" Filename="LicenseRootComponent.neo" IsAlwaysHidden="True" />
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.DesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.OpcClient.GlobalController, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Tags" Filename="Tags.neo" IsAlwaysHidden="False" />
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.DesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.MultiLanguage.MultiLanguageServer, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="MultipleLanguages" Filename="MultipleLanguages.neo" IsAlwaysHidden="False" />
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.DesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.Alarm.AlarmServer, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="AlarmServer" Filename="AlarmServer.neo" IsAlwaysHidden="False" />
+        </ProjectItems>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.GroupProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Screens" Filename="Screens.neo" IsAlwaysHidden="False">
+        <ProjectItems>
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.ScreenDesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" IsPopUp="False" ProjectGuid="cdf63a65-5714-4181-ac42-7139d57f2744" PreloadAtRuntimeStartup="False" Group="Screens" DesignerTypeName="Neo.ApplicationFramework.Tools.Screen.ScreenDesign.Screen, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Screen1" Filename="Screen1.neoxaml" IsAlwaysHidden="False" />
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.ScreenDesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" IsPopUp="False" ProjectGuid="cdf63a65-5714-4181-ac42-7139d57f2744" PreloadAtRuntimeStartup="False" Group="Screens" DesignerTypeName="Neo.ApplicationFramework.Tools.Screen.ScreenDesign.Screen, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Screen2" Filename="Screen2.neoxaml" IsAlwaysHidden="False" />
+        </ProjectItems>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.DeviceManager.DeviceManagerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Devices" Filename="Devices.xml" IsAlwaysHidden="False">
+        <ProjectItems>
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.DeviceManager.OutputDeviceProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Printer1" Filename="Printer1.xml" IsAlwaysHidden="True" />
+        </ProjectItems>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.GroupProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Controllers" Filename="Controllers.neo" IsAlwaysHidden="False">
+        <ProjectItems>
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.ControllerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.OpcClient.DataSourceContainer, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Controller1" Filename="Controller1.neo" IsAlwaysHidden="True" />
+        </ProjectItems>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.GroupProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Script Modules" Filename="Script Modules.neo" IsAlwaysHidden="False">
+        <ProjectItems>
+          <Object d1p1:type="Neo.ApplicationFramework.Tools.ProjectManager.DesignerProjectItem, ToolsIde, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerTypeName="Neo.ApplicationFramework.Tools.ScriptModule.ScriptModule, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="ScriptModule1" Filename="ScriptModule1.neo" IsAlwaysHidden="False" />
+        </ProjectItems>
+      </Object>
+    </ProjectItems>
+  </Object>
+</NeoItem>

@@ -1,0 +1,98 @@
+@startuml
+title Deployment Overview – WebIQ (robust) + iX + Remote/Edge
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam wrapWidth 200
+skinparam defaultTextAlignment center
+
+node "Site / OT Network" as OT {
+  node "PLC / OPC UA Server" as PLC <<OPC UA>> {
+    artifact "Process Tags" as Tags
+  }
+
+  node "WebIQ Host" as WEBIQ_HOST {
+    component "WebIQ Runtime\n(Web Server + OPC UA Client)" as WEBIQ <<HMI>>
+    component "WebIQ Server-side Integration\n(LocalScripts/Server API calls)" as WAPI <<Integration>>
+    database "WebIQ Data (Trends/Alarms/Recipes)\n(storage as configured)" as WDB
+  }
+
+  node "iX Panel" as IX <<HMI>> {
+    component "iX Runtime\n(OPC UA Client/Server + Web Server/API)" as IXRT
+  }
+
+  node "Local Master / Edge Server" as MASTER {
+    component "Insight Backend (FastAPI)\n/status /detect /explain /explain/stream\n/stream/sse /stream/ws" as AI
+    component "AnomalyEngine (LSTM-AE)\n+ scaler + threshold" as AE
+    folder "Artifacts" as ART {
+      artifact "model.pt"
+      artifact "meta.json\nscaler stats"
+    }
+  }
+}
+
+node "Remote Connectivity" as REMOTE {
+  node "Beijer CloudVPN Gateway\n(on site)" as CLOUDVPN_GW <<VPN>>
+  node "Beijer acirro+ CloudVPN" as CLOUDVPN <<Service>>
+  node "IXON Edge Gateway\n(on site)" as IXON <<Gateway>>
+  node "IXON Cloud" as IXCLOUD <<Service>>
+}
+
+node "Operator / Clients" as USERS {
+  actor "Browser HMI\n(WebIQ Client)" as BROWSER
+  actor "Engineering / Remote Ops" as ENG
+}
+
+' --- DATA & CONTROL PATHS ---
+
+' PLC connectivity
+WEBIQ -down-> PLC : OPC UA Client\n(live & subscribed)
+IXRT -down-> PLC : OPC UA Client/Server
+AI ..down..> PLC : OPC UA (poll/subscriptions)\n(optional for analytics)
+
+' WebIQ robust backend integration (server-side)
+WAPI --> AI : HTTPS (REST/WS)\n- /explain (non-stream)\n- /explain/stream (SSE relay)\n- /stream/sse (events)
+
+' Insight backend internals
+AI -down-> AE : sequence scoring
+AE -down-> ART : load artifacts
+
+' HMI clients
+BROWSER --> WEBIQ : HTTPS (multi-client HMI)
+ENG --> IXRT : HTTPS (iX web/API) <<optional>>
+
+' Remote access – Beijer CloudVPN
+CLOUDVPN_GW -[hidden]-> WEBIQ_HOST
+CLOUDVPN_GW -[hidden]-> IX
+CLOUDVPN_GW --> CLOUDVPN : Secure tunnel (outbound)
+ENG --> CLOUDVPN : Remote access to on-site\nWebIQ / iX / PLC
+
+' Remote & logging – IXON
+PLC --> IXON : OPC UA / industrial protocols
+IXON --> IXCLOUD : Logs / alarms / remote access
+ENG --> IXCLOUD : Fleet dashboards / history
+
+' Event push to HMI (optional direct)
+AI --> WEBIQ : SSE/WS anomaly events\n(consumed by WebIQ Runtime)
+AI --> IXRT : SSE/WS anomaly events\n(consumed by iX web layer)
+
+' Notes (doc-grounded)
+note right of WEBIQ
+  WebIQ Runtime acts as both
+  web server and OPC UA client,
+  serving multiple browser clients.
+end note
+
+note right of CLOUDVPN_GW
+  CloudVPN gateway makes an
+  outbound secure tunnel to acirro+
+  (no inbound firewall openings).
+end note
+
+note right of IXON
+  IXON Edge can ingest OPC UA,
+  log to IXON Cloud, and expose
+  APIs for remote diagnostics.
+end note
+
+@enduml
