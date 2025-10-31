@@ -42,7 +42,7 @@ def create_llm_database_user() -> None:
         # refresh privileges
         conn.execute(text("FLUSH PRIVILEGES"))
 
-def fetch_db_schema_tables() -> list[dict[str, Any]]:
+def get_database_schema_tables() -> list[dict[str, Any]]:
     """
     Return a flattened list of columns for all tables in the current schema
     """

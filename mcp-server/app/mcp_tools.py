@@ -108,11 +108,11 @@ async def _file_get_sensor_readings(args: Dict[str, Any]) -> Dict[str, Any]:
 
 # ---------------- Handlers: SQL mode (lazy import) ----------------
 def _sql_imports():
-    from database.database_manager import get_all_sensors, get_sensor, get_sensor_readings
-    return get_all_sensors, get_sensor, get_sensor_readings
+    from database.database_manager import get_all_sensors, get_sensor, get_sensor_readings, get_database_schema_tables, llm_select_query
+    return get_all_sensors, get_sensor, get_sensor_readings, get_database_schema_tables, llm_select_query
 
 async def _sql_list_sensors(_: Dict[str, Any]) -> Dict[str, Any]:
-    get_all_sensors, _, _ = _sql_imports()
+    get_all_sensors, _, _, _, _ = _sql_imports()
     sensors = get_all_sensors()
     return {
         "content": [{"type": "text", "text": f"Found {len(sensors)} sensors."}],
@@ -120,7 +120,7 @@ async def _sql_list_sensors(_: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 async def _sql_get_sensor(args: Dict[str, Any]) -> Dict[str, Any]:
-    _, get_sensor, _ = _sql_imports()
+    _, get_sensor, _, _, _ = _sql_imports()
     s = get_sensor(int(args["sensor_id"]))
     return {
         "content": [{"type": "text", "text": f"Sensor[{s.get('id')}] {s.get('name')}"}],
@@ -128,7 +128,7 @@ async def _sql_get_sensor(args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 async def _sql_get_sensor_readings(args: Dict[str, Any]) -> Dict[str, Any]:
-    _, _, get_sensor_readings = _sql_imports()
+    _, _, get_sensor_readings, _, _ = _sql_imports()
     sid = int(args["sensor_id"])
     start = args.get("start") or ""
     end = args.get("end") or ""
@@ -136,6 +136,23 @@ async def _sql_get_sensor_readings(args: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "content": [{"type": "text", "text": f"{len(rows)} readings for sensor {sid}"}],
         "structuredContent": {"readings": rows},
+    }
+
+async def _sql_get_database_schema_tables() -> Dict[str, Any]:
+    _, _, _, get_database_schema_tables, _ = _sql_imports()
+    schema = get_database_schema_tables() or []
+    return {
+        "content": [{"type": "text", "text": f"Retrieved schema for {len(schema)} table columns"}],
+        "structuredContent": {"table_columns": schema},
+    }
+
+async def _sql_select_query(args: Dict[str, Any]) -> Dict[str, Any]:
+    _, _, _, _, llm_select_query = _sql_imports()
+    query = args.get("query") or ""
+    query_result = llm_select_query(query)
+    return {
+        "content": [{"type": "text", "text": f"Query executed successfully, returned {len(query_result)} rows"}],
+        "structuredContent": {"query_result": query_result},
     }
 
 # ---------------- Register tools ----------------
@@ -153,6 +170,14 @@ common_tools = [
          "end": {"type": "string", "description": "YYYY-mm-dd HH:MM:SS±HH:MM"},
      }, "required": ["sensor_id"], "additionalProperties": False},
      {"type": "object", "properties": {"readings": {"type": "array", "items": {"type": "object"}}}, "required": ["readings"]}),
+
+    ("get_database_schema_tables", "Get Database Schema Tables", "Get the complete database schema including all tables, columns, data types, and constraints; ordered by table and primary key. Use this to understand what data is available before writing queries.",
+     {"type": "object", "properties": {}, "additionalProperties": False},
+     {"type": "object", "properties": {"table_columns": {"type": "array", "items": {"types": "object"}}}, "required": ["table_columns"]}),
+
+    ("select_query", "Select Query", "Execute a SELECT query on the database. Only SELECT statements are allowed. Use get_database_schema first to understand the available tables and columns.",
+     {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"], "additionalProperties": False},
+     {"type": "object", "properties": {"query_result": {"type": "array", "items": {"types": "object"}}}, "required": ["query_result"]})
 ]
 
 if DATA_SOURCE == "file":
@@ -166,6 +191,8 @@ else:
         "list_sensors": _sql_list_sensors,
         "get_sensor": _sql_get_sensor,
         "get_sensor_readings": _sql_get_sensor_readings,
+        "get_database_schema_tables": _sql_get_database_schema_tables,
+        "select_query": _sql_select_query,
     }
 
 for name, title, desc, ins, outs in common_tools:
