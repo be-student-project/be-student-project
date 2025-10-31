@@ -1,0 +1,5 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Types Version="1.20.255.0">
+  <Type AssemblyQualifiedName="Neo.ApplicationFramework.Controls.WindowsControls.ComboBox, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" />
+  <Type AssemblyQualifiedName="Neo.ApplicationFramework.Controls.AnalogNumericFX, Controls, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" />
+</Types>

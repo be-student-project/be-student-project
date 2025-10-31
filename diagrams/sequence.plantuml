@@ -1,0 +1,39 @@
+@startuml
+title Runtime Flow – WebIQ server-side integration + iX visibility
+
+actor "Operator (Browser)" as OP
+participant "WebIQ Runtime\n(Web Server + OPC UA Client)" as WEBIQ
+participant "WebIQ Server-side Integration\n(LocalScripts/Server API)" as WAPI
+participant "PLC / OPC UA Server" as PLC
+participant "Insight Backend\n(FastAPI)" as AI
+participant "AnomalyEngine\n(LSTM-AE)" as AE
+participant "iX Runtime\n(OPC UA / Web)" as IXRT
+participant "Beijer CloudVPN" as CLOUDVPN
+participant "IXON Edge / Cloud" as IXON
+
+== WebIQ HMI ==
+OP -> WEBIQ : Open HMI (HTTPS)
+WEBIQ -> PLC : OPC UA subscribe/read
+WEBIQ -> OP : Render HMI views
+
+== Robust server-side call ==
+WAPI -> AI : HTTPS /explain (or /explain/stream)
+AI -> AE : Score/Explain context
+AE --> AI : Anomaly score + top features
+AI --> WAPI : Explanation (JSON or SSE stream)
+WAPI --> WEBIQ : Update data model / notify UI
+WEBIQ --> OP : Show guidance and actions
+
+== Optional: direct event push to HMI ==
+AI --> WEBIQ : SSE/WS anomaly events
+
+== iX visibility (parallel) ==
+IXRT -> PLC : OPC UA read/write
+AI --> IXRT : (optional) SSE/WS events
+
+== Remote access options ==
+CLOUDVPN <-> WEBIQ : Secure remote UI\n(no inbound ports)
+IXON <-> PLC : Data collection/logging
+IXON -> OP : Remote dashboards (via IXON Cloud)
+
+@enduml

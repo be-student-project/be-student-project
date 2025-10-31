@@ -1,0 +1,74 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<?neo version='3.1.976.0' LastConverterVersion='2.53.13'?>
+<nacs:ScreenWindow Topmost="False" Title="Screen1" SizeToContent="WidthAndHeight" WindowStartupLocation="CenterScreen" WindowState="Normal" BorderStyle="ThreeDBorder" ScreenSize="800, 480" PopupScreen="False" StyleName="Default" IsCacheable="True" Width="800" Height="480" nai:SecurityProperties.SecurityGroupsRequired="None" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:nacs="clr-namespace:Neo.ApplicationFramework.Controls.Screen;assembly=Controls" xmlns:nai="clr-namespace:Neo.ApplicationFramework.Interfaces;assembly=Interfaces" xmlns:nac="clr-namespace:Neo.ApplicationFramework.Controls;assembly=Controls" xmlns:nac1="clr-namespace:Neo.ApplicationFramework.Common;assembly=Common" xmlns:nacxs="clr-namespace:Neo.ApplicationFramework.Common.Xaml.Serializer;assembly=Common" xmlns:nacs1="clr-namespace:Neo.ApplicationFramework.Controls.Symbol;assembly=Controls" xmlns:nacw="clr-namespace:Neo.ApplicationFramework.Controls.WindowsControls;assembly=Controls" xmlns:nacc="clr-namespace:Neo.ApplicationFramework.Controls.Controls;assembly=Controls" xmlns:nacn="clr-namespace:Neo.ApplicationFramework.Controls.NeoWindowsFormsHost;assembly=Controls" xmlns:nacb="clr-namespace:Neo.ApplicationFramework.Controls.Blink;assembly=Controls" xmlns:nacsd="clr-namespace:Neo.ApplicationFramework.Controls.Screen.Design;assembly=Controls" xmlns:swf="clr-namespace:System.Windows.Forms;assembly=System.Windows.Forms" x:Class="Neo.ApplicationFramework.Generated.Screen1">
+  <nacs:ElementCanvas Name="m_EditorCanvas" Width="800" Height="480" FocusVisualStyle="{x:Null}" AllowDrop="True" ClipToBounds="True" Focusable="True" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType" Panel.ZIndex="104">
+    <nac:Button Text="Ask" RequiresTransparency="True" SymbolTransparent="False" BorderBrush="#FF575757" Background="#FFCFCFCF" FontSize="15" Name="m_SendPromptButton" Width="64" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="0" Canvas.Left="53" Canvas.Top="113" Style="{nac1:StyleMarkupExtension DefaultCF}">
+      <nac:Button.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Button.TextDecorations>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList />
+      </nai:ActionProperties.Actions>
+      <nai:ScriptProperties.ScriptEvents>
+        <nai:ScriptEventList>
+          <nacxs:EventHandlerInfo EventName="Click" MethodName="SendPromptButton_Click" />
+        </nai:ScriptEventList>
+      </nai:ScriptProperties.ScriptEvents>
+    </nac:Button>
+    <nac:Button Text="StreamPromptButton" RequiresTransparency="True" SymbolTransparent="False" Background="#FFCFCFCF" FontSize="15" Name="m_StreamPromptButton" Width="160" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="1" Canvas.Left="126" Canvas.Top="113" Style="{nac1:StyleMarkupExtension DefaultCF}">
+      <nac:Button.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Button.TextDecorations>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList />
+      </nai:ActionProperties.Actions>
+      <nai:ScriptProperties.ScriptEvents>
+        <nai:ScriptEventList>
+          <nacxs:EventHandlerInfo EventName="Click" MethodName="StreamPromptButton_Click" />
+        </nai:ScriptEventList>
+      </nai:ScriptProperties.ScriptEvents>
+    </nac:Button>
+    <nac:Button Text="TestConnectionButton " RequiresTransparency="True" SymbolTransparent="False" FontSize="15" Name="m_TestConnectionButton" Width="160" Height="47" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="2" Canvas.Left="595" Canvas.Top="17" Style="{nac1:StyleMarkupExtension DefaultCF}">
+      <nac:Button.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Button.TextDecorations>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList />
+      </nai:ActionProperties.Actions>
+      <nai:ScriptProperties.ScriptEvents>
+        <nai:ScriptEventList>
+          <nacxs:EventHandlerInfo EventName="Click" MethodName="TestConnectionButton_Click" />
+        </nai:ScriptEventList>
+      </nai:ScriptProperties.ScriptEvents>
+    </nac:Button>
+    <nac:TextBox WordWrap="True" Text="text here" UndoLimit="1" Transparent="Visible" TextWrapping="Wrap" BorderBrush="#FF8FA4BE" Background="#FFFFFFFF" Name="m_TextBox" Width="702" Height="20" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Focusable="True" Panel.ZIndex="3" Canvas.Left="53" Canvas.Top="85" />
+    <nacs1:Picture SymbolName="ai-dashboard-crop" Name="m_Picture1" Width="87" Height="87" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="4" Canvas.Left="52" Canvas.Top="-3" />
+    <nacw:CheckBox Text="Explain" TextHorizontalAlignment="Left" TextVerticalAlignment="Top" AutoSize="False" BorderBrush="#FF8E8F8F" BorderThickness="1,1,1,1" Background="#FFF4F4F4" FontFamily="Tahoma" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="3,0,3,1" Name="m_CheckBox" Width="58.9749803543091" Height="15" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="5" Canvas.Left="301" Canvas.Top="120" Content="Explain" />
+    <nacw:CheckBox Text="Show Thinking" TextHorizontalAlignment="Left" TextVerticalAlignment="Top" AutoSize="False" BorderBrush="#FF8E8F8F" BorderThickness="1,1,1,1" Background="#FFF4F4F4" FontFamily="Tahoma" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="3,0,3,1" Name="m_CheckBox1" Width="102.974980354309" Height="15.0983400344849" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="6" Canvas.Left="381" Canvas.Top="120" Content="Show Thinking" />
+    <nac:Label Text="Assistant" TextDecorations="{x:Null}" BorderBrush="{x:Null}" BorderThickness="0,0,0,0" Background="{x:Null}" Foreground="#FF000000" FontFamily="Tahoma" FontSize="14" FontStyle="Normal" FontWeight="Normal" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="3.5,0,3.5,1" Name="m_Text" Width="Auto" Height="Auto" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="7" Canvas.Left="51" Canvas.Top="182" />
+    <nac:Group Name="m_Group2" Width="725" Height="219" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="8" Canvas.Left="42" Canvas.Top="146">
+      <nac:Group Name="m_Group" Width="723" Height="28" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="18" Canvas.Left="2" Canvas.Top="0">
+        <nac:Label Text="Assistant" TextDecorations="{x:Null}" Background="#00FFFFFF" Foreground="#FF575757" FontFamily="Tahoma" FontSize="14" FontStyle="Normal" FontWeight="Normal" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="3.5,0,3.5,1" Name="m_Text2" Width="Auto" Height="Auto" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="17" Canvas.Left="5" Canvas.Top="3" />
+        <nacc:Rectangle Fill="#FFBBBBBB" Stroke="#FF000000" Name="m_Rectangle1" Width="729" Height="222" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="14" Canvas.Left="-4" Canvas.Top="0" />
+      </nac:Group>
+      <nac:Group Name="m_OutPutTextBoxGroup" Width="725" Height="193" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="12" Canvas.Left="0" Canvas.Top="26">
+        <nacc:Rectangle Fill="#FFC0504D" Stroke="#FFFFFFFF" StrokeThickness="2" Name="m_Rectangle" Width="725" Height="193" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="7" Canvas.Left="0" Canvas.Top="0" />
+        <nacn:NeoWindowsFormsHost BorderBrush="#FF000000" BorderThickness="2,2,2,2" Background="#FFFFFFFF" Foreground="#FF000000" FontSize="12" FontStyle="Normal" FontWeight="Normal" Name="m_OutputTextBox" Width="723" Height="193" RenderTransformOrigin="0.5,0.5" Visibility="Visible" IsEnabled="True" Panel.ZIndex="12" Canvas.Left="2" Canvas.Top="0" nacb:BlinkProperties.VisibleDynamicsValue="True" nac:EnabledProperties.EnabledDynamicsValue="True" nacsd:EditorProperties.IsLocked="False">
+          <nacn:NeoWindowsFormsHost.Control>
+            <swf:RichTextBox ScrollBars="Vertical" AcceptsTab="True" BackColor="Window" BorderStyle="None" AccessibleDescription="" AccessibleName="" Anchor="Bottom" Location="0, 0" Name="m_OutputTextBox_RichTextBox" Size="723, 193" TabIndex="0" />
+          </nacn:NeoWindowsFormsHost.Control>
+        </nacn:NeoWindowsFormsHost>
+      </nac:Group>
+    </nac:Group>
+    <nac:Label Text="Thinking" TextDecorations="{x:Null}" Background="#00FFFFFF" Foreground="#FF575757" FontFamily="Tahoma" FontSize="14" FontStyle="Normal" FontWeight="Normal" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="3.5,0,3.5,1" Name="m_Text1" Width="Auto" Height="Auto" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="11" Canvas.Left="49" Canvas.Top="368" />
+    <nac:Group Name="m_Group1" Width="720" Height="91" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="10" Canvas.Left="45" Canvas.Top="388">
+      <nacn:NeoWindowsFormsHost BorderBrush="#FFCFCFCF" BorderThickness="2,2,2,2" Background="#FFA7A7A7" Name="m_RichTextBox" Width="720" Height="91" RenderTransformOrigin="0.5,0.5" Visibility="Visible" IsEnabled="True" Panel.ZIndex="8" Canvas.Left="0" Canvas.Top="0" nac:EnabledProperties.EnabledDynamicsValue="True" nacsd:EditorProperties.IsLocked="False">
+        <nacn:NeoWindowsFormsHost.Control>
+          <swf:RichTextBox ScrollBars="Vertical" AcceptsTab="True" BackColor="Window" BorderStyle="None" Location="0, 0" Name="m_RichTextBox_RichTextBox" Size="720, 91" TabIndex="0" />
+        </nacn:NeoWindowsFormsHost.Control>
+      </nacn:NeoWindowsFormsHost>
+      <nacc:Rectangle Fill="#FF2D6BB7" Stroke="#FF000000" Name="m_StreamOutput" Width="720" Height="87" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="7" Canvas.Left="0" Canvas.Top="0" />
+    </nac:Group>
+    <nacc:Rectangle Fill="#FFA7A7A7" Stroke="#FF000000" Name="m_Rectangle2" Width="728" Height="118" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="9" Canvas.Left="41" Canvas.Top="370" />
+  </nacs:ElementCanvas>
+</nacs:ScreenWindow>

@@ -2,7 +2,7 @@ from typing import AsyncIterator, Dict, Any, List, Union
 
 import aiohttp
 
-from .base import LlmProvider, ChatMessage, ChatResult
+from .base import LlmProvider, ChatMessage, ChatResult #Chunk används inte
 
 
 class LlamaCppProvider(LlmProvider):
