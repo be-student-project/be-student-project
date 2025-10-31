@@ -1,9 +1,6 @@
 from sqlalchemy import Column, Integer, String, BigInteger, TIMESTAMP, DECIMAL, ForeignKey
 from sqlalchemy.orm import DeclarativeBase
 
-#Definierar egen basklass Base som ärver från DeclarativeBase, detta betyder då att MOckkSensors 
-# och MockSensorReadings ärver från Base och därmed blir SQLAlchemy ORM-mappade klasser 
-# alltså tabeller i databasen.
 class Base(DeclarativeBase):
     pass
 

@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<?neo version='3.1.976.0' LastConverterVersion='2.53.13'?>
-<NeoItem d1p1:Serializer="Neo.ApplicationFramework.Common.Serialization.ObjectSerializer" xmlns:d1p1="urn:Neo.ApplicationFramework.Serializer">
-  <Object d1p1:type="Neo.ApplicationFramework.Tools.Alarm.AlarmServer, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" d1p1:Site.Name="AlarmServer" ProjectGuid="cdf63a65-5714-4181-ac42-7139d57f2744" ServerPort="1000" MaximumAlarmEventsToDistribute="100">
-    <AlarmGroups>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.Alarm.AlarmGroup, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" Name="Default" Text="Default" ActiveBackColor="191, 19, 41" InactiveBackColor="241, 204, 71" AcknowledgeBackColor="67, 127, 70" NormalBackColor="Window" ActiveForeColor="Black" InactiveForeColor="Black" AcknowledgeForeColor="Black" NormalForeColor="Black" EnableDistribution="False" d1p1:Site.Name="Default" ProjectGuid="cdf63a65-5714-4181-ac42-7139d57f2744" />
-    </AlarmGroups>
-  </Object>
-</NeoItem>

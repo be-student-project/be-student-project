@@ -1,0 +1,136 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<?neo version='3.1.976.0' LastConverterVersion='2.53.13'?>
+<nacs:ScreenWindow Topmost="False" Title="TopBar" ResizeMode="CanResize" SizeToContent="WidthAndHeight" WindowStartupLocation="CenterScreen" WindowState="Normal" BorderStyle="ThreeDBorder" ScreenSize="800, 480" ScreenID="{x:Null}" PopupScreen="False" StyleName="Default" IsCacheable="False" Background="{x:Null}" FontSize="12" FontStyle="Normal" FontWeight="Normal" Width="800" Height="480" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:nacs="clr-namespace:Neo.ApplicationFramework.Controls.Screen;assembly=Controls" xmlns:nacs1="clr-namespace:Neo.ApplicationFramework.Controls.Screen;assembly=ControlsCF" xmlns:nac="clr-namespace:Neo.ApplicationFramework.Controls;assembly=Controls" xmlns:nacd="clr-namespace:Neo.ApplicationFramework.Common.Data;assembly=CommonCF" xmlns:nacc="clr-namespace:Neo.ApplicationFramework.Common.Converters;assembly=Common" xmlns:nacs2="clr-namespace:Neo.ApplicationFramework.Controls.Symbol;assembly=Controls" xmlns:nacb="clr-namespace:Neo.ApplicationFramework.Controls.Blink;assembly=Controls" xmlns:s="clr-namespace:System;assembly=mscorlib" xmlns:nacd1="clr-namespace:Neo.ApplicationFramework.Common.Dynamics;assembly=CommonCF" xmlns:nac1="clr-namespace:Neo.ApplicationFramework.Common;assembly=CommonCF" xmlns:nacd2="clr-namespace:Neo.ApplicationFramework.Common.Dynamics;assembly=Common" xmlns:nacsd="clr-namespace:Neo.ApplicationFramework.Controls.Screen.Design;assembly=Controls" xmlns:nac2="clr-namespace:Neo.ApplicationFramework.Common;assembly=Common" xmlns:nai="clr-namespace:Neo.ApplicationFramework.Interfaces;assembly=Interfaces" xmlns:nata="clr-namespace:Neo.ApplicationFramework.Tools.Action;assembly=Tools" xmlns:nacc1="clr-namespace:Neo.ApplicationFramework.Controls.Controls;assembly=Controls" xmlns:nacgl="clr-namespace:Neo.ApplicationFramework.Common.Graphics.Logic;assembly=CommonCF" x:Class="Neo.ApplicationFramework.Generated.TopBar">
+  <nacs:ScreenWindow.TemplateScreen>
+    <nacs1:TemplateScreen Name="Menu" RenderMode="Background" />
+  </nacs:ScreenWindow.TemplateScreen>
+  <nacs:ElementCanvas Name="m_EditorCanvas" Width="800" Height="480" FocusVisualStyle="{x:Null}" AllowDrop="True" ClipToBounds="True" Focusable="True" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType" Panel.ZIndex="104">
+    <nac:Label AutoSize="True" WordWrap="False" AutoStretchFont="False" Text="" TextDecorations="{x:Null}" Background="#00FFFFFF" Foreground="#FFFFFFFF" FontFamily="Segoe UI" FontSize="12" FontStyle="Normal" FontWeight="Normal" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="3,0,3,1" Name="m_Text2" Width="Auto" Height="Auto" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="33" Canvas.Left="271" Canvas.Top="12">
+      <nac:Label.Resources>
+        <ResourceDictionary>
+          <nacc:VariantValueConverter x:Key="ValueConverter" />
+        </ResourceDictionary>
+      </nac:Label.Resources>
+      <nac:Label.Value>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.Application_GVL_Description_AS_1_].Value" Converter="{StaticResource ValueConverter}" ValidatesOnExceptions="True" />
+      </nac:Label.Value>
+    </nac:Label>
+    <nacs2:Symbol MultiPicture="True" FontSize="11" Name="m_AlarmSymbol" Width="19" Height="19" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="32" Canvas.Left="242" Canvas.Top="12" nacb:BlinkProperties.BlinkInterval="1200" nac:EnabledProperties.EnabledDynamicsValue="True">
+      <nacs2:Symbol.Resources>
+        <ResourceDictionary>
+          <nacc:VariantValueConverter x:Key="ValueConverter" />
+          <nacd2:BoolDynamicsConverter x:Key="IsBlinkEnabledConverter" DefaultValue="False" TrueValue="1" />
+        </ResourceDictionary>
+      </nacs2:Symbol.Resources>
+      <nacs2:Symbol.Value>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.Application_GVL_AlarmStatus_AS_1_].Value" Converter="{StaticResource ValueConverter}" ValidatesOnExceptions="True" />
+      </nacs2:Symbol.Value>
+      <nacb:BlinkProperties.IsBlinkEnabled>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.Application_GVL_Flash_AS_1_].Value" Converter="{StaticResource IsBlinkEnabledConverter}" ValidatesOnExceptions="True">
+          <Binding.FallbackValue>
+            <s:Boolean>False</s:Boolean>
+          </Binding.FallbackValue>
+        </Binding>
+      </nacb:BlinkProperties.IsBlinkEnabled>
+      <nacs2:Symbol.SymbolIntervalMapper>
+        <nacd1:SymbolIntervalMapper>
+          <nacd1:SymbolIntervalMapper.Intervals>
+            <nacd1:SymbolIntervalList>
+              <nacd1:SymbolInterval>
+                <nacd1:SymbolInterval.Value>
+                  <nac1:MultiSymbolItem SymbolName="alert_rectified" Transparent="True" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="1" End="1">
+                <nacd1:SymbolInterval.Value>
+                  <nac1:MultiSymbolItem SymbolName="alert_unacked" Transparent="True" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+              <nacd1:SymbolInterval Start="2" End="2">
+                <nacd1:SymbolInterval.Value>
+                  <nac1:MultiSymbolItem SymbolName="alert_acked" Transparent="True" />
+                </nacd1:SymbolInterval.Value>
+              </nacd1:SymbolInterval>
+            </nacd1:SymbolIntervalList>
+          </nacd1:SymbolIntervalMapper.Intervals>
+        </nacd1:SymbolIntervalMapper>
+      </nacs2:Symbol.SymbolIntervalMapper>
+    </nacs2:Symbol>
+    <nac:Label AutoSize="True" MultiLine="False" WordWrap="False" AutoStretchFont="False" Text="10:11:12" TextDecorations="{x:Null}" Background="#00FFFFFF" Foreground="#FFFFFFFF" FontFamily="Segoe UI" FontSize="9" FontStyle="Normal" FontWeight="Normal" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="2.25,0,2.25,1" Name="m_Text3" Width="Auto" Height="Auto" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="31" Canvas.Left="583" Canvas.Top="13">
+      <nac:Label.Resources>
+        <ResourceDictionary>
+          <nacc:VariantValueConverter x:Key="ValueConverter" />
+        </ResourceDictionary>
+      </nac:Label.Resources>
+      <nac:Label.Value>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.Application_GVL_AlarmEventTime_Text_AS_1_].Value" Converter="{StaticResource ValueConverter}" ValidatesOnExceptions="True" />
+      </nac:Label.Value>
+    </nac:Label>
+    <nac:Button Text="" RequiresTransparency="True" SymbolTransparent="False" Transparent="Hidden" FontSize="9" Name="m_Button" Width="26" Height="37" HorizontalAlignment="Center" VerticalAlignment="Center" FocusVisualStyle="{x:Null}" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="36" Canvas.Left="757" Canvas.Top="1" nacsd:EditorProperties.IsLocked="False" Style="{nac2:StyleMarkupExtension DefaultCF}">
+      <nac:Button.TextDecorations>
+        <TextDecorationCollection />
+      </nac:Button.TextDecorations>
+      <nai:ActionProperties.Actions>
+        <nai:ActionList>
+          <nata:Action Name="Show Screen">
+            <nata:Action.ActionMethodInfo>
+              <nata:ActionMethodInfo Name="Show" ObjectName="AppChange" EventName="Click" ReferenceType="Global" ObjectParentName="" ObjectPathProvider="Neo.ApplicationFramework.Tools.Action.ScreenInstanceObjectPathProvider, ToolsIde, Version=2.47.417.0, Culture=neutral, PublicKeyToken=null" ObjectPath="Default" ExplicitAuditTrail="False" IsAsync="False">
+                <nata:ActionMethodInfo.ActionParameterInfo>
+                  <nai:ActionParameterInfoList>
+                    <nata:ActionParameterInfo Position="0" Value="{x:Null}" ParameterName="position" ParameterTypeString="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" TagName="" />
+                  </nai:ActionParameterInfoList>
+                </nata:ActionMethodInfo.ActionParameterInfo>
+              </nata:ActionMethodInfo>
+            </nata:Action.ActionMethodInfo>
+          </nata:Action>
+        </nai:ActionList>
+      </nai:ActionProperties.Actions>
+    </nac:Button>
+    <nacc1:Rectangle Stroke="{x:Null}" StrokeThickness="0" Name="m_Rectangle" Width="414" Height="35" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="20" Canvas.Left="236" Canvas.Top="3">
+      <nacc1:Rectangle.Resources>
+        <ResourceDictionary>
+          <nacd2:BrushDynamicsConverter x:Key="FillConverter">
+            <nacd2:BrushDynamicsConverter.BrushIntervalMapper>
+              <nacd1:BrushCFIntervalMapper>
+                <nacd1:BrushCFIntervalMapper.Intervals>
+                  <nacd1:BrushCFIntervalList>
+                    <nacd1:BrushCFInterval>
+                      <nacd1:BrushCFInterval.Value>
+                        <nacgl:BrushCF StartColor="51, 51, 51" EndColor="" FillDirection="None" />
+                      </nacd1:BrushCFInterval.Value>
+                    </nacd1:BrushCFInterval>
+                    <nacd1:BrushCFInterval Start="1" End="1">
+                      <nacd1:BrushCFInterval.Value>
+                        <nacgl:BrushCF StartColor="191, 191, 191" EndColor="" FillDirection="None" />
+                      </nacd1:BrushCFInterval.Value>
+                    </nacd1:BrushCFInterval>
+                    <nacd1:BrushCFInterval Start="2" End="2">
+                      <nacd1:BrushCFInterval.Value>
+                        <nacgl:BrushCF StartColor="187, 182, 174" EndColor="" FillDirection="None" />
+                      </nacd1:BrushCFInterval.Value>
+                    </nacd1:BrushCFInterval>
+                    <nacd1:BrushCFInterval Start="3" End="3">
+                      <nacd1:BrushCFInterval.Value>
+                        <nacgl:BrushCF StartColor="94, 102, 0" EndColor="" FillDirection="None" />
+                      </nacd1:BrushCFInterval.Value>
+                    </nacd1:BrushCFInterval>
+                  </nacd1:BrushCFIntervalList>
+                </nacd1:BrushCFIntervalMapper.Intervals>
+                <nacd1:BrushCFIntervalMapper.DefaultValue>
+                  <nacgl:BrushCF StartColor="87, 87, 87" EndColor="" FillDirection="None" />
+                </nacd1:BrushCFIntervalMapper.DefaultValue>
+              </nacd1:BrushCFIntervalMapper>
+            </nacd2:BrushDynamicsConverter.BrushIntervalMapper>
+          </nacd2:BrushDynamicsConverter>
+        </ResourceDictionary>
+      </nacc1:Rectangle.Resources>
+      <nacc1:Rectangle.Fill>
+        <Binding Source="{x:Static nacd:DataItemProxyFactory.Instance}" Path="[Tags.theme].Value" Converter="{StaticResource FillConverter}" ValidatesOnExceptions="True">
+          <Binding.FallbackValue>
+            <SolidColorBrush>#FF575757</SolidColorBrush>
+          </Binding.FallbackValue>
+        </Binding>
+      </nacc1:Rectangle.Fill>
+    </nacc1:Rectangle>
+  </nacs:ElementCanvas>
+</nacs:ScreenWindow>

@@ -42,7 +42,6 @@ bld/
 !**/[Bb]in/**/[Rr]elease/**/*.nupkg
 **/bin/Release/net48
 **/bin/Release/netstandard2.0
-**/[Gg]enerated
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
@@ -321,6 +320,10 @@ node_modules/
 *.dsw
 *.dsp
 
+# Visual Studio 6 technical files
+*.ncb
+*.aps
+
 # Visual Studio LightSwitch build output
 **/*.HTMLClient/GeneratedArtifacts
 **/*.DesktopClient/GeneratedArtifacts
@@ -422,3 +425,4 @@ FodyWeavers.xsd
 
 # Large model files
 models/
+
