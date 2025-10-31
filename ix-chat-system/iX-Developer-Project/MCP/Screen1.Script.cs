@@ -20,7 +20,7 @@ namespace Neo.ApplicationFramework.Generated
     
     public partial class Screen1
     {
-		private static ChatClient client = new ChatClient("http://127.0.0.1:8080");
+		private static ChatClient client = new ChatClient("http://127.0.0.1:8090");
 
         public async void TestConnection()
         {
