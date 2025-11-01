@@ -29,7 +29,7 @@ def create_llm_database_user() -> None:
     """
     with ENGINE.connect() as conn:
         llm_user = os.getenv("DB_LLM_USER")
-        host = os.getenv("DB_HOST")
+        host = os.getenv("MCP_DB_HOST")
         conn.execute(
             text(f"CREATE USER IF NOT EXISTS "
             f"'{llm_user}'@'{host}' IDENTIFIED BY '{os.getenv('DB_LLM_PSW')}'"))
