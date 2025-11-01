@@ -41,15 +41,14 @@ services:
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
       RUNTIME_URL: http://runtime:8090
 
-      DB_DRV: "${DB_DRV}"
-      DB_HOST: "${DB_HOST}"
-      DB_PORT: "${DB_PORT}"
-      DB_USER: "${DB_USER}"
-      DB_PSW: "${DB_PSW}"
-      DB_NAME: "${DB_NAME}"
-
-      DB_LLM_USER: "${DB_LLM_USER}"
-      DB_LLM_PSW: "${DB_LLM_PSW}"
+      DB_HOST: ${MCP_DB_HOST:-db}
+      DB_PORT: ${MCP_DB_PORT:-3306}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PSW: ${DB_PSW}
+      DB_DRV: ${DB_DRV}
+      DB_LLM_USER: ${DB_LLM_USER}
+      DB_LLM_PSW: ${DB_LLM_PSW}
     volumes:
       - ./mcp-server/app:/app
     ports:
@@ -70,11 +69,12 @@ services:
   db:
     image: mysql:9.5.0
     container_name: mysql_db
+    env_file: .env
     environment:
       MYSQL_ROOT_PASSWORD: "${DB_PSW}"
       MYSQL_DATABASE: "${DB_NAME}"
     ports:
-      - "${DB_PORT}:3306"
+      - "${DB_BIND_PORT:-8082}:3306"   # host → container mapping
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro
