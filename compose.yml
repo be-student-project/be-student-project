@@ -1,7 +1,7 @@
 services:
   runtime:
-    # currently manual switch between cpu-only and cuda (nvidia).
-    # only "image" needs to be swapped
+    # currently manual switch between cpu-only and Cuda (Nvidia).
+    # uncomment relevant fields below to enable
     image: ghcr.io/ggerganov/llama.cpp:server
     #image: ghcr.io/ggerganov/llama.cpp:server-cuda
     container_name: mcp_runtime
@@ -14,6 +14,7 @@ services:
       - "16384"
       - "--parallel"
       - "2"
+      # if GPU support is enabled but GPU is not available in Docker, --gpu-layers will probably cause adverse performance impact
       - "--gpu-layers"
       - "100"
     volumes:
@@ -21,13 +22,13 @@ services:
     ports:
       - "8091:8090"
     networks: [iotmesh]
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+    #deploy:
+      #resources:
+        #reservations:
+          #devices:
+            #- driver: nvidia
+              #count: all
+              #capabilities: [gpu]
 
   mcp:
     build:
@@ -83,7 +84,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
-    networks: [iotmesh]
+    networks: [ iotmesh ]
 
   insight:
     build:
