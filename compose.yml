@@ -71,8 +71,8 @@ services:
     image: mysql:9.5.0
     container_name: mysql_db
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: mock_data
+      MYSQL_ROOT_PASSWORD: "${DB_PSW}"
+      MYSQL_DATABASE: "${DB_NAME}"
     ports:
       - "${DB_PORT}:3306"
     volumes:
