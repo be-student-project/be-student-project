@@ -29,13 +29,12 @@ def create_llm_database_user() -> None:
     """
     with ENGINE.connect() as conn:
         llm_user = os.getenv("DB_LLM_USER")
-        host = os.getenv("DB_HOST")
         conn.execute(
             text(f"CREATE USER IF NOT EXISTS "
-            f"'{llm_user}'@'{host}' IDENTIFIED BY '{os.getenv('DB_LLM_PSW')}'"))
+            f"'{llm_user}'@'%' IDENTIFIED BY '{os.getenv('DB_LLM_PSW')}'"))
         # currently only gets permissions on specified db, not all dbs.
         # should ignore if privileges already exist
-        conn.execute(text(f"GRANT SELECT ON {os.getenv('DB_NAME')}.* TO '{llm_user}'@'{host}'"))
+        conn.execute(text(f"GRANT SELECT ON {os.getenv('DB_NAME')}.* TO '{llm_user}'@'%'"))
         # refresh privileges
         conn.execute(text("FLUSH PRIVILEGES"))
 
