@@ -59,7 +59,10 @@ def db_ready():
     """
     Readiness probe for database connectivity via the LLM read-only engine.
     """
-    return dbm.ping_llm()
+    ok, detail = dbm.ping_llm()
+    if ok:
+        return {"ok": True}
+    return JSONResponse({"ok": False, "detail": detail}, status_code=503)
 
 
 def _headers_sse() -> Dict[str, str]:
