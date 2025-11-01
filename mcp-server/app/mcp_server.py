@@ -32,7 +32,6 @@ async def _startup() -> None:
     global PROVIDER
     PROVIDER = build_provider()
     try:
-        #TODO: throws error but functions OK?
         dbm.create_llm_database_user()
     except Exception as e:
         # Intentionally non-fatal: user may already exist.
