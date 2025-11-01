@@ -71,8 +71,10 @@ services:
     container_name: mysql_db
     env_file: .env
     environment:
-      MYSQL_ROOT_PASSWORD: "${DB_PSW}"
-      MYSQL_DATABASE: "${DB_NAME}"
+      MYSQL_ROOT_PASSWORD: ${DB_PSW}
+      MYSQL_DATABASE: ${DB_NAME}
+      DB_LLM_USER: ${DB_LLM_USER}
+      DB_LLM_PSW: ${DB_LLM_PSW}
     ports:
       - "${DB_BIND_PORT:-8082}:3306"   # host → container mapping
     volumes:
