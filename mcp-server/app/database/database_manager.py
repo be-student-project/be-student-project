@@ -2,20 +2,17 @@ import os
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Tuple, Optional
 
-from dotenv import load_dotenv
 from sqlalchemy import create_engine, Sequence, RowMapping, URL, select, text
 from sqlalchemy.dialects.mssql import information_schema
 
 from .entity import mock_sensors_tables
 
-load_dotenv("../../../.env")
-
 URL_OBJECT = URL.create(
     drivername=os.getenv("DB_DRV"),
     username=os.getenv("DB_USER"),
     password=os.getenv("DB_PSW"),
-    host=os.getenv("DB_HOST"),
-    port=os.getenv("DB_PORT"),
+    host=os.getenv("MCP_DB_HOST"),
+    port=os.getenv("MCP_DB_PORT"),
     database=os.getenv("DB_NAME"),
 )
 
