@@ -11,8 +11,8 @@ URL_OBJECT = URL.create(
     drivername=os.getenv("DB_DRV"),
     username=os.getenv("DB_USER"),
     password=os.getenv("DB_PSW"),
-    host=os.getenv("MCP_DB_HOST"),
-    port=os.getenv("MCP_DB_PORT"),
+    host=os.getenv("DB_HOST"),
+    port=os.getenv("DB_PORT"),
     database=os.getenv("DB_NAME"),
 )
 
