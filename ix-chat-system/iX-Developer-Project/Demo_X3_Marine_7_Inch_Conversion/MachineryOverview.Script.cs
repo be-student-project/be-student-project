@@ -56,7 +56,7 @@ namespace Neo.ApplicationFramework.Generated
 
         private void Theme_InitializeQRCode(System.Object sender, Core.Api.DataSource.ValueChangedEventArgs e)
         {
-            /*if (Globals.Tags.theme.Value == 0)
+            if (Globals.Tags.theme.Value == 0)
             {
                 QRCodeHelper.InitializeQRCode(PictureBox, "#33BBFF", "#404040");
             }
@@ -71,7 +71,7 @@ namespace Neo.ApplicationFramework.Generated
             else
             {
                 QRCodeHelper.InitializeQRCode(PictureBox, "#004D00", "#000000");
-            }*/
+            }
         }
     }
 }

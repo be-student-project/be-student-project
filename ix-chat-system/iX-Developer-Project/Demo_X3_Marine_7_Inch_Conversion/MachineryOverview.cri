@@ -31,9 +31,9 @@
         <Item xsi:type="ActionItem" Target="MachineryOverview.Cargo1Text" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.LubeOilText" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
-        <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture4" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture2" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.LubeOilToggle" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
+        <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture4" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture5" TargetProperty="Actions" Event="MouseDown" Action="Toggle Tag" />
       </Items>
     </Category>
@@ -65,36 +65,20 @@
         <Item Target="MachineryOverview.Cargo2Text" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.Cargo1Text" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.LubeOilText" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.CircularMeter1" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.CircularMeter" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text1" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text2" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text16" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric13" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text26" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text25" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric14" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric16" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric17" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text28" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric12" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric15" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text29" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text30" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric18" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text36" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric19" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text39" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric25" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text40" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric26" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text38" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.Text20" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.Group.Text43" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.Group.AnalogNumeric1" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Group3.CircularMeter2" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Group4.CircularMeter4" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.Text21" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric2" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.AnalogNumeric4" TargetProperty="FontFamily" Source="Segoe UI" />
@@ -103,10 +87,28 @@
         <Item Target="MachineryOverview.Text19" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.Group20.Text17" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.Group20.MainPropulsionLeft" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.MainPropulsionRight" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="MachineryOverview.Text8" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.Text6" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="MachineryOverview.Text7" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Group3.CircularMeter2" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Group4.CircularMeter4" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text13" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text29" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text28" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text25" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text16" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text38" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Group5.CircularMeter1" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Group8.CircularMeter" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text26" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Group18.Text41" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Group18.Text1" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text30" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text36" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text39" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Text40" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Group19.Text8" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="MachineryOverview.Group19.MainPropulsionRight" TargetProperty="FontFamily" Source="Segoe UI" />
       </Items>
     </Category>
     <Category Name="GlobalDataItem">
@@ -137,26 +139,15 @@
         <Item xsi:type="ActionItem" Target="MachineryOverview.LubeOilText" TargetProperty="Actions" Source="Tags.SeaWaterCoolingPump2" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture" TargetProperty="Actions" Source="Tags.Ballastpump" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item Target="MachineryOverview.MultiPicture" TargetProperty="Value" Source="Tags.Ballastpump" />
-        <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture4" TargetProperty="Actions" Source="Tags.CargoPump1" Event="MouseDown" Action="Toggle Tag" Param="" />
-        <Item Target="MachineryOverview.MultiPicture4" TargetProperty="Value" Source="Tags.CargoPump1" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture2" TargetProperty="Actions" Source="Tags.FuelPump1" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item Target="MachineryOverview.MultiPicture2" TargetProperty="Value" Source="Tags.FuelPump1" />
-        <Item xsi:type="ActionItem" Target="MachineryOverview.LubeOilToggle" TargetProperty="Actions" Source="Tags.LubeOilPump1" Event="MouseDown" Action="Toggle Tag" Param="" />
-        <Item Target="MachineryOverview.LubeOilToggle" TargetProperty="Value" Source="Tags.LubeOilPump1" />
         <Item Target="MachineryOverview.ship" TargetProperty="Value" Source="Tags.theme" />
         <Item Target="MachineryOverview.Middleright" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="MachineryOverview.Middleright" TargetProperty="Stroke" Source="Tags.theme" />
-        <Item Target="MachineryOverview.BottomRight" TargetProperty="Fill" Source="Tags.theme" />
-        <Item Target="MachineryOverview.BottomRight" TargetProperty="Stroke" Source="Tags.theme" />
         <Item Target="MachineryOverview.topRight" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="MachineryOverview.topRight" TargetProperty="Stroke" Source="Tags.theme" />
-        <Item Target="MachineryOverview.CircularMeter1" TargetProperty="Value" Source="Tags.PowerComsumedPercent" />
-        <Item Target="MachineryOverview.CircularMeter1" TargetProperty="IndicatorColor" Source="Tags.theme" />
-        <Item Target="MachineryOverview.CircularMeter" TargetProperty="Value" Source="Tags.FuelPerformance" />
-        <Item Target="MachineryOverview.CircularMeter" TargetProperty="IndicatorColor" Source="Tags.theme" />
         <Item Target="MachineryOverview.AnalogNumeric13" TargetProperty="Value" Source="Tags.PowerCapacity_kW" />
         <Item Target="MachineryOverview.AnalogNumeric13" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Text26" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="MachineryOverview.AnalogNumeric" TargetProperty="Value" Source="Tags.PowerAvailablePercent" />
         <Item Target="MachineryOverview.AnalogNumeric" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="MachineryOverview.AnalogNumeric14" TargetProperty="Value" Source="Tags.PowerAvailable_kW" />
@@ -177,9 +168,6 @@
         <Item Target="MachineryOverview.AnalogNumeric25" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="MachineryOverview.AnalogNumeric26" TargetProperty="Value" Source="Tags.Depth" />
         <Item Target="MachineryOverview.AnalogNumeric26" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Text38" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Ellipse9" TargetProperty="Fill" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Ellipse10" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="MachineryOverview.Text20" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="MachineryOverview.Group.AnalogNumeric1" TargetProperty="Value" Source="Tags.BowThrusterPitch" />
         <Item Target="MachineryOverview.Group.AnalogNumeric1" TargetProperty="Foreground" Source="Tags.theme" />
@@ -201,14 +189,6 @@
         <Item Target="MachineryOverview.leftTop" TargetProperty="Stroke" Source="Tags.theme" />
         <Item Target="MachineryOverview.Rectangle1" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="MachineryOverview.Rectangle1" TargetProperty="Stroke" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Group3.Ellipse7" TargetProperty="Fill" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Group3.MultiPicture6" TargetProperty="Value" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Group3.CircularMeter2" TargetProperty="Value" Source="Tags.RudderPosPort" />
-        <Item Target="MachineryOverview.Group3.CircularMeter2" TargetProperty="IndicatorColor" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Group4.Ellipse2" TargetProperty="Fill" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Group4.MultiPicture7" TargetProperty="Value" Source="Tags.theme" />
-        <Item Target="MachineryOverview.Group4.CircularMeter4" TargetProperty="Value" Source="Tags.RudderPosStbd" />
-        <Item Target="MachineryOverview.Group4.CircularMeter4" TargetProperty="IndicatorColor" Source="Tags.theme" />
         <Item Target="MachineryOverview.Text21" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="MachineryOverview.AnalogNumeric2" TargetProperty="Value" Source="Tags.RudderPosPort" />
         <Item Target="MachineryOverview.AnalogNumeric2" TargetProperty="Foreground" Source="Tags.theme" />
@@ -238,8 +218,6 @@
         <Item Target="MachineryOverview.Group20.MainPropulsionLeft" TargetProperty="Value" Source="Tags.PropellerPortPitchInv" />
         <Item Target="MachineryOverview.Group20.MainPropulsionLeft" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="MachineryOverview.bar1" TargetProperty="Fill" Source="Tags.theme" />
-        <Item Target="MachineryOverview.MainPropulsionRight" TargetProperty="Value" Source="Tags.PropellerPortStbdInv" />
-        <Item Target="MachineryOverview.MainPropulsionRight" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="MachineryOverview.DiselOilMeter.Line19" TargetProperty="Stroke" Source="Tags.theme" />
         <Item Target="MachineryOverview.DiselOilMeter.Line18" TargetProperty="Stroke" Source="Tags.theme" />
         <Item Target="MachineryOverview.DiselOilMeter.DiselOil.Group1.Line4" TargetProperty="Stroke" Source="Tags.theme" />
@@ -292,9 +270,35 @@
         <Item Target="MachineryOverview.CargoMeter.Group15.Rectangle19" TargetProperty="Stroke" Source="Tags.theme" />
         <Item Target="MachineryOverview.CargoMeter.Group15.Rectangle20" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="MachineryOverview.CargoMeter.Group15.Rectangle21" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group3.Ellipse7" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group3.CircularMeter2" TargetProperty="Value" Source="Tags.RudderPosPort" />
+        <Item Target="MachineryOverview.Group3.CircularMeter2" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group3.MultiPicture6" TargetProperty="Value" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group4.Ellipse2" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group4.CircularMeter4" TargetProperty="Value" Source="Tags.RudderPosStbd" />
+        <Item Target="MachineryOverview.Group4.CircularMeter4" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group4.MultiPicture7" TargetProperty="Value" Source="Tags.theme" />
+        <Item Target="MachineryOverview.BottomRight" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="MachineryOverview.BottomRight" TargetProperty="Stroke" Source="Tags.theme" />
         <Item Target="MachineryOverview.Rectangle14" TargetProperty="Fill" Source="Tags.theme" />
+        <Item xsi:type="ActionItem" Target="MachineryOverview.LubeOilToggle" TargetProperty="Actions" Source="Tags.LubeOilPump1" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="MachineryOverview.LubeOilToggle" TargetProperty="Value" Source="Tags.LubeOilPump1" />
+        <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture4" TargetProperty="Actions" Source="Tags.CargoPump1" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item Target="MachineryOverview.MultiPicture4" TargetProperty="Value" Source="Tags.CargoPump1" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture5" TargetProperty="Actions" Source="Tags.CargoPump2" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item Target="MachineryOverview.MultiPicture5" TargetProperty="Value" Source="Tags.CargoPump2" />
+        <Item Target="MachineryOverview.Text38" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group5.Ellipse" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group5.CircularMeter1" TargetProperty="Value" Source="Tags.PowerComsumedPercent" />
+        <Item Target="MachineryOverview.Group5.CircularMeter1" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group8.Ellipse9" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group8.CircularMeter" TargetProperty="Value" Source="Tags.FuelPerformance" />
+        <Item Target="MachineryOverview.Group8.CircularMeter" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Text26" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group18.Text41" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group18.Text1" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="MachineryOverview.Group19.MainPropulsionRight" TargetProperty="Value" Source="Tags.PropellerPortStbdInv" />
+        <Item Target="MachineryOverview.Group19.MainPropulsionRight" TargetProperty="Foreground" Source="Tags.theme" />
       </Items>
     </Category>
     <Category Name="InvalidAction">
@@ -316,7 +320,7 @@
           <Details>
             <Detail>
               <Key>Label</Key>
-              <Value>37</Value>
+              <Value>39</Value>
             </Detail>
             <Detail>
               <Key>AnalogNumericFX</Key>
@@ -339,12 +343,16 @@
               <Value>34</Value>
             </Detail>
             <Detail>
+              <Key>Ellipse</Key>
+              <Value>4</Value>
+            </Detail>
+            <Detail>
               <Key>Picture</Key>
               <Value>2</Value>
             </Detail>
             <Detail>
-              <Key>Ellipse</Key>
-              <Value>4</Value>
+              <Key>System.Windows.Forms.PictureBox</Key>
+              <Value>1</Value>
             </Detail>
           </Details>
         </Item>
@@ -364,10 +372,10 @@
         <Item Target="MachineryOverview.Group22.CircularMeter6" Source="MachineryOverview.m_CircularMeter6.bmp" />
         <Item Target="MachineryOverview.Gen1.CircularMeter5" Source="MachineryOverview.m_CircularMeter5.bmp" />
         <Item Target="MachineryOverview.CircularMeter3" Source="MachineryOverview.m_CircularMeter3.bmp" />
-        <Item Target="MachineryOverview.CircularMeter1" Source="MachineryOverview.m_CircularMeter1.bmp" />
-        <Item Target="MachineryOverview.CircularMeter" Source="MachineryOverview.m_CircularMeter.bmp" />
         <Item Target="MachineryOverview.Group3.CircularMeter2" Source="MachineryOverview.m_CircularMeter2.bmp" />
         <Item Target="MachineryOverview.Group4.CircularMeter4" Source="MachineryOverview.m_CircularMeter4.bmp" />
+        <Item Target="MachineryOverview.Group5.CircularMeter1" Source="MachineryOverview.m_CircularMeter1.bmp" />
+        <Item Target="MachineryOverview.Group8.CircularMeter" Source="MachineryOverview.m_CircularMeter.bmp" />
       </Items>
     </Category>
     <Category Name="Report">
@@ -376,7 +384,7 @@
     <Category Name="Screen">
       <Items>
         <Item xsi:type="ScreenObjectsCrossReferenceItem">
-          <ObjectsCount>172</ObjectsCount>
+          <ObjectsCount>175</ObjectsCount>
           <ScreenName>MachineryOverview</ScreenName>
         </Item>
         <Item xsi:type="ScreenIDItem" ScreenID="10">
@@ -401,9 +409,9 @@
         <Item xsi:type="ActionItem" Target="MachineryOverview.Cargo1Text" TargetProperty="Actions" Source="Tags.SeaWaterCoolingPump2" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.LubeOilText" TargetProperty="Actions" Source="Tags.SeaWaterCoolingPump2" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture" TargetProperty="Actions" Source="Tags.Ballastpump" Event="MouseDown" Action="Toggle Tag" Param="" />
-        <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture4" TargetProperty="Actions" Source="Tags.CargoPump1" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture2" TargetProperty="Actions" Source="Tags.FuelPump1" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.LubeOilToggle" TargetProperty="Actions" Source="Tags.LubeOilPump1" Event="MouseDown" Action="Toggle Tag" Param="" />
+        <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture4" TargetProperty="Actions" Source="Tags.CargoPump1" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item xsi:type="ActionItem" Target="MachineryOverview.MultiPicture5" TargetProperty="Actions" Source="Tags.CargoPump2" Event="MouseDown" Action="Toggle Tag" Param="" />
       </Items>
     </Category>
@@ -415,32 +423,14 @@
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture" Source="play_button" Width="64" Height="64" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture4" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture4" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture4" Source="play_button" Width="64" Height="64" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture2" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture2" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture2" Source="play_button" Width="64" Height="64" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.LubeOilToggle" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.LubeOilToggle" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.LubeOilToggle" Source="play_button" Width="64" Height="64" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_dusk_upwards" Width="287" Height="445" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_dusk_upwards" Width="287" Height="445" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_bright_upwards" Width="287" Height="445" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_day_upwards" Width="287" Height="445" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_night_upwards" Width="287" Height="445" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Picture8" Source="battery_icon_dusk" Width="12" Height="24" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Picture7" Source="gas_icon_dusk" Width="13" Height="13" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_dusk" Width="121" Height="76" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_dusk" Width="121" Height="76" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_bright" Width="121" Height="76" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_day" Width="121" Height="76" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_night" Width="121" Height="76" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_dusk" Width="121" Height="76" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_dusk" Width="121" Height="76" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_bright" Width="121" Height="76" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_day" Width="121" Height="76" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_night" Width="121" Height="76" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_dusk_upwards" Width="292" Height="454" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_dusk_upwards" Width="292" Height="454" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_bright_upwards" Width="292" Height="454" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_day_upwards" Width="292" Height="454" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.ship" Source="ship_night_upwards" Width="292" Height="454" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture8" Source="instrumen_dusk" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture8" Source="instrumen_dusk" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture8" Source="instrument_bright" Width="64" Height="256" IsAnimated="false" />
@@ -451,9 +441,27 @@
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture9" Source="instrument_bright" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture9" Source="instrument_day" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture9" Source="instrument_night" Width="64" Height="256" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_dusk" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_dusk" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_bright" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_day" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group3.MultiPicture6" Source="rudderbar_night" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_dusk" Width="130" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_dusk" Width="130" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_bright" Width="130" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_day" Width="130" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group4.MultiPicture7" Source="rudderbar_night" Width="130" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.LubeOilToggle" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.LubeOilToggle" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.LubeOilToggle" Source="play_button" Width="64" Height="64" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture4" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture4" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture4" Source="play_button" Width="64" Height="64" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture5" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture5" Source="stop_button" Width="65" Height="64" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="MachineryOverview.MultiPicture5" Source="play_button" Width="64" Height="64" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group5.Picture" Source="battery_icon_dusk" Width="12" Height="24" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="MachineryOverview.Group8.Picture7" Source="gas_icon_dusk" Width="13" Height="13" IsAnimated="false" />
       </Items>
     </Category>
     <Category Name="TextIDs">

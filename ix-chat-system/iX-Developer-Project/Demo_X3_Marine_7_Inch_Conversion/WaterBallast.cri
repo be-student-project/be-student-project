@@ -364,11 +364,11 @@
         <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture7" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture7" Source="2v digital off" Width="48" Height="48" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture7" Source="2v digital on" Width="48" Height="48" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_dusk_right" Width="493" Height="535" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_dusk_right" Width="493" Height="535" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_bright_right" Width="493" Height="535" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_day_right" Width="493" Height="535" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_night_right" Width="493" Height="535" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_dusk_right" Width="401" Height="436" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_dusk_right" Width="401" Height="436" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_bright_right" Width="401" Height="436" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_day_right" Width="401" Height="436" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="WaterBallast.MultiPicture" Source="ship_night_right" Width="401" Height="436" IsAnimated="false" />
       </Items>
     </Category>
     <Category Name="TextIDs">

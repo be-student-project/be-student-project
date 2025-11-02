@@ -110,7 +110,7 @@
     </Category>
     <Category Name="Symbol">
       <Items>
-        <Item xsi:type="SymbolItem" Target="About.Picture" Source="x3-marine-hero-products" Width="1213" Height="358" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="About.Picture" Source="x3-marine-hero-products" Width="723" Height="230" IsAnimated="false" />
       </Items>
     </Category>
     <Category Name="TextIDs">

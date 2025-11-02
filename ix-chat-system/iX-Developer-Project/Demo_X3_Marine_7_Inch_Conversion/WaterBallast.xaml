@@ -8,7 +8,7 @@
     <nac:Group Name="m_Group5" Width="17" Height="73" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="4" Canvas.Left="330" Canvas.Top="325" />
     <nac:Group Name="m_Group11" Width="154" Height="160" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="6" Canvas.Left="87" Canvas.Top="59" nacsd:EditorProperties.IsLocked="False" nacsd:EditorProperties.IsHidden="False" />
     <nac:Group Name="m_Group16" Width="100" Height="100" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="5" Canvas.Left="413" Canvas.Top="365" nacsd:EditorProperties.IsHidden="False" />
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture1" Width="64" Height="64" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="20" Canvas.Left="330" Canvas.Top="230">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture1" Width="64" Height="64" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="20" Canvas.Left="321" Canvas.Top="219">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -45,7 +45,7 @@
         </nai:ActionList>
       </nai:ActionProperties.Actions>
     </nacs2:Symbol>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture9" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="9" Canvas.Left="195" Canvas.Top="76">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture9" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="9" Canvas.Left="194" Canvas.Top="65">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -82,7 +82,7 @@
         </nai:ActionList>
       </nai:ActionProperties.Actions>
     </nacs2:Symbol>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture2" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="10" Canvas.Left="195" Canvas.Top="146">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture2" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="10" Canvas.Left="193" Canvas.Top="136">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -119,7 +119,7 @@
         </nai:ActionList>
       </nai:ActionProperties.Actions>
     </nacs2:Symbol>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture3" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="30" Canvas.Left="198" Canvas.Top="311">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture3" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="30" Canvas.Left="197" Canvas.Top="301">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -156,7 +156,7 @@
         </nai:ActionList>
       </nai:ActionProperties.Actions>
     </nacs2:Symbol>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture8" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="29" Canvas.Left="195" Canvas.Top="381">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture8" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="29" Canvas.Left="196" Canvas.Top="371">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -193,7 +193,7 @@
         </nai:ActionList>
       </nai:ActionProperties.Actions>
     </nacs2:Symbol>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture6" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="19" Canvas.Left="482" Canvas.Top="77">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture6" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="19" Canvas.Left="482" Canvas.Top="66">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -230,7 +230,7 @@
         </nai:ActionList>
       </nai:ActionProperties.Actions>
     </nacs2:Symbol>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture10" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="22" Canvas.Left="482" Canvas.Top="146">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture10" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="22" Canvas.Left="481" Canvas.Top="136">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -267,7 +267,7 @@
         </nai:ActionList>
       </nai:ActionProperties.Actions>
     </nacs2:Symbol>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture5" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="28" Canvas.Left="482" Canvas.Top="311">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture5" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="28" Canvas.Left="482" Canvas.Top="302">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -304,7 +304,7 @@
         </nai:ActionList>
       </nai:ActionProperties.Actions>
     </nacs2:Symbol>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture11" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="27" Canvas.Left="482" Canvas.Top="381">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture11" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="27" Canvas.Left="482" Canvas.Top="372">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -909,7 +909,7 @@
         </Binding>
       </Line.Stroke>
     </Line>
-    <nac:Label AutoSize="True" WordWrap="False" AutoStretchFont="False" Text="Ballast Pump " TextDecorations="{x:Null}" Background="#00FFFFFF" FontFamily="Segoe UI" FontSize="6" FontStyle="Normal" FontWeight="Bold" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="1.5,0,1.5,1" Name="m_Text2" Width="Auto" Height="Auto" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="31" Canvas.Left="330" Canvas.Top="214">
+    <nac:Label AutoSize="True" WordWrap="False" AutoStretchFont="False" Text="Ballast Pump " TextDecorations="{x:Null}" Background="#00FFFFFF" FontFamily="Segoe UI" FontSize="13" FontStyle="Normal" FontWeight="Bold" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Padding="3.25,0,3.25,1" Name="m_Text2" Width="Auto" Height="Auto" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="31" Canvas.Left="305" Canvas.Top="204">
       <nac:Label.Resources>
         <ResourceDictionary>
           <nacd2:BrushDynamicsConverter x:Key="ForegroundConverter">
@@ -1039,7 +1039,7 @@
       </Line.Stroke>
     </Line>
     <nacs2:Picture SymbolName="filter" Stretch="True" FontSize="7" Name="m_Picture7" Width="29" Height="29" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="35" Canvas.Left="173" Canvas.Top="236" />
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture4" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="36" Canvas.Left="233" Canvas.Top="235">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture4" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="36" Canvas.Left="233" Canvas.Top="225">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -1076,7 +1076,7 @@
         </nai:ActionList>
       </nai:ActionProperties.Actions>
     </nacs2:Symbol>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture7" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="38" Canvas.Left="443" Canvas.Top="236">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="7" Name="m_MultiPicture7" Width="48" Height="48" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="38" Canvas.Left="442" Canvas.Top="226">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
@@ -1195,7 +1195,7 @@
         </Binding>
       </nac:Label.Foreground>
     </nac:Label>
-    <nac:Group Name="m_Group2" Width="7" Height="4" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="40" Canvas.Left="387" Canvas.Top="196">
+    <nac:Group Name="m_Group2" Width="7" Height="4" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="40" Canvas.Left="411" Canvas.Top="195">
       <Line X1="3.5" Y1="0" X2="7" Y2="4" StrokeThickness="1" Name="m_Line20" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="64">
         <Line.Resources>
           <ResourceDictionary>
@@ -1269,7 +1269,7 @@
         </Line.Stroke>
       </Line>
     </nac:Group>
-    <nac:Group Name="m_Group" Width="7" Height="4" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="41" Canvas.Left="287" Canvas.Top="410">
+    <nac:Group Name="m_Group" Width="7" Height="4" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="41" Canvas.Left="288" Canvas.Top="363">
       <Line X1="3.5" Y1="0" X2="7" Y2="4" StrokeThickness="1" Name="m_Line17" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="64">
         <Line.Resources>
           <ResourceDictionary>
@@ -4485,7 +4485,7 @@
         </nacc1:Rectangle>
       </nac:Group>
     </nac:Group>
-    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="False" FontSize="11" Name="m_MultiPicture" Width="493" Height="535" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="1" Canvas.Left="469" Canvas.Top="82">
+    <nacs2:Symbol LockAspectRatio="True" MultiPicture="True" Stretch="True" FontSize="11" Name="m_MultiPicture" Width="587" Height="436" RenderTransformOrigin="0.5,0.5" Visibility="Visible" Panel.ZIndex="1" Canvas.Left="75" Canvas.Top="44" nacsd:EditorProperties.IsLocked="True">
       <nacs2:Symbol.Resources>
         <ResourceDictionary>
           <nacc:VariantValueConverter x:Key="ValueConverter" />
