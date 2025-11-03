@@ -423,7 +423,6 @@ else:
         "get_database_schema_tables": _sql_get_database_schema_tables,
         "select_query": _sql_select_query,
     }
-    # Also register SQL-only tools’ schemas:
     common_tools.extend(
         [
             (

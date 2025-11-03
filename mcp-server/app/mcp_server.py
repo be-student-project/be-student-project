@@ -11,18 +11,19 @@ Operational endpoints:
 - GET /db/ready
 - GET /metrics
 - GET /traces
+- POST /traces/clear
 """
 
 from __future__ import annotations
 
-import os
 import json
+import os
 import time
+import logging
 from collections import deque
-from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from fastapi import FastAPI, Header, Request, Query
+from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from jsonschema import ValidationError
 from prometheus_client import (
@@ -37,32 +38,60 @@ from mcp_tools import TOOLS, validate_args
 
 MCP_PROTOCOL_LATEST = "2025-06-18"
 
-# ---- Prometheus ----
+# ---------- Logging ----------
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+logging.basicConfig(level=LOG_LEVEL, format="%(message)s")
+log = logging.getLogger("mcp")
+
+# ---------- Tracing (ring buffer) ----------
+TRACE_ENABLED = os.getenv("MCP_TRACE", "1") != "0"
+TRACE_MAX = int(os.getenv("MCP_TRACE_MAX", "500"))
+_TRACES: deque[dict] = deque(maxlen=TRACE_MAX)
+
+def _redact_args(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Avoid logging huge or sensitive payloads."""
+    MAX_STR = 400
+    redact_keys = {"query"}  # add keys here if needed
+    out: Dict[str, Any] = {}
+    for k, v in (args or {}).items():
+        if k in redact_keys and isinstance(v, str):
+            out[k] = (v[:MAX_STR] + "...") if len(v) > MAX_STR else v
+        elif isinstance(v, str) and len(v) > MAX_STR:
+            out[k] = v[:MAX_STR] + "..."
+        else:
+            out[k] = v
+    return out
+
+def _infer_size(result: Dict[str, Any]) -> int:
+    """Rough size: count items in structured arrays when present."""
+    sc = result.get("structuredContent")
+    if isinstance(sc, dict):
+        for key, val in sc.items():
+            if isinstance(val, list):
+                return len(val)
+    return 0
+
+def _trace_append(entry: dict) -> None:
+    if not TRACE_ENABLED:
+        return
+    _TRACES.append(entry)
+    # immediate terminal visibility:
+    print("TOOL_TRACE " + json.dumps(entry, separators=(",", ":")), flush=True)
+
+# ---------- Metrics ----------
 REQ_COUNTER = Counter("http_requests_total", "HTTP requests", ["path", "method", "code"])
-LATENCY     = Histogram("http_request_seconds", "Request duration seconds", ["path", "method"])
-TOOL_CALLS  = Counter("mcp_tool_calls_total", "MCP tool calls", ["name", "status"])
+LATENCY = Histogram("http_request_seconds", "Request duration seconds", ["path", "method"])
+TOOL_CALLS = Counter("mcp_tool_calls_total", "MCP tool calls", ["tool", "status"])
+TOOL_LATENCY = Histogram("mcp_tool_duration_seconds", "MCP tool duration (seconds)", ["tool"])
 
-# ---- Tracing (last N MCP calls kept in memory) ----
-TRACE_ENABLED = os.getenv("MCP_TRACE", "0").strip() == "1"
-TRACES_MAXLEN = int(os.getenv("MCP_TRACES_MAX", "200"))
-TRACES: "deque[dict]" = deque(maxlen=TRACES_MAXLEN)
+app = FastAPI()
 
-def _trace_push(entry: dict) -> None:
-    if TRACE_ENABLED:
-        TRACES.appendleft(entry)
-
-# ---- FastAPI lifespan ----
-
-from contextlib import asynccontextmanager
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+# Note: FastAPI recommends lifespan context over on_event; you can migrate later if you prefer.
+# See FastAPI docs on lifespan deprecations.  (This app keeps on_event for now.)
+@app.on_event("startup")
+async def _startup() -> None:
     dbm.ensure_llm_user_with_retry(timeout=180.0, interval=2.0)
-    yield
 
-app = FastAPI(lifespan=lifespan)
-
-# ---- Operational ----
 @app.get("/health")
 def health() -> Dict[str, str]:
     return {"status": "ok"}
@@ -79,18 +108,17 @@ def db_ready() -> JSONResponse:
     return JSONResponse({"ok": False, "detail": detail}, status_code=503)
 
 @app.get("/traces")
-def traces(limit: int = Query(default=50, ge=1, le=1000)) -> JSONResponse:
-    """
-    Return recent MCP tool invocations.
-    Each entry: { ts, name, ms, ok, args, error? }
-    Enabled only when MCP_TRACE=1.
-    """
-    if not TRACE_ENABLED:
-        return JSONResponse({"enabled": False, "traces": []})
-    out = list(TRACES)[:limit]
-    return JSONResponse({"enabled": True, "traces": out})
+def traces(limit: int = 100) -> JSONResponse:
+    """Return recent tool call traces (most recent last)."""
+    limit = max(1, min(limit, TRACE_MAX))
+    data = list(_TRACES)[-limit:]
+    return JSONResponse({"count": len(data), "limit": limit, "entries": data})
 
-# ---- JSON-RPC helpers ----
+@app.post("/traces/clear")
+def traces_clear() -> JSONResponse:
+    _TRACES.clear()
+    return JSONResponse({"ok": True, "cleared": True})
+
 def _jsonrpc_result(id_: Any, result: Dict[str, Any]) -> Dict[str, Any]:
     return {"jsonrpc": "2.0", "id": id_, "result": result}
 
@@ -100,14 +128,13 @@ def _jsonrpc_error(id_: Any, code: int, message: str, data: Optional[Dict[str, A
         err["data"] = data
     return {"jsonrpc": "2.0", "id": id_, "error": err}
 
-# ---- MCP endpoint ----
 @app.post("/mcp")
 async def mcp_endpoint(
     req: Request,
     accept: Optional[str] = Header(default="application/json"),
     mcp_version: Optional[str] = Header(default=None, alias="MCP-Protocol-Version"),
 ) -> JSONResponse:
-    t0_total = time.perf_counter()
+    t0 = time.perf_counter()
     code_label = "200"
     try:
         payload: Dict[str, Any] = await req.json()
@@ -145,43 +172,52 @@ async def mcp_endpoint(
                 validate_args(tool, args)
             except ValidationError as ve:
                 code_label = "400"
-                TOOL_CALLS.labels(name, "bad_args").inc()
                 return JSONResponse(
                     _jsonrpc_error(id_, -32602, f"Invalid arguments for {name}", {"details": str(ve)}),
                     status_code=400,
                 )
 
-            t0 = time.perf_counter()
+            start = time.perf_counter()
+            redacted = _redact_args(args)
+            _trace_append({"ts": time.time(), "tool": name, "phase": "start", "args": redacted})
+
             try:
                 out = await tool.handler(args)
-                ms = int((time.perf_counter() - t0) * 1000)
-                TOOL_CALLS.labels(name, "ok").inc()
-
                 if "content" not in out:
                     out["content"] = [{"type": "text", "text": "OK"}]
+
+                dur = time.perf_counter() - start
+                size = _infer_size(out)
+                ok = not out.get("isError", False)
+
+                TOOL_CALLS.labels(name, "ok" if ok else "error").inc()
+                TOOL_LATENCY.labels(name).observe(dur)
+                _trace_append({
+                    "ts": time.time(),
+                    "tool": name,
+                    "phase": "end",
+                    "ok": ok,
+                    "duration_ms": round(dur * 1000, 2),
+                    "size": size,
+                })
+
                 res = {"content": out["content"]}
                 if "structuredContent" in out:
                     res["structuredContent"] = out["structuredContent"]
                 if out.get("isError"):
                     res["isError"] = True
-
-                _trace_push({
-                    "ts": datetime.now(timezone.utc).isoformat(),
-                    "name": name,
-                    "ms": ms,
-                    "ok": not out.get("isError", False),
-                    "args": args,
-                })
                 return JSONResponse(_jsonrpc_result(id_, res))
+
             except Exception as e:
-                ms = int((time.perf_counter() - t0) * 1000)
+                dur = time.perf_counter() - start
                 TOOL_CALLS.labels(name, "error").inc()
-                _trace_push({
-                    "ts": datetime.now(timezone.utc).isoformat(),
-                    "name": name,
-                    "ms": ms,
+                TOOL_LATENCY.labels(name).observe(dur)
+                _trace_append({
+                    "ts": time.time(),
+                    "tool": name,
+                    "phase": "end",
                     "ok": False,
-                    "args": args,
+                    "duration_ms": round(dur * 1000, 2),
                     "error": str(e),
                 })
                 res = {"content": [{"type": "text", "text": f"Tool execution error: {e}"}], "isError": True}
@@ -191,5 +227,5 @@ async def mcp_endpoint(
         return JSONResponse(_jsonrpc_error(id_, -32601, f"Method not found: {method}"), status_code=404)
 
     finally:
-        LATENCY.labels("/mcp", "POST").observe(time.perf_counter() - t0_total)
+        LATENCY.labels("/mcp", "POST").observe(time.perf_counter() - t0)
         REQ_COUNTER.labels("/mcp", "POST", code_label).inc()

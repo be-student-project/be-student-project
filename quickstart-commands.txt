@@ -125,8 +125,3 @@ Common Port/Bind Issues
 
 # If host port is occupied, map db to a different host port (compose):
 # ports: ["8082:3306"]  # then connect to 127.0.0.1:8082 from host
-
-
-Train inside the container
-docker compose -f compose.yml run --rm insight \
- python -m training.train --epochs 8 --seq-len 60 --samples 20000 --quantile 0.995

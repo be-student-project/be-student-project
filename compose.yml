@@ -12,7 +12,7 @@ services:
       LLM_TEMP: "0.2"
       LLM_TOP_P: "0.95"
       LLM_MAX_TOKENS: "256"
-      LLAMACPP_N_CTX: "16384"
+      LLAMACPP_N_CTX: "40960"
       LLAMACPP_N_GPU_LAYERS: "0"
 
       DB_HOST: ${MCP_DB_HOST:-db}
