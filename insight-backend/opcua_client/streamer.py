@@ -1,17 +1,20 @@
 from __future__ import annotations
-import asyncio, os, time, logging
-from typing import Dict, Any, List, Callable, Awaitable
+import asyncio, os, time, logging, socket
+from typing import Dict, Any, List, Callable, Awaitable, Optional, Tuple
+from urllib.parse import urlparse
 from opcua import Client
 
 logger = logging.getLogger("insight.streamer")
 
-OPCUA_ENDPOINT   = os.getenv("OPCUA_ENDPOINT", "opc.tcp://opc-sim:4840/freeopcua/server/")
-OPCUA_NS_INDEX   = int(os.getenv("OPCUA_NS_INDEX", "2"))
-OPCUA_EQUIPMENT  = [x.strip() for x in os.getenv("OPCUA_EQUIPMENT", "Equipment_1").split(",")]
-SUB_INTERVAL_MS  = int(float(os.getenv("OPCUA_SUB_INTERVAL", "500")))
+OPCUA_ENDPOINT  = os.getenv("OPCUA_ENDPOINT", "opc.tcp://opc-sim:4840/freeopcua/server/")
+OPCUA_NS_INDEX  = int(os.getenv("OPCUA_NS_INDEX", "2"))
+OPCUA_EQUIPMENT = [x.strip() for x in os.getenv("OPCUA_EQUIPMENT", "Equipment_1").split(",")]
+SUB_INTERVAL_MS = int(float(os.getenv("OPCUA_SUB_INTERVAL", "500")))
+
+OPCUA_MODE          = os.getenv("OPCUA_MODE", "auto").lower()     # auto|on|off
+RESOLVE_BACKOFF_SEC = float(os.getenv("OPCUA_RESOLVE_BACKOFF_SEC", "2.0"))
 
 class _Handler:
-    """Runs in FreeOpcUa thread; hand off to asyncio queue."""
     def __init__(self, q: asyncio.Queue):
         self.q = q
     def datachange_notification(self, node, val, data):
@@ -20,19 +23,31 @@ class _Handler:
         except asyncio.QueueFull:
             pass
 
+def _parse_endpoint(url: str) -> Tuple[str, int]:
+    u = urlparse(url)
+    host = u.hostname or ""
+    port = u.port or 4840
+    return host, port
+
+def _host_resolves(host: str, port: int) -> bool:
+    try:
+        socket.getaddrinfo(host, port)
+        return True
+    except OSError:
+        return False
+
 class Streamer:
     """
-    Subscribes to OPC UA variable nodes:
-      Objects -> ns:SimulatedData -> ns:Equipment_N -> ns:Variable
-    Aggregates per-equipment samples and emits scoring events via callbacks.
+    OPC UA subscription streamer.
+    If OPCUA_MODE=off: disabled.
+    If OPCUA_MODE=auto: idle when endpoint is unresolved; retry with backoff.
+    If OPCUA_MODE=on: keep retrying hard failures.
     """
     def __init__(self, engine):
         self._engine = engine
         self._callbacks: list[Callable[[dict], Awaitable[None]]] = []
         self._task: asyncio.Task | None = None
         self._stop = asyncio.Event()
-
-        # runtime state
         self._node_to_meta: dict[str, tuple[str,str]] = {}
         self._latest: dict[str, dict[str, float]] = {}
 
@@ -61,9 +76,30 @@ class Streamer:
                 logger.exception("broadcast failed")
 
     async def run(self):
+        if OPCUA_MODE == "off":
+            logger.info("OPC UA streamer disabled (OPCUA_MODE=off)")
+            while not self._stop.is_set():
+                await asyncio.sleep(5.0)
+            return
+
         q: asyncio.Queue = asyncio.Queue(maxsize=1000)
+        host, port = _parse_endpoint(OPCUA_ENDPOINT)
+        told_unresolvable = False
 
         while not self._stop.is_set():
+            if OPCUA_MODE in ("auto", "on"):
+                if not _host_resolves(host, port):
+                    if OPCUA_MODE == "auto":
+                        if not told_unresolvable:
+                            logger.warning("OPC UA endpoint not resolvable: %s (idle; will retry)", OPCUA_ENDPOINT)
+                            told_unresolvable = True
+                        await asyncio.sleep(RESOLVE_BACKOFF_SEC)
+                        continue
+                    else:
+                        logger.warning("OPC UA endpoint not resolvable: %s (retrying)", OPCUA_ENDPOINT)
+                        await asyncio.sleep(RESOLVE_BACKOFF_SEC)
+                        continue
+
             client = Client(OPCUA_ENDPOINT)
             sub = None
             handles = None
@@ -71,6 +107,7 @@ class Streamer:
                 logger.info("Connecting to OPC UA: %s", OPCUA_ENDPOINT)
                 await asyncio.to_thread(client.connect)
                 logger.info("Connected.")
+                told_unresolvable = False
 
                 handler = _Handler(q)
                 sub = await asyncio.to_thread(client.create_subscription, SUB_INTERVAL_MS, handler)
@@ -107,7 +144,6 @@ class Streamer:
                     if not meta:
                         continue
                     eq, feat = meta
-                    # Only keep features the model knows about
                     if feat not in expected_features:
                         continue
                     try:
@@ -115,7 +151,6 @@ class Streamer:
                     except Exception:
                         continue
 
-                    # When we have at least one value per feature, run scoring
                     if all(f in self._latest[eq] for f in expected_features):
                         result = self._engine.score_stream_sample(eq, self._latest[eq])
                         if result.get("ready"):
@@ -132,8 +167,8 @@ class Streamer:
                             await self._emit(ev)
 
             except Exception as e:
-                logger.exception("Streamer crashed: %s", e)
-                await asyncio.sleep(2.0)
+                logger.exception("Streamer transient error: %s", e)
+                await asyncio.sleep(RESOLVE_BACKOFF_SEC)
             finally:
                 try:
                     if sub and handles:

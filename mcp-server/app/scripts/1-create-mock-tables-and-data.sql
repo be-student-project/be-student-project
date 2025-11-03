@@ -1,3 +1,6 @@
+CREATE DATABASE IF NOT EXISTS mock_data;
+USE mock_data;
+
 DROP TABLE IF EXISTS mock_data.mock_sensors;
 
 CREATE TABLE mock_data.mock_sensors
@@ -26,148 +29,148 @@ CREATE TABLE mock_data.mock_sensor_readings
 );
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T17:23:53', 21.76);
+VALUES (1, '2025-09-25 17:23:53', 21.76);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T17:28:53', 21.78);
+VALUES (1, '2025-09-25 17:28:53', 21.78);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T17:33:53', 21.46);
+VALUES (1, '2025-09-25 17:33:53', 21.46);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T17:38:53', 21.47);
+VALUES (1, '2025-09-25 17:38:53', 21.47);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T17:43:53', 21.41);
+VALUES (1, '2025-09-25 17:43:53', 21.41);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T17:48:53', 21.39);
+VALUES (1, '2025-09-25 17:48:53', 21.39);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T17:53:53', 21.28);
+VALUES (1, '2025-09-25 17:53:53', 21.28);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T17:58:53', 21.11);
+VALUES (1, '2025-09-25 17:58:53', 21.11);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:03:53', 21.5);
+VALUES (1, '2025-09-25 18:03:53', 21.5);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:03:53', 21.5);
+VALUES (1, '2025-09-25 18:03:53', 21.5);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:08:53', 21.72);
+VALUES (1, '2025-09-25 18:08:53', 21.72);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:13:53', 21.17);
+VALUES (1, '2025-09-25 18:13:53', 21.17);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:18:53', 21.17);
+VALUES (1, '2025-09-25 18:18:53', 21.17);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:23:53', 21.3);
+VALUES (1, '2025-09-25 18:23:53', 21.3);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:28:53', 21.76);
+VALUES (1, '2025-09-25 18:28:53', 21.76);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:33:53', 21.17);
+VALUES (1, '2025-09-25 18:33:53', 21.17);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:38:53', 21.21);
+VALUES (1, '2025-09-25 18:38:53', 21.21);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:43:53', 21.07);
+VALUES (1, '2025-09-25 18:43:53', 21.07);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:48:53', 21.25);
+VALUES (1, '2025-09-25 18:48:53', 21.25);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:53:53', 21.24);
+VALUES (1, '2025-09-25 18:53:53', 21.24);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T18:58:53', 21.78);
+VALUES (1, '2025-09-25 18:58:53', 21.78);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T19:03:53', 21.59);
+VALUES (1, '2025-09-25 19:03:53', 21.59);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T19:08:53', 21.74);
+VALUES (1, '2025-09-25 19:08:53', 21.74);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T19:13:53', 21.37);
+VALUES (1, '2025-09-25 19:13:53', 21.37);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (1, '2025-09-25T19:18:53', 21.21);
+VALUES (1, '2025-09-25 19:18:53', 21.21);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T17:23:53', 45.4);
+VALUES (2, '2025-09-25 17:23:53', 45.4);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T17:28:53', 46.27);
+VALUES (2, '2025-09-25 17:28:53', 46.27);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T17:33:53', 45.66);
+VALUES (2, '2025-09-25 17:33:53', 45.66);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T17:38:53', 45.56);
+VALUES (2, '2025-09-25 17:38:53', 45.56);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T17:43:53', 45.7);
+VALUES (2, '2025-09-25 17:43:53', 45.7);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T17:48:53', 45.62);
+VALUES (2, '2025-09-25 17:48:53', 45.62);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T17:53:53', 46.08);
+VALUES (2, '2025-09-25 17:53:53', 46.08);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T17:58:53', 46.19);
+VALUES (2, '2025-09-25 17:58:53', 46.19);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:03:53', 45.37);
+VALUES (2, '2025-09-25 18:03:53', 45.37);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:08:53', 46.35);
+VALUES (2, '2025-09-25 18:08:53', 46.35);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:13:53', 45.19);
+VALUES (2, '2025-09-25 18:13:53', 45.19);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:18:53', 46.6);
+VALUES (2, '2025-09-25 18:18:53', 46.6);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:23:53', 46.3);
+VALUES (2, '2025-09-25 18:23:53', 46.3);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:28:53', 46.19);
+VALUES (2, '2025-09-25 18:28:53', 46.19);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:33:53', 46.24);
+VALUES (2, '2025-09-25 18:33:53', 46.24);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:38:53', 45.23);
+VALUES (2, '2025-09-25 18:38:53', 45.23);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:43:53', 46.96);
+VALUES (2, '2025-09-25 18:43:53', 46.96);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:48:53', 46.21);
+VALUES (2, '2025-09-25 18:48:53', 46.21);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:53:53', 46.08);
+VALUES (2, '2025-09-25 18:53:53', 46.08);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T18:58:53', 45.58);
+VALUES (2, '2025-09-25 18:58:53', 45.58);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T19:03:53', 46.21);
+VALUES (2, '2025-09-25 19:03:53', 46.21);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T19:08:53', 45.08);
+VALUES (2, '2025-09-25 19:08:53', 45.08);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T19:13:53', 46.0);
+VALUES (2, '2025-09-25 19:13:53', 46.0);
 
 INSERT INTO mock_data.mock_sensor_readings(sensor_id, date, value)
-VALUES (2, '2025-09-25T19:18:53', 45.79);
+VALUES (2, '2025-09-25 19:18:53', 45.79);

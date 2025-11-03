@@ -7,3 +7,4 @@ sqlalchemy==2.0.44
 python-dotenv==1.2.1
 jsonschema==4.25.1
 mysqlclient==2.2.7
+llama-cpp-python>=0.3.6,<0.4

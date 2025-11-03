@@ -7,4 +7,4 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.6,<2.10"
 COPY . /app
 EXPOSE 8088
-CMD ["uvicorn", "api.server:app", "--host", "0.0.0.0", "--port", "8088"]
+CMD ["uvicorn","api.server:app","--host","0.0.0.0","--port","8088","--loop","asyncio","--http","h11"]

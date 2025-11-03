@@ -1,36 +1,52 @@
+from __future__ import annotations
+
 import asyncio
 import json
 import base64
-from typing import List, Dict, Optional
+import time
 import logging
+from typing import List, Dict, Optional, AsyncIterator
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from prometheus_client import Counter, Gauge, Histogram, CONTENT_TYPE_LATEST, generate_latest
 
 from config import FEATURES, EXPLAIN_PROVIDER
 from inference.engine import AnomalyEngine
-from explanation.templates import explain as template_explain
 from explanation.mcp_client import generate_explanation_async, stream_explanation_sse
 from opcua_client.streamer import Streamer
 
+
 app = FastAPI(
     title="Insight Backend",
-    version="0.2.1",
-    description="Live anomaly streaming (SSE/WS) + LLM explanations (local MCP)"
+    version="0.2.2",
+    description="Live anomaly streaming (SSE/WS) + LLM explanations (MCP)"
 )
 
 ENGINE = AnomalyEngine()
 STREAMER = Streamer(ENGINE)
 logger = logging.getLogger("insight.api")
 
-# ---------- Pydantic models  ----------
+EXPLAIN_COUNTER = Counter("explanations_total", "Explanation requests", ["provider", "status"])
+EXPLAIN_LATENCY = Histogram("explain_latency_seconds", "Latency of /explain")
+SSE_SUBSCRIBERS = Gauge("sse_subscribers", "Active SSE subscribers")
+WS_SUBSCRIBERS = Gauge("ws_subscribers", "Active WebSocket subscribers")
+
+
 class DetectRequest(BaseModel):
+    """
+    Batch anomaly scoring request.
+    """
     equipment_id: str = Field(..., examples=["Equipment_1"])
     features: List[str] = Field(default=FEATURES, description="Feature order used in samples")
     samples: List[Dict[str, float]] = Field(..., description="List of {feature:value} dicts (time-ordered)")
 
+
 class DetectResponse(BaseModel):
+    """
+    Batch anomaly scoring response.
+    """
     equipment_id: str
     anomaly: bool
     score: float
@@ -38,66 +54,100 @@ class DetectResponse(BaseModel):
     per_feature: Dict[str, float]
     seq_len: int
 
+
 class ExplainRequest(BaseModel):
+    """
+    Non-streaming explanation request.
+    """
     equipment_id: str
     per_feature: Dict[str, float]
     score: float
     threshold: float
     recent: Optional[Dict[str, float]] = None
 
+
 class ExplainStreamRequest(ExplainRequest):
-    """Identical payload to ExplainRequest, used for the streaming endpoint."""
+    """
+    Identical to ExplainRequest, used by the streaming endpoint.
+    """
     pass
 
-# ---------- Lifespan: start/stop background streamer ----------
+
 @app.on_event("startup")
 async def _startup():
+    """
+    Start OPC UA streamer and subscribe to local pub/sub.
+    """
     STREAMER.subscribe(_broadcast_event)
     try:
         await STREAMER.start()
     except Exception as e:
         logging.exception("OPC UA streamer failed to start; continuing without streaming: %s", e)
 
+
 @app.on_event("shutdown")
 async def _shutdown():
+    """
+    Stop OPC UA streamer on shutdown.
+    """
     await STREAMER.stop()
 
-# ---------- Simple in-process pub/sub for SSE + WS ----------
+
 _sse_subscribers: set[asyncio.Queue[str]] = set()
 _ws_subscribers: set[WebSocket] = set()
 _heartbeat_interval = 15.0
 
-async def _broadcast_event(ev: dict):
-    data = f"data: {json.dumps(ev, separators=(',',':'))}\n\n"
-    # SSE
+
+async def _broadcast_event(ev: dict) -> None:
+    """
+    Broadcast an anomaly event to all SSE and WebSocket subscribers.
+    """
+    payload = json.dumps(ev, separators=(",", ":"))
+    sse_chunk = f"data: {payload}\n\n"
     for q in list(_sse_subscribers):
         try:
-            q.put_nowait(data)
+            q.put_nowait(sse_chunk)
         except Exception:
             _sse_subscribers.discard(q)
-    # WebSocket
+            SSE_SUBSCRIBERS.set(len(_sse_subscribers))
     dead: list[WebSocket] = []
     for ws in list(_ws_subscribers):
         try:
-            await ws.send_text(json.dumps(ev))
+            await ws.send_text(payload)
         except Exception:
             dead.append(ws)
     for ws in dead:
         _ws_subscribers.discard(ws)
+        WS_SUBSCRIBERS.set(len(_ws_subscribers))
 
-# ---------- REST ----------
+
 @app.get("/status")
 def status():
+    """
+    Service status and model metadata.
+    """
     return {
         "ok": True,
         "features": ENGINE.features,
         "seq_len": ENGINE.seq_len,
         "threshold": ENGINE.threshold,
-        "explain_provider": EXPLAIN_PROVIDER
+        "explain_provider": EXPLAIN_PROVIDER,
     }
+
+
+@app.get("/metrics")
+def metrics():
+    """
+    Prometheus metrics exposition endpoint.
+    """
+    return StreamingResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
 
 @app.post("/detect", response_model=DetectResponse)
 def detect(req: DetectRequest):
+    """
+    Score a batch of samples for anomalies.
+    """
     assert req.features == ENGINE.features, "Feature order mismatch"
     result = ENGINE.score_batch(req.samples)
     return DetectResponse(
@@ -106,39 +156,46 @@ def detect(req: DetectRequest):
         score=result["score"],
         threshold=result["threshold"],
         per_feature=result["per_feature"],
-        seq_len=result["seq_len"]
+        seq_len=result["seq_len"],
     )
+
 
 @app.post("/explain")
 async def explain_endpoint(req: ExplainRequest):
     """
-    Non-streaming explanation. Always returns 200 with either:
-      { equipment_id, message }  OR  { equipment_id, message, error }
+    Generate a non-streaming explanation via MCP. Always returns 200 with payload.
     """
-    if EXPLAIN_PROVIDER == "mcp":
-        try:
-            txt = await generate_explanation_async(
-                req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
-            )
-            return {"equipment_id": req.equipment_id, "message": txt}
-        except Exception as e:
-            logger.exception("MCP /explain failed")
-            fallback = template_explain(
-                req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
-            )["message"]
-            return {"equipment_id": req.equipment_id, "message": fallback, "error": str(e)}
-    else:
-        return template_explain(
+    t0 = time.perf_counter()
+    try:
+        if EXPLAIN_PROVIDER != "mcp":
+            msg = "EXPLAIN_PROVIDER must be 'mcp' for explanations"
+            EXPLAIN_COUNTER.labels(EXPLAIN_PROVIDER, "error").inc()
+            return {"equipment_id": req.equipment_id, "message": msg, "error": "misconfigured_provider"}
+
+        txt = await generate_explanation_async(
             req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
         )
+        EXPLAIN_COUNTER.labels("mcp", "ok").inc()
+        return {"equipment_id": req.equipment_id, "message": txt}
+    except Exception as e:
+        logger.exception("Explain failed")
+        EXPLAIN_COUNTER.labels("mcp", "error").inc()
+        return {"equipment_id": req.equipment_id, "message": "explain failed", "error": str(e)}
+    finally:
+        EXPLAIN_LATENCY.observe(time.perf_counter() - t0)
 
-# ---------- SSE: anomaly event stream ----------
+
 @app.get("/stream/sse")
 async def stream_sse():
+    """
+    Server-Sent Events stream of anomaly notifications with periodic heartbeats.
+    """
     q: asyncio.Queue[str] = asyncio.Queue(maxsize=100)
     _sse_subscribers.add(q)
+    SSE_SUBSCRIBERS.set(len(_sse_subscribers))
 
     async def event_gen():
+        hb_task: Optional[asyncio.Task] = None
         try:
             yield "event: hello\ndata: {\"ok\":true}\n\n"
             async def heartbeat():
@@ -154,20 +211,27 @@ async def stream_sse():
                 yield chunk
         finally:
             _sse_subscribers.discard(q)
+            SSE_SUBSCRIBERS.set(len(_sse_subscribers))
+            if hb_task:
+                hb_task.cancel()
 
     headers = {
-        "Cache-Control": "no-cache",
+        "Cache-Control": "no-cache, no-transform",
         "Connection": "keep-alive",
         "X-Accel-Buffering": "no",
         "Content-Type": "text/event-stream",
     }
     return StreamingResponse(event_gen(), headers=headers)
 
-# ---------- WebSocket: anomaly event stream ----------
+
 @app.websocket("/stream/ws")
 async def stream_ws(ws: WebSocket):
+    """
+    WebSocket stream for anomaly notifications.
+    """
     await ws.accept()
     _ws_subscribers.add(ws)
+    WS_SUBSCRIBERS.set(len(_ws_subscribers))
     try:
         while True:
             try:
@@ -176,33 +240,28 @@ async def stream_ws(ws: WebSocket):
                 break
     finally:
         _ws_subscribers.discard(ws)
+        WS_SUBSCRIBERS.set(len(_ws_subscribers))
 
-# ---------- SSE: explanation stream relay ----------
+
 @app.post("/explain/stream")
 async def explain_stream(req: ExplainStreamRequest):
     """
-    SSE relay of MCP streaming completions.
-    - Content-Type: text/event-stream
-    - Body: { equipment_id, per_feature, score, threshold, recent? }
+    SSE relay for explanations. For MCP, emits the underlying stream.
     """
     headers = {
-        "Cache-Control": "no-cache",
+        "Cache-Control": "no-cache, no-transform",
         "Connection": "keep-alive",
         "X-Accel-Buffering": "no",
         "Content-Type": "text/event-stream",
     }
 
-    # Template fallback: one-shot SSE
     if EXPLAIN_PROVIDER != "mcp":
-        async def _oneshot():
-            msg = template_explain(
-                req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
-            )["message"]
-            yield f"data: {json.dumps({'content': msg})}\n\n".encode("utf-8")
-        return StreamingResponse(_oneshot(), headers=headers)
+        async def _oneshot_err() -> AsyncIterator[bytes]:
+            yield b"event: error\n"
+            yield b"data: {\"error\":\"EXPLAIN_PROVIDER must be 'mcp'\"}\n\n"
+        return StreamingResponse(_oneshot_err(), headers=headers)
 
-    # MCP relay: forward raw SSE chunks
-    async def _relay():
+    async def _relay() -> AsyncIterator[bytes]:
         async for chunk in stream_explanation_sse(
             req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
         ):
@@ -211,11 +270,16 @@ async def explain_stream(req: ExplainStreamRequest):
 
     return StreamingResponse(_relay(), headers=headers)
 
+
 def _b64json_decode(s: str) -> dict:
-    if not s: return {}
-    # pad and decode
-    pad = '=' * (-len(s) % 4)
+    """
+    URL-safe base64 decode into a dict.
+    """
+    if not s:
+        return {}
+    pad = "=" * (-len(s) % 4)
     return json.loads(base64.urlsafe_b64decode(s + pad).decode("utf-8"))
+
 
 @app.get("/explain/stream/get")
 async def explain_stream_get(
@@ -223,10 +287,13 @@ async def explain_stream_get(
     score: float,
     threshold: float,
     pf: str,
-    rv: str | None = None
+    rv: str | None = None,
 ):
+    """
+    GET variant for SSE explanation relay using base64-encoded payload parts.
+    """
     headers = {
-        "Cache-Control": "no-cache",
+        "Cache-Control": "no-cache, no-transform",
         "Connection": "keep-alive",
         "X-Accel-Buffering": "no",
         "Content-Type": "text/event-stream",
@@ -235,12 +302,14 @@ async def explain_stream_get(
     recent = _b64json_decode(rv) if rv else None
 
     if EXPLAIN_PROVIDER != "mcp":
-        async def _oneshot():
-            msg = template_explain(equipment_id, per_feature, score, threshold, recent)["message"]
-            yield f"data: {json.dumps({'content': msg})}\n\n".encode("utf-8")
-        return StreamingResponse(_oneshot(), headers=headers)
+        async def _oneshot_err() -> AsyncIterator[bytes]:
+            yield b"event: error\n"
+            yield b"data: {\"error\":\"EXPLAIN_PROVIDER must be 'mcp'\"}\n\n"
+        return StreamingResponse(_oneshot_err(), headers=headers)
 
-    async def _relay():
+    async def _relay() -> AsyncIterator[bytes]:
         async for chunk in stream_explanation_sse(equipment_id, per_feature, score, threshold, recent):
-            if chunk: yield chunk
+            if chunk:
+                yield chunk
+
     return StreamingResponse(_relay(), headers=headers)
