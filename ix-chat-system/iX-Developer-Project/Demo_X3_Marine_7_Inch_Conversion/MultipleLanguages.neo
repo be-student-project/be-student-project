@@ -1162,21 +1162,6 @@
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Settings" />
         </ReferenceValue>
       </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text1" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="FUEL ECONOMY" />
-        </ReferenceValue>
-      </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text2" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="POWER OVERVIEW" />
-        </ReferenceValue>
-      </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text16" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Capacity" />
-        </ReferenceValue>
-      </Object>
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric13" PropertyName="Prefix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
         <ReferenceValue>
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="" />
@@ -1185,16 +1170,6 @@
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric13" PropertyName="Suffix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
         <ReferenceValue>
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value=" kW" />
-        </ReferenceValue>
-      </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text26" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Performance" />
-        </ReferenceValue>
-      </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text25" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Avalible" />
         </ReferenceValue>
       </Object>
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric" PropertyName="Prefix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
@@ -1237,11 +1212,6 @@
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value=" kW" />
         </ReferenceValue>
       </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text28" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Consumption" />
-        </ReferenceValue>
-      </Object>
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric12" PropertyName="Prefix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
         <ReferenceValue>
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="" />
@@ -1262,16 +1232,6 @@
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value=" l/nmile" />
         </ReferenceValue>
       </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text29" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="VESSEL DATA" />
-        </ReferenceValue>
-      </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text30" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Draft" />
-        </ReferenceValue>
-      </Object>
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric18" PropertyName="Prefix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
         <ReferenceValue>
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="" />
@@ -1280,11 +1240,6 @@
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric18" PropertyName="Suffix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
         <ReferenceValue>
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value=" m" />
-        </ReferenceValue>
-      </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text36" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Trim" />
         </ReferenceValue>
       </Object>
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric19" PropertyName="Prefix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
@@ -1297,11 +1252,6 @@
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value=" m" />
         </ReferenceValue>
       </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text39" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="List" />
-        </ReferenceValue>
-      </Object>
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric25" PropertyName="Prefix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
         <ReferenceValue>
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="" />
@@ -1312,11 +1262,6 @@
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value=" m" />
         </ReferenceValue>
       </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text40" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Depth" />
-        </ReferenceValue>
-      </Object>
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric26" PropertyName="Prefix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
         <ReferenceValue>
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="" />
@@ -1325,11 +1270,6 @@
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="AnalogNumeric26" PropertyName="Suffix" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
         <ReferenceValue>
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value=" m" />
-        </ReferenceValue>
-      </Object>
-      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text38" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
-        <ReferenceValue>
-          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Power Consumed" />
         </ReferenceValue>
       </Object>
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text20" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
@@ -1680,6 +1620,76 @@
       <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MenuApp" ObjectName="Text6" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
         <ReferenceValue>
           <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="OS3 Settings" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="FUEL ECONOMY" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text13" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="POWER OVERVIEW" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text29" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="VESSEL DATA" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text28" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Consumption" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text25" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Avalible" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text16" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Capacity" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text38" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Power Consumed" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text26" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Performance" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text1" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="SCAN ME" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text41" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="ABOUT&#xD;&#xA; BEIJER ELECTRONICS" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text30" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Draft" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text36" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Trim" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text39" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="List" />
+        </ReferenceValue>
+      </Object>
+      <Object d1p1:type="Neo.ApplicationFramework.Tools.MultiLanguage.DesignerResourceItem, ToolsCF, Version=3.1.976.0, Culture=neutral, PublicKeyToken=null" DesignerName="MachineryOverview" ObjectName="Text40" PropertyName="Text" IsActive="True" ProjectGuid="d903b3b8-b6fb-49be-b016-dd22ef33db5d" IsPublic="True">
+        <ReferenceValue>
+          <Object d1p1:type="System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" primitive.value="Depth" />
         </ReferenceValue>
       </Object>
     </ResourceItems>

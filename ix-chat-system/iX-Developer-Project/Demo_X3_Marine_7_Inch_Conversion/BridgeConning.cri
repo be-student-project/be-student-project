@@ -81,12 +81,7 @@
         <Item Target="BridgeConning.Text28" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Text26" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Text38" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.AnalogNumeric17" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.AnalogNumeric16" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Text27" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.Text" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.Text41" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.North" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Group20.Text17" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Group20.MainPropulsionLeft" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Group18.Text18" TargetProperty="FontFamily" Source="Segoe UI" />
@@ -96,7 +91,6 @@
         <Item Target="BridgeConning.Group12.Text8" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Group12.AnalogNumeric3" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Text52" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.South" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.DigitalClock1" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.AnalogNumeric2" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.AnalogNumeric4" TargetProperty="FontFamily" Source="Segoe UI" />
@@ -105,7 +99,6 @@
         <Item Target="BridgeConning.Group6.AnalogNumeric1" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Group14.Text44" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Group14.AnalogNumeric10" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.CircularMeter1" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.RuddersLEft.CircularMeter2" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.JoystickAutoHeading.JoystickAutoHeadingToggleButton" TargetProperty="FontFamily" Source="Tahoma" />
         <Item Target="BridgeConning.JoystickAutoHeading.Text45" TargetProperty="FontFamily" Source="Segoe UI" />
@@ -115,13 +108,20 @@
         <Item Target="BridgeConning.Group8.AnalogNumeric8" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.Group8.Text23" TargetProperty="FontFamily" Source="Segoe UI" />
         <Item Target="BridgeConning.date" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.CircularMeter" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionNight" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDay" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDayBright" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.HeadingPositionMeter.West" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionMeterDusk" TargetProperty="FontFamily" Source="Segoe UI" />
-        <Item Target="BridgeConning.HeadingPositionMeter.East" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group.North" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionNight" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDay" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDayBright" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.West" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionMeterDusk" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.East" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group.South" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group2.CircularMeter1" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group2.AnalogNumeric16" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group2.AnalogNumeric17" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group3.CircularMeter" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group4.Text41" TargetProperty="FontFamily" Source="Segoe UI" />
+        <Item Target="BridgeConning.Group4.Text" TargetProperty="FontFamily" Source="Segoe UI" />
       </Items>
     </Category>
     <Category Name="GlobalDataItem">
@@ -173,16 +173,7 @@
         <Item Target="BridgeConning.MultiPicture4" TargetProperty="Value" Source="Tags.WindDirection" />
         <Item Target="BridgeConning.Text26" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="BridgeConning.Text38" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="BridgeConning.AnalogNumeric17" TargetProperty="Value" Source="Tags.PowerConsumed_kW" />
-        <Item Target="BridgeConning.AnalogNumeric17" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="BridgeConning.AnalogNumeric16" TargetProperty="Value" Source="Tags.PowerComsumedPercent" />
-        <Item Target="BridgeConning.AnalogNumeric16" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="BridgeConning.Text27" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="BridgeConning.Text" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="BridgeConning.Text41" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="BridgeConning.North" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="BridgeConning.Ellipse9" TargetProperty="Fill" Source="Tags.theme" />
-        <Item Target="BridgeConning.Ellipse10" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="BridgeConning.Group20" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="BridgeConning.Group20.MainPropulsionLeft" TargetProperty="Value" Source="Tags.PropellerPortPitchInv" />
         <Item Target="BridgeConning.Group20.MainPropulsionLeft" TargetProperty="Foreground" Source="Tags.theme" />
@@ -195,7 +186,6 @@
         <Item xsi:type="ActionItem" Target="BridgeConning.Text52" TargetProperty="Actions" Source="Tags.Application_GVL_OperationMode" Event="MouseDown" Action="Toggle Tag" Param="" />
         <Item Target="BridgeConning.Text52" TargetProperty="Value" Source="Tags.Application_GVL_OperationMode" />
         <Item Target="BridgeConning.Text52" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="BridgeConning.South" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="BridgeConning.DigitalClock1" TargetProperty="Foreground" Source="Tags.theme" />
         <Item Target="BridgeConning.leftMiddle" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="BridgeConning.leftMiddle" TargetProperty="Stroke" Source="Tags.theme" />
@@ -268,8 +258,6 @@
         <Item Target="BridgeConning.topRight" TargetProperty="Stroke" Source="Tags.theme" />
         <Item Target="BridgeConning.BottomRight" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="BridgeConning.BottomRight" TargetProperty="Stroke" Source="Tags.theme" />
-        <Item Target="BridgeConning.CircularMeter1" TargetProperty="Value" Source="Tags.PowerComsumedPercent" />
-        <Item Target="BridgeConning.CircularMeter1" TargetProperty="IndicatorColor" Source="Tags.theme" />
         <Item Target="BridgeConning.Middleright" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="BridgeConning.Middleright" TargetProperty="Stroke" Source="Tags.theme" />
         <Item Target="BridgeConning.RuddersLEft.Ellipse7" TargetProperty="Fill" Source="Tags.theme" />
@@ -292,25 +280,37 @@
         <Item Target="BridgeConning.MultiPicture8" TargetProperty="Value" Source="Tags.theme" />
         <Item Target="BridgeConning.leftTop" TargetProperty="Fill" Source="Tags.theme" />
         <Item Target="BridgeConning.leftTop" TargetProperty="Stroke" Source="Tags.theme" />
-        <Item Target="BridgeConning.CircularMeter" TargetProperty="Value" Source="Tags.FuelPerformance" />
-        <Item Target="BridgeConning.CircularMeter" TargetProperty="IndicatorColor" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionNight" TargetProperty="Value" Source="Tags.HeadingHDG" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionNight" TargetProperty="IndicatorColor" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionNight" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDay" TargetProperty="Value" Source="Tags.HeadingHDG" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDay" TargetProperty="IndicatorColor" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDay" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDayBright" TargetProperty="Value" Source="Tags.HeadingHDG" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDayBright" TargetProperty="IndicatorColor" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDayBright" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.MeterCenter" TargetProperty="Fill" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.MeterCenter" TargetProperty="Stroke" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.West" TargetProperty="Foreground" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionMeterDusk" TargetProperty="Value" Source="Tags.HeadingHDG" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionMeterDusk" TargetProperty="IndicatorColor" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionMeterDusk" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.MeterFaceBackground" TargetProperty="Stroke" Source="Tags.theme" />
-        <Item Target="BridgeConning.HeadingPositionMeter.East" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.North" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionNight" TargetProperty="Value" Source="Tags.HeadingHDG" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionNight" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionNight" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDay" TargetProperty="Value" Source="Tags.HeadingHDG" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDay" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDay" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDayBright" TargetProperty="Value" Source="Tags.HeadingHDG" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDayBright" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDayBright" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.MeterCenter" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.MeterCenter" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.West" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionMeterDusk" TargetProperty="Value" Source="Tags.HeadingHDG" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionMeterDusk" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionMeterDusk" TargetProperty="BlinkProperties.VisibleDynamicsValue" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.MeterFaceBackground" TargetProperty="Stroke" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.East" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group.South" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group2.CircularMeter1" TargetProperty="Value" Source="Tags.PowerComsumedPercent" />
+        <Item Target="BridgeConning.Group2.CircularMeter1" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group2.Ellipse10" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group2.AnalogNumeric16" TargetProperty="Value" Source="Tags.PowerComsumedPercent" />
+        <Item Target="BridgeConning.Group2.AnalogNumeric16" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group2.AnalogNumeric17" TargetProperty="Value" Source="Tags.PowerConsumed_kW" />
+        <Item Target="BridgeConning.Group2.AnalogNumeric17" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group3.CircularMeter" TargetProperty="Value" Source="Tags.FuelPerformance" />
+        <Item Target="BridgeConning.Group3.CircularMeter" TargetProperty="IndicatorColor" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group3.Ellipse9" TargetProperty="Fill" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group4.Text41" TargetProperty="Foreground" Source="Tags.theme" />
+        <Item Target="BridgeConning.Group4.Text" TargetProperty="Foreground" Source="Tags.theme" />
       </Items>
     </Category>
     <Category Name="InvalidAction">
@@ -347,18 +347,6 @@
               <Value>10</Value>
             </Detail>
             <Detail>
-              <Key>Picture</Key>
-              <Value>3</Value>
-            </Detail>
-            <Detail>
-              <Key>Ellipse</Key>
-              <Value>6</Value>
-            </Detail>
-            <Detail>
-              <Key>System.Windows.Forms.PictureBox</Key>
-              <Value>1</Value>
-            </Detail>
-            <Detail>
               <Key>DigitalClock</Key>
               <Value>2</Value>
             </Detail>
@@ -367,11 +355,23 @@
               <Value>29</Value>
             </Detail>
             <Detail>
+              <Key>Ellipse</Key>
+              <Value>6</Value>
+            </Detail>
+            <Detail>
               <Key>CircularMeter</Key>
               <Value>8</Value>
             </Detail>
             <Detail>
               <Key>Button</Key>
+              <Value>1</Value>
+            </Detail>
+            <Detail>
+              <Key>Picture</Key>
+              <Value>3</Value>
+            </Detail>
+            <Detail>
+              <Key>System.Windows.Forms.PictureBox</Key>
               <Value>1</Value>
             </Detail>
           </Details>
@@ -390,13 +390,13 @@
     <Category Name="Renderable">
       <Items>
         <Item Target="BridgeConning.RudderRight.CircularMeter4" Source="BridgeConning.m_CircularMeter4.bmp" />
-        <Item Target="BridgeConning.CircularMeter1" Source="BridgeConning.m_CircularMeter1.bmp" />
         <Item Target="BridgeConning.RuddersLEft.CircularMeter2" Source="BridgeConning.m_CircularMeter2.bmp" />
-        <Item Target="BridgeConning.CircularMeter" Source="BridgeConning.m_CircularMeter.bmp" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionNight" Source="BridgeConning.m_HeadingPositionNight.bmp" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDay" Source="BridgeConning.m_HeadingPositionDay.bmp" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionDayBright" Source="BridgeConning.m_HeadingPositionDayBright.bmp" />
-        <Item Target="BridgeConning.HeadingPositionMeter.HeadingPositionMeterDusk" Source="BridgeConning.m_HeadingPositionMeterDusk.bmp" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionNight" Source="BridgeConning.m_HeadingPositionNight.bmp" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDay" Source="BridgeConning.m_HeadingPositionDay.bmp" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionDayBright" Source="BridgeConning.m_HeadingPositionDayBright.bmp" />
+        <Item Target="BridgeConning.Group.HeadingPositionMeter.HeadingPositionMeterDusk" Source="BridgeConning.m_HeadingPositionMeterDusk.bmp" />
+        <Item Target="BridgeConning.Group2.CircularMeter1" Source="BridgeConning.m_CircularMeter1.bmp" />
+        <Item Target="BridgeConning.Group3.CircularMeter" Source="BridgeConning.m_CircularMeter.bmp" />
       </Items>
     </Category>
     <Category Name="Report">
@@ -430,26 +430,24 @@
     </Category>
     <Category Name="Symbol">
       <Items>
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_right" Width="11" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_right" Width="11" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_down_right" Width="8" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_down" Width="5" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_down_left" Width="8" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_left" Width="11" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_up_left" Width="8" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_up" Width="5" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_up_right" Width="8" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_right" Width="11" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_right" Width="11" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_down_right" Width="8" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_down" Width="5" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_down_left" Width="8" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_left" Width="11" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_up_left" Width="8" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_up" Width="5" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_up_right" Width="8" Height="8" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.Picture7" Source="gas_icon_dusk" Width="13" Height="13" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.Picture8" Source="battery_icon_dusk" Width="5" Height="10" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_right" Width="22" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_right" Width="22" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_down_right" Width="16" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_down" Width="11" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_down_left" Width="16" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_left" Width="22" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_up_left" Width="16" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_up" Width="11" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture3" Source="arrow_up_right" Width="16" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_right" Width="22" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_right" Width="22" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_down_right" Width="16" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_down" Width="11" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_down_left" Width="16" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_left" Width="22" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_up_left" Width="16" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_up" Width="11" Height="16" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture4" Source="arrow_up_right" Width="16" Height="16" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture" Source="time_dusk" Width="24" Height="24" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture" Source="time_dusk" Width="24" Height="24" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture" Source="time_bright" Width="24" Height="24" IsAnimated="false" />
@@ -460,37 +458,39 @@
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture1" Source="date_bright" Width="24" Height="24" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture1" Source="date_bright" Width="24" Height="24" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture1" Source="date_night" Width="24" Height="24" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_dusk" Width="79" Height="69" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_dusk" Width="79" Height="69" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_bright" Width="79" Height="69" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_day" Width="79" Height="69" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_night" Width="79" Height="69" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_dusk" Width="192" Height="120" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_dusk" Width="192" Height="120" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_bright" Width="192" Height="120" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_day" Width="192" Height="120" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_night" Width="192" Height="120" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_dusk" Width="55" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_dusk" Width="55" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_bright" Width="55" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_day" Width="55" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture2" Source="sun_night" Width="55" Height="48" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_dusk" Width="130" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_dusk" Width="130" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_bright" Width="130" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_day" Width="130" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RudderRight.MultiPicture6" Source="rudderbar_night" Width="130" Height="81" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture7" Source="instrumen_dusk" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture7" Source="instrumen_dusk" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture7" Source="instrument_bright" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture7" Source="instrument_day" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture7" Source="instrument_night" Width="64" Height="256" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_dusk" Width="192" Height="120" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_dusk" Width="192" Height="120" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_bright" Width="192" Height="120" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_day" Width="192" Height="120" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_night" Width="192" Height="120" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_dusk_upwards" Width="479" Height="744" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_dusk_upwards" Width="479" Height="744" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_bright_upwards" Width="479" Height="742" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_day_upwards" Width="479" Height="742" IsAnimated="false" />
-        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_night_upwards" Width="479" Height="742" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_dusk" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_dusk" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_bright" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_day" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.RuddersLEft.MultiPicture5" Source="rudderbar_night" Width="131" Height="81" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_dusk_upwards" Width="291" Height="451" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_dusk_upwards" Width="291" Height="451" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_bright_upwards" Width="291" Height="451" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_day_upwards" Width="291" Height="451" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.ship" Source="ship_night_upwards" Width="291" Height="451" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.JoystickAutoHeading.Picture12" Source="caution_small" Width="12" Height="12" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture8" Source="instrumen_dusk" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture8" Source="instrumen_dusk" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture8" Source="instrument_bright" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture8" Source="instrument_day" Width="64" Height="256" IsAnimated="false" />
         <Item xsi:type="SymbolItem" Target="BridgeConning.MultiPicture8" Source="instrument_night" Width="64" Height="256" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.Group2.Picture8" Source="battery_icon_dusk" Width="12" Height="20" IsAnimated="false" />
+        <Item xsi:type="SymbolItem" Target="BridgeConning.Group3.Picture7" Source="gas_icon_dusk" Width="13" Height="13" IsAnimated="false" />
       </Items>
     </Category>
     <Category Name="TextIDs">
