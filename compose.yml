@@ -8,9 +8,13 @@ services:
     container_name: mcp_server
     environment:
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
+
       LLM_TEMP: "0.2"
       LLM_TOP_P: "0.95"
       LLM_MAX_TOKENS: "256"
+      LLAMACPP_N_CTX: "16384"
+      LLAMACPP_N_GPU_LAYERS: "0"
+
       DB_HOST: ${MCP_DB_HOST:-db}
       DB_PORT: ${MCP_DB_PORT:-3306}
       DB_NAME: ${DB_NAME}
@@ -20,6 +24,10 @@ services:
       DB_LLM_USER: ${DB_LLM_USER}
       DB_LLM_PSW: ${DB_LLM_PSW}
       DB_LLM_AUTH_PLUGIN: ${DB_LLM_AUTH_PLUGIN:-caching_sha2_password}
+
+      MCP_TRACE: "1"
+      MCP_TRACES_MAX: "200"
+
     volumes:
       - ./mcp-server/app:/app
       - ./mcp-server/models:/models:ro
