@@ -422,3 +422,5 @@ FodyWeavers.xsd
 
 # Large model files
 models/
+
+.fake
