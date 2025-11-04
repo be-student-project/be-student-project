@@ -63,7 +63,6 @@ def _build_llm_url(admin: URL) -> URL:
 
 
 def _auth_plugin() -> str:
-    # Prefer modern default; can be overridden with DB_LLM_AUTH_PLUGIN
     v = os.getenv("DB_LLM_AUTH_PLUGIN", "caching_sha2_password").strip()
     return v or "caching_sha2_password"
 
@@ -72,7 +71,6 @@ DB_POOL_RECYCLE = int(_env("DB_POOL_RECYCLE", "3600"))
 ADMIN_URL = _build_admin_url()
 LLM_URL = _build_llm_url(ADMIN_URL)
 
-# IMPORTANT: pass URL objects directly to create_engine to avoid password redaction in str(URL)
 ENGINE = create_engine(ADMIN_URL, pool_pre_ping=True, pool_recycle=DB_POOL_RECYCLE)
 LLM_ENGINE = create_engine(LLM_URL, pool_pre_ping=True, pool_recycle=DB_POOL_RECYCLE)
 

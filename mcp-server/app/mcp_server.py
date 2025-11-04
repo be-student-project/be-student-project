@@ -51,7 +51,7 @@ _TRACES: deque[dict] = deque(maxlen=TRACE_MAX)
 def _redact_args(args: Dict[str, Any]) -> Dict[str, Any]:
     """Avoid logging huge or sensitive payloads."""
     MAX_STR = 400
-    redact_keys = {"query"}  # add keys here if needed
+    redact_keys = {"query"}
     out: Dict[str, Any] = {}
     for k, v in (args or {}).items():
         if k in redact_keys and isinstance(v, str):
@@ -75,7 +75,6 @@ def _trace_append(entry: dict) -> None:
     if not TRACE_ENABLED:
         return
     _TRACES.append(entry)
-    # immediate terminal visibility:
     print("TOOL_TRACE " + json.dumps(entry, separators=(",", ":")), flush=True)
 
 # ---------- Metrics ----------
@@ -86,8 +85,6 @@ TOOL_LATENCY = Histogram("mcp_tool_duration_seconds", "MCP tool duration (second
 
 app = FastAPI()
 
-# Note: FastAPI recommends lifespan context over on_event; you can migrate later if you prefer.
-# See FastAPI docs on lifespan deprecations.  (This app keeps on_event for now.)
 @app.on_event("startup")
 async def _startup() -> None:
     dbm.ensure_llm_user_with_retry(timeout=180.0, interval=2.0)

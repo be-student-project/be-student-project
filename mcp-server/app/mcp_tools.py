@@ -1,4 +1,3 @@
-# mcp-server/app/mcp_tools.py
 from __future__ import annotations
 
 import os
@@ -22,7 +21,7 @@ LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "256"))
 LLM_N_CTX = int(os.getenv("LLAMACPP_N_CTX", "16384"))
 LLM_N_GPU_LAYERS = int(os.getenv("LLAMACPP_N_GPU_LAYERS", "0"))
 LLM_N_THREADS = int(os.getenv("LLAMACPP_N_THREADS", str(os.cpu_count() or 4)))
-LLAMA_CHAT_FORMAT = os.getenv("LLAMA_CHAT_FORMAT", "").strip()  # e.g., "qwen2" if desired
+LLAMA_CHAT_FORMAT = os.getenv("LLAMA_CHAT_FORMAT", "").strip()
 
 # -----------------------------------------------------------------------------
 # Tool registry
