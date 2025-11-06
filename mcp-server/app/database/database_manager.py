@@ -1,11 +1,11 @@
 """
 Database accessors for MCP tools and readiness checks.
 
-Features:
+Features
 - Admin and read-only engines derived from environment.
 - Startup reconciliation of the LLM read-only user, including host variants.
 - Schema introspection utilities.
-- Safe, read-only SELECT execution for tools.
+- Safe, read-only SELECT execution for tools with bounded execution time.
 """
 
 from __future__ import annotations
@@ -24,11 +24,17 @@ from .entity import mock_sensors_tables
 
 
 def _env(key: str, default: str) -> str:
+    """
+    Return the environment variable or a default if unset or empty.
+    """
     v = os.getenv(key)
     return default if v is None or v == "" else v
 
 
 def _int_or_none(s: Optional[str]) -> Optional[int]:
+    """
+    Convert a string to int or return None if falsy/invalid.
+    """
     if not s:
         return None
     try:
@@ -38,6 +44,9 @@ def _int_or_none(s: Optional[str]) -> Optional[int]:
 
 
 def _build_admin_url() -> URL:
+    """
+    Build the admin connection URL (root or app user) from DB_URL or discrete env parts.
+    """
     direct = os.getenv("DB_URL")
     if direct:
         return make_url(direct)
@@ -52,6 +61,9 @@ def _build_admin_url() -> URL:
 
 
 def _build_llm_url(admin: URL) -> URL:
+    """
+    Build the read-only LLM URL from DB_LLM_URL, or by swapping credentials on the admin URL.
+    """
     direct = os.getenv("DB_LLM_URL")
     if direct:
         return make_url(direct)
@@ -63,6 +75,9 @@ def _build_llm_url(admin: URL) -> URL:
 
 
 def _auth_plugin() -> str:
+    """
+    Resolve the authentication plugin for the LLM user.
+    """
     v = os.getenv("DB_LLM_AUTH_PLUGIN", "caching_sha2_password").strip()
     return v or "caching_sha2_password"
 
@@ -83,10 +98,16 @@ readings = mock_sensors_tables.MockSensorReadings
 
 
 def _rows(rows: Any) -> List[Dict[str, Any]]:
+    """
+    Convert a SQLAlchemy mappings() result into a list of dicts.
+    """
     return [dict(r) for r in rows]
 
 
 def admin_ping() -> bool:
+    """
+    Health probe for the admin engine.
+    """
     try:
         with ENGINE.connect() as c:
             c.execute(text("SELECT 1"))
@@ -96,6 +117,9 @@ def admin_ping() -> bool:
 
 
 def _ensure_llm_for_host(conn, user: str, psw: str, host: str, plugin: str, dbname: str) -> None:
+    """
+    Create or alter the LLM read-only user for a given host and grant SELECT on the target database.
+    """
     exists = conn.execute(
         text("SELECT 1 FROM mysql.user WHERE user=:u AND host=:h"),
         {"u": user, "h": host},
@@ -112,38 +136,52 @@ def _ensure_llm_for_host(conn, user: str, psw: str, host: str, plugin: str, dbna
         conn.execute(text(f"ALTER USER `{user}`@'{host}' {_identified_clause()}"), {"psw": psw})
     else:
         conn.execute(text(f"CREATE USER `{user}`@'{host}' {_identified_clause()}"), {"psw": psw})
+
     conn.execute(text(f"GRANT SELECT ON `{dbname}`.* TO `{user}`@'{host}'"))
 
 
 def ensure_llm_user_with_retry(timeout: float = 180.0, interval: float = 2.0) -> None:
+    """
+    Ensure the read-only LLM user exists with proper auth plugin and SELECT grants.
+    Retries until timeout, then raises the last exception if unsuccessful.
+    """
     user = os.getenv("DB_LLM_USER")
     psw = os.getenv("DB_LLM_PSW")
     if not (user and psw):
         return
+
     dialect = ADMIN_URL.get_backend_name()
     if not (dialect.startswith("mysql") or dialect.startswith("mariadb")):
         return
+
     plugin = _auth_plugin()
     dbname = ADMIN_URL.database or ""
     deadline = time.monotonic() + timeout
     last: Optional[Exception] = None
+
     while time.monotonic() < deadline:
         try:
             with ENGINE.begin() as conn:
                 _ensure_llm_for_host(conn, user, psw, "%", plugin, dbname)
                 _ensure_llm_for_host(conn, user, psw, "localhost", plugin, dbname)
                 conn.execute(text("FLUSH PRIVILEGES"))
+
             with LLM_ENGINE.connect() as c:
                 c.execute(text("SELECT 1"))
             return
         except Exception as e:
             last = e
             time.sleep(max(0.2, interval))
+
     if last:
         raise last
 
 
 def get_database_schema_tables() -> List[Dict[str, Any]]:
+    """
+    Introspect tables and columns visible to the read-only engine.
+    Returns a flat list of dicts with schema, table, column, type, nullable, default.
+    """
     insp = sa_inspect(LLM_ENGINE)
     out: List[Dict[str, Any]] = []
     schemas = [os.getenv("DB_SCHEMA")] if os.getenv("DB_SCHEMA") else [None]
@@ -163,16 +201,47 @@ def get_database_schema_tables() -> List[Dict[str, Any]]:
     return out
 
 
-def llm_select_query(query: str) -> List[Dict[str, Any]]:
-    q = query.strip().lower()
-    if not q.startswith("select"):
+def _inject_max_exec_hint(query: str, ms: int) -> str:
+    """
+    Inject a MAX_EXECUTION_TIME optimizer hint into a SELECT statement.
+    """
+    q = query.lstrip()
+    if not q.lower().startswith("select"):
+        return query
+    return "SELECT /*+ MAX_EXECUTION_TIME({}) */ ".format(ms) + q[len("select ") :]
+
+
+def _reject_dangerous_sql(q: str) -> None:
+    """
+    Reject queries that are not simple single-statement SELECTs or contain known unsafe constructs.
+    """
+    lower = q.strip().lower()
+    if not lower.startswith("select"):
         raise ValueError("Only SELECT queries are allowed")
+    if ";" in lower.strip().rstrip(";"):
+        raise ValueError("Multiple statements are not allowed")
+    banned = (" into outfile ", " into dumpfile ", " load_file(", " sys.", " information_schema.processlist")
+    if any(b in lower for b in banned):
+        raise ValueError("Query contains forbidden constructs")
+
+
+def llm_select_query(query: str, max_ms: int = 5000) -> List[Dict[str, Any]]:
+    """
+    Execute a bounded, read-only SELECT query through the LLM engine.
+    A MAX_EXECUTION_TIME hint is injected to help avoid long-running scans.
+    """
+    q = query or ""
+    _reject_dangerous_sql(q)
+    hinted = _inject_max_exec_hint(q, max_ms)
     with LLM_ENGINE.connect() as conn:
-        rows = conn.execute(text(query)).mappings().all()
+        rows = conn.execute(text(hinted)).mappings().all()
     return _rows(rows)
 
 
 def ping_llm() -> Tuple[bool, str]:
+    """
+    Health probe for the read-only engine.
+    """
     try:
         with LLM_ENGINE.connect() as conn:
             conn.execute(text("SELECT 1"))
@@ -182,18 +251,27 @@ def ping_llm() -> Tuple[bool, str]:
 
 
 def get_all_sensors() -> List[Dict[str, Any]]:
+    """
+    Return all sensor rows using the admin engine.
+    """
     with ENGINE.connect() as conn:
         rows = conn.execute(select(sensors)).mappings().all()
     return _rows(rows)
 
 
 def get_sensor(sensor_id: int) -> Dict[str, Any]:
+    """
+    Return a single sensor by id using the admin engine.
+    """
     with ENGINE.connect() as conn:
         row = conn.execute(select(sensors).where(sensors.id == sensor_id)).mappings().one()
     return dict(row)
 
 
 def _parse_date(s: str) -> Optional[datetime]:
+    """
+    Parse a timestamp in DATE_FORMAT or return None.
+    """
     try:
         return datetime.strptime(s, DATE_FORMAT)
     except Exception:
@@ -201,17 +279,27 @@ def _parse_date(s: str) -> Optional[datetime]:
 
 
 def _in_range(dt: datetime) -> bool:
+    """
+    Validate the timestamp is within supported bounds.
+    """
     return not (dt < TIMESTAMP_MIN or dt > TIMESTAMP_MAX)
 
 
 def get_sensor_readings(sensor_id: int, start_date_str: str, end_date_str: str) -> List[Dict[str, Any]] | None:
+    """
+    Retrieve sensor readings for a sensor id within an optional time interval.
+    If inputs are missing or invalid, defaults expand to the supported range.
+    Offsets are normalized to preserve relative local offsets when applicable.
+    """
     start = _parse_date(start_date_str)
     end = _parse_date(end_date_str)
     stz = start.utcoffset() if start else None
     etz = end.utcoffset() if end else None
     tz_out: Optional[timedelta] = None
+
     s_bad = start is None or not _in_range(start)
     e_bad = end is None or not _in_range(end)
+
     if stz != etz:
         return None
     if s_bad and e_bad:
@@ -225,20 +313,43 @@ def get_sensor_readings(sensor_id: int, start_date_str: str, end_date_str: str) 
         tz_out = etz
     else:
         tz_out = stz
+
     if start > end:
         end = TIMESTAMP_MAX
+
     with ENGINE.connect() as conn:
-        rows = conn.execute(
-            select(readings)
-            .join_from(readings, sensors)
-            .where(sensors.id == sensor_id)
-            .where(readings.date >= start)
-            .where(readings.date <= end)
-        ).mappings().all()
+        rows = (
+            conn.execute(
+                select(readings)
+                .join_from(readings, sensors)
+                .where(sensors.id == sensor_id)
+                .where(readings.date >= start)
+                .where(readings.date <= end)
+            )
+            .mappings()
+            .all()
+        )
+
     data = _rows(rows)
+
+    def _to_iso(dt: datetime) -> str:
+        try:
+            if dt.tzinfo is None:
+                return dt.isoformat() + "+00:00"
+            return dt.isoformat()
+        except Exception:
+            return str(dt)
+
     if tz_out:
         offset = tz_out - datetime.now().astimezone().utcoffset()
         for r in data:
-            if "date" in r and isinstance(r["date"], datetime):
-                r["date"] = r["date"] + offset
+            d = r.get("date")
+            if isinstance(d, datetime):
+                r["date"] = _to_iso(d + offset)
+    else:
+        for r in data:
+            d = r.get("date")
+            if isinstance(d, datetime):
+                r["date"] = _to_iso(d)
+
     return data
