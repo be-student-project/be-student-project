@@ -190,6 +190,7 @@ async def _sql_select_query(args: Dict[str, Any]) -> Dict[str, Any]:
 # -----------------------------------------------------------------------------
 _LLM = None
 _LLM_LOCK = asyncio.Lock()
+verbose = True
 
 async def _ensure_llm():
     """
@@ -205,15 +206,13 @@ async def _ensure_llm():
             return _LLM
 
         def _load():
-            # Import here to avoid module import if users never call the tool
             from llama_cpp import Llama
             kwargs: Dict[str, Any] = {
                 "model_path": LLAMA_MODEL,
                 "n_ctx": LLM_N_CTX,
                 "n_threads": LLM_N_THREADS,
                 "n_gpu_layers": LLM_N_GPU_LAYERS,
-                "verbose": False,
-                # tip: pass "chat_format" only if provided; some models (Qwen) benefit from "qwen2"
+                "verbose": verbose,
             }
             if LLAMA_CHAT_FORMAT:
                 kwargs["chat_format"] = LLAMA_CHAT_FORMAT
@@ -229,8 +228,6 @@ async def _llama_chat_local(messages: List[Dict[str, str]]) -> str:
     llm = await _ensure_llm()
 
     def _run():
-        # llama-cpp-python public API: create_chat_completion(messages=[...], ...)
-        # returns an OpenAI-like dict; we take choices[0].message.content
         return llm.create_chat_completion(
             messages=messages,
             temperature=LLM_TEMP,
@@ -289,7 +286,6 @@ def _suggest_causes_actions(top_names: List[str]) -> tuple[List[str], List[str]]
         add_many(causes, ["elevated current draw", "mechanical load increase"])
         add_many(actions, ["compare phase currents", "check for mechanical binding"])
 
-    # Generic fallbacks
     if not causes:
         add_many(causes, ["sensor drift", "process disturbance"])
     if not actions:
@@ -309,7 +305,6 @@ async def _explain_anomaly(args: Dict[str, Any]) -> Dict[str, Any]:
     top_features = _top_k(per_feature, k=3)
     causes, actions = _suggest_causes_actions([t["name"] for t in top_features])
 
-    # Ask the local LLM for a compact operator-facing paragraph (text only).
     sys = (
         "You are an industrial operations assistant. "
         "Write one short paragraph for an operator about the anomaly. "
@@ -334,7 +329,6 @@ async def _explain_anomaly(args: Dict[str, Any]) -> Dict[str, Any]:
         if not llm_text:
             raise RuntimeError("empty llm output")
     except Exception as e:
-        # Hard fallback if model is missing or errors out
         top_str = ", ".join(f"{t['name']}({t['contribution']:.3f})" for t in top_features)
         llm_text = (
             f"{equipment_id}: anomaly score {score:.3f} vs threshold {threshold:.3f} ({severity}). "

@@ -125,3 +125,19 @@ Common Port/Bind Issues
 
 # If host port is occupied, map db to a different host port (compose):
 # ports: ["8082:3306"]  # then connect to 127.0.0.1:8082 from host
+
+LLM+MCP checks
+# Non-stream, list sensors
+curl -s http://localhost:8090/agent/solve \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Show me all sensors and their ids"}' | jq
+
+# Non-stream, bounded time range
+curl -s http://localhost:8090/agent/solve \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Fetch readings for sensor 1 between 2025-09-25 17:20:00+00:00 and 2025-09-25 18:10:00+00:00"}' | jq
+
+# Stream, two-step example
+curl -N http://localhost:8090/agent/solve/stream \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"What columns exist? Then select the last 3 readings for sensor 2.","max_steps":2}'
