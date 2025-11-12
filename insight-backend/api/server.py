@@ -8,6 +8,7 @@ import logging
 from typing import List, Dict, Optional, AsyncIterator
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from prometheus_client import Counter, Gauge, Histogram, CONTENT_TYPE_LATEST, generate_latest
@@ -22,6 +23,14 @@ app = FastAPI(
     title="Insight Backend",
     version="0.2.2",
     description="Live anomaly streaming (SSE/WS) + LLM explanations (MCP)"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
 )
 
 ENGINE = AnomalyEngine()

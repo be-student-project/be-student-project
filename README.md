@@ -91,6 +91,155 @@ curl -s http://localhost:8090/traces | python -m json.tool
 docker logs -f mcp_server
 ```
 
+## Performance Profiles
+
+The MCP server uses a unified performance profile system for all llama.cpp inference settings. This provides a single source of truth for configuration and supports two preset profiles optimized for different hardware.
+
+### Available Profiles
+
+#### `cpu_only` (default when no GPU detected)
+Optimized for 8-16 core CPUs with 16-32 GB RAM. Prioritizes stability and consistent latency.
+- Context window: 8192 tokens
+- GPU layers: 0 (all CPU)
+- Threads: auto-detect
+- Batch size: 512
+- **Performance**: 3-8 tokens/sec
+
+#### `gpu_accel` (default when NVIDIA/AMD GPU detected)
+Optimized for systems with 8-24 GB VRAM (e.g., NVIDIA RTX 3060, 4060 Ti, 4070, AMD RX 6000/7000).
+- Context window: 16384 tokens
+- GPU layers: -1 (offload all possible)
+- Threads: 4
+- Batch size: 512
+- Flash attention: enabled
+- **Performance**: 40-60+ tokens/sec (NVIDIA), 25-50 tokens/sec (AMD)
+
+### Profile Selection
+
+The system automatically detects available hardware and selects the appropriate profile:
+
+1. **Auto-detection** (default): Checks for NVIDIA/AMD GPU → CPU (in that order)
+2. **Explicit selection**: Set `PROFILE=cpu_only` or `PROFILE=gpu_accel`
+3. **Environment overrides**: Individual settings can override profile defaults
+
+### GPU Support and Prerequisites
+
+The system supports GPU acceleration with the following hardware:
+
+- **CPU-Only**: ✅ No prerequisites, works immediately (3-8 tokens/sec)
+- **NVIDIA GPUs**: Works with `compose.yml` on WSL2/Linux/Windows (requires NVIDIA Driver + Docker GPU support) (40-60+ tokens/sec)
+- **AMD GPUs**: Supported via ROCm on native Linux (requires ROCm installation) (25-50 tokens/sec)
+
+**📌 IMPORTANT: What to install locally?** → **[mcp-server/PREREQUISITES.md](mcp-server/PREREQUISITES.md)**
+
+
+**📚 General GPU Setup**: [mcp-server/GPU_SETUP_GUIDE.md](mcp-server/GPU_SETUP_GUIDE.md)
+
+**Quick Reference**: [mcp-server/GPU_QUICK_REFERENCE.md](mcp-server/GPU_QUICK_REFERENCE.md)
+
+### Environment Variables
+
+#### Profile Selection
+- `PROFILE`: Select profile (`cpu_only`, `gpu_accel`, or `auto` [default])
+
+#### Model Configuration
+- `MODEL` or `MODEL_PATH`: Path to GGUF model file
+- `LLAMACPP_CHAT_FORMAT` or `LLAMA_CHAT_FORMAT`: Chat template name
+
+#### Context and Memory
+- `LLAMACPP_N_CTX`: Context window size (tokens)
+- `LLAMACPP_N_BATCH`: Batch size for prompt processing
+- `LLAMACPP_N_UBATCH`: Micro-batch size
+
+#### CPU Settings
+- `LLAMACPP_N_THREADS`: Number of CPU threads (default: auto-detect)
+- `LLAMACPP_NUMA`: Enable NUMA support (`true`/`false`)
+
+#### GPU Settings
+- `LLAMACPP_N_GPU_LAYERS`: Number of layers to offload to GPU (-1 = all)
+- `LLAMACPP_LOW_VRAM`: Enable low VRAM mode (`true`/`false`)
+
+#### Memory Management
+- `LLAMACPP_USE_MLOCK`: Lock model in RAM (`true`/`false`)
+- `LLAMACPP_USE_MMAP`: Memory-map model file (`true`/`false`)
+- `LLAMACPP_F16_KV`: Use F16 for KV cache (`true`/`false`)
+
+#### Advanced Features
+- `LLAMACPP_FLASH_ATTN`: Enable flash attention (`true`/`false`)
+- `LLAMACPP_ROPE_FREQ_SCALE`: RoPE frequency scaling factor
+- `LLAMACPP_ROPE_FREQ_BASE`: RoPE frequency base
+
+#### Inference Parameters
+- `LLM_TEMP`: Sampling temperature (default: 0.2)
+- `LLM_TOP_P`: Top-p sampling (default: 0.95)
+- `LLM_MAX_TOKENS`: Maximum output tokens (default: 256)
+
+### Docker Compose Examples
+
+#### Use CPU-only profile explicitly
+```yaml
+services:
+  mcp_server:
+    environment:
+      - PROFILE=cpu_only
+      - LLAMACPP_N_CTX=4096
+```
+
+#### Use GPU profile with custom settings
+```yaml
+services:
+  mcp_server:
+    environment:
+      - PROFILE=gpu_accel
+      - LLAMACPP_N_GPU_LAYERS=35  # Partial offload
+      - LLAMACPP_N_CTX=8192
+      - LLM_MAX_TOKENS=512
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+```
+
+#### Override individual settings
+```yaml
+services:
+  mcp_server:
+    environment:
+      - PROFILE=auto  # Auto-detect, then override
+      - MODEL=/models/custom-model.gguf
+      - LLAMACPP_N_THREADS=8
+      - LLM_TEMP=0.3
+      - LLM_MAX_TOKENS=1024
+```
+
+### Startup Logging
+
+The effective profile configuration is logged at startup:
+
+```
+INFO:config.load_perf:Auto-detected GPU, using gpu_accel profile
+INFO:config.load_perf:Applied 2 environment override(s) to gpu_accel profile
+INFO:config.load_perf:Effective profile: gpu_accel | model=Qwen3-8B-Q4_K_M.gguf | n_ctx=16384 | n_gpu_layers=-1 | n_threads=4 | temp=0.2 | max_tokens=256
+```
+
+### Testing Configuration
+
+Run the smoke test to verify your configuration:
+
+```bash
+cd mcp-server
+python tests/test_perf_profiles.py
+```
+
+Or within Docker:
+
+```bash
+docker exec mcp_server python /app/tests/test_perf_profiles.py
+```
+
 ## Notes and References
 
 - The app uses FastAPI’s current **lifespan** behavior; the older `@app.on_event` startup/shutdown APIs are deprecated in newer FastAPI versions. See FastAPI’s docs for lifespan guidance. [Docs cite]

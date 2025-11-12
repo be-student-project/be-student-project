@@ -67,29 +67,41 @@ def select_provider() -> Dict[str, Any]:
     """
     Return provider configuration for the in-process llama.cpp backend.
 
+    This function now delegates to the unified performance profile system
+    while maintaining backward compatibility with the existing API.
+
     Keys:
       provider: Provider kind, defaults to 'llamacpp'.
-      model_path: Filesystem path to a GGUF model. Falls back to MODEL if set.
+      model_path: Filesystem path to a GGUF model.
       chat_format: Optional chat template name.
       n_ctx: Context window size.
       n_gpu_layers: Number of GPU layers to offload.
       n_threads: Optional CPU thread count.
+      n_batch: Batch size for prompt processing.
+      n_ubatch: Micro-batch size.
       base_url: Optional URL reserved for a future HTTP provider; None by default.
     """
+    from .config.load_perf import load_performance_profile
+
     provider = _env_str("PROVIDER", "llamacpp")
-    model_path = os.getenv("MODEL_PATH") or os.getenv("MODEL") or "models/Qwen3-8B-Q4_K_M.gguf"
-    chat_format = os.getenv("LLAMACPP_CHAT_FORMAT")
-    n_ctx = _env_int("LLAMACPP_N_CTX", 4096)
-    n_gpu_layers = _env_int("LLAMACPP_N_GPU_LAYERS", 0)
-    n_threads_raw = os.getenv("LLAMACPP_N_THREADS")
-    n_threads: Optional[int] = int(n_threads_raw) if n_threads_raw and n_threads_raw.isdigit() else None
-    base_url = None
+    profile = load_performance_profile()
+
     return {
         "provider": provider,
-        "model_path": model_path,
-        "chat_format": chat_format,
-        "n_ctx": n_ctx,
-        "n_gpu_layers": n_gpu_layers,
-        "n_threads": n_threads,
-        "base_url": base_url,
+        "model_path": profile.model_path,
+        "chat_format": profile.chat_format,
+        "n_ctx": profile.n_ctx,
+        "n_gpu_layers": profile.n_gpu_layers,
+        "n_threads": profile.n_threads,
+        "n_batch": profile.n_batch,
+        "n_ubatch": profile.n_ubatch,
+        "use_mlock": profile.use_mlock,
+        "use_mmap": profile.use_mmap,
+        "f16_kv": profile.f16_kv,
+        "flash_attn": profile.flash_attn,
+        "numa": profile.numa,
+        "rope_freq_scale": profile.rope_freq_scale,
+        "rope_freq_base": profile.rope_freq_base,
+        "low_vram": profile.low_vram_mode,
+        "base_url": None,
     }

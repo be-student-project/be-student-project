@@ -32,6 +32,7 @@ from typing import Any, Dict, Optional, List
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.encoders import jsonable_encoder
 from jsonschema import ValidationError
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
@@ -39,6 +40,13 @@ from pydantic import BaseModel
 
 import database.database_manager as dbm
 from mcp_tools import TOOLS, validate_args
+from config.load_perf import load_performance_profile
+
+"""
+═══════════════════════════════════════════════════════════════════════════════
+CONFIGURATION
+═══════════════════════════════════════════════════════════════════════════════
+"""
 
 MCP_PROTOCOL_LATEST = "2025-06-18"
 
@@ -59,6 +67,11 @@ AG_LOG_RAW = os.getenv("AGENT_LOG_MODEL", "0") != "0"
 AG_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "2"))
 AG_SCHEMA_MAX = int(os.getenv("AGENT_SCHEMA_MAX", "200"))
 
+"""
+═══════════════════════════════════════════════════════════════════════════════
+APPLICATION INITIALIZATION
+═══════════════════════════════════════════════════════════════════════════════
+"""
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -72,6 +85,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+"""
+═══════════════════════════════════════════════════════════════════════════════
+HELPER FUNCTIONS
+═══════════════════════════════════════════════════════════════════════════════
+"""
 
 def _redact_args(args: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -111,7 +129,11 @@ def _trace_append(entry: dict) -> None:
     _TRACES.append(entry)
     print("TOOL_TRACE " + json.dumps(entry, separators=(",", ":")), flush=True)
 
-
+"""
+═══════════════════════════════════════════════════════════════════════════════
+OPERATIONAL ENDPOINTS
+═══════════════════════════════════════════════════════════════════════════════
+"""
 
 @app.get("/health")
 def health() -> Dict[str, str]:
@@ -158,6 +180,11 @@ def traces_clear() -> JSONResponse:
     _TRACES.clear()
     return JSONResponse({"ok": True, "cleared": True})
 
+"""
+═══════════════════════════════════════════════════════════════════════════════
+JSON-RPC HELPERS
+═══════════════════════════════════════════════════════════════════════════════
+"""
 
 def _jsonrpc_result(id_: Any, result: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -177,6 +204,11 @@ def _jsonrpc_error(
         err["data"] = data
     return {"jsonrpc": "2.0", "id": id_, "error": err}
 
+"""
+═══════════════════════════════════════════════════════════════════════════════
+MCP ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+"""
 
 @app.post("/mcp")
 async def mcp_endpoint(
@@ -287,6 +319,11 @@ async def mcp_endpoint(
         LATENCY.labels("/mcp", "POST").observe(time.perf_counter() - t0)
         REQ_COUNTER.labels("/mcp", "POST", code_label).inc()
 
+"""
+═══════════════════════════════════════════════════════════════════════════════
+AGENT - DATA MODELS
+═══════════════════════════════════════════════════════════════════════════════
+"""
 
 class AgentRequest(BaseModel):
     """
@@ -295,15 +332,22 @@ class AgentRequest(BaseModel):
     prompt: str
     max_steps: Optional[int] = None
 
+"""
+═══════════════════════════════════════════════════════════════════════════════
+AGENT - HELPER FUNCTIONS
+═══════════════════════════════════════════════════════════════════════════════
+"""
 
-_AG_LLAMA_MODEL = os.getenv("MODEL", "/models/Qwen3-8B-Q4_K_M.gguf")
-_AG_TEMP = float(os.getenv("LLM_TEMP", "0.1"))
-_AG_TOP_P = float(os.getenv("LLM_TOP_P", "0.9"))
-_AG_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "192"))
-_AG_N_CTX = int(os.getenv("LLAMACPP_N_CTX", "6144"))
-_AG_N_GPU = int(os.getenv("LLAMACPP_N_GPU_LAYERS", "0"))
-_AG_THREADS = int(os.getenv("LLAMACPP_N_THREADS", str(os.cpu_count() or 4)))
-_AG_CHAT_FORMAT = os.getenv("LLAMA_CHAT_FORMAT", "").strip()
+_AG_PERF_PROFILE = None
+
+
+def _get_agent_profile():
+    """Load and cache the agent performance profile."""
+    global _AG_PERF_PROFILE
+    if _AG_PERF_PROFILE is None:
+        _AG_PERF_PROFILE = load_performance_profile()
+    return _AG_PERF_PROFILE
+
 
 _ag_llm = None
 _ag_lock = asyncio.Lock()
@@ -324,15 +368,19 @@ async def _ag_llm_ensure():
 
         def _load():
             from llama_cpp import Llama
+            profile = _get_agent_profile()
             kwargs: Dict[str, Any] = {
-                "model_path": _AG_LLAMA_MODEL,
-                "n_ctx": _AG_N_CTX,
-                "n_threads": _AG_THREADS,
-                "n_gpu_layers": _AG_N_GPU,
+                "model_path": profile.model_path,
+                "n_ctx": profile.n_ctx,
+                "n_threads": profile.n_threads,
+                "n_gpu_layers": profile.n_gpu_layers,
+                "n_batch": profile.n_batch,
+                "use_mlock": profile.use_mlock,
+                "use_mmap": profile.use_mmap,
                 "verbose": False,
             }
-            if _AG_CHAT_FORMAT:
-                kwargs["chat_format"] = _AG_CHAT_FORMAT
+            if profile.chat_format:
+                kwargs["chat_format"] = profile.chat_format
             return Llama(**kwargs)
 
         _ag_llm = await asyncio.to_thread(_load)
@@ -358,71 +406,100 @@ def _tools_manifest_for_prompt() -> List[Dict[str, Any]]:
 
 def _agent_system_text() -> str:
     """
-    Returns instruction that the model must respond with only a single JSON object.
+    Returns instruction for the industrial assistant that can answer directly or use tools.
     """
     return (
-        "You are a tool-selection controller. "
-        "Return a single JSON object only. "
-        "No prose, no code fences, no <think>. "
-        "Schema: {\"tool\":\"<name>\",\"arguments\":{...}}. "
-        "Use exact argument names from the tool's input schema."
+        "You are an expert in industrial automation, PLCs, SCADA, OPC UA, and Beijer Electronics products.\n\n"
+        "When asked a question, ANSWER IT DIRECTLY with useful information.\n"
+        "Never respond with greetings like 'How can I help?' - always provide substantive content.\n"
+        "If the user just says 'Hello' or asks what you can do, briefly list your capabilities in 2-3 sentences.\n\n"
+        "Respond in JSON format:\n"
+        '- To answer a question: {"type":"answer","text":"detailed explanation here"}\n'
+        '- To query data: {"type":"tool","tool":"get_sensor_readings","arguments":{...}}\n\n'
+        "Examples:\n"
+        'Q: How does OPC UA work?\n'
+        'A: {"type":"answer","text":"OPC UA is an industrial communication protocol that..."}\n\n'
+        'Q: Show sensor 1 readings\n'
+        'A: {"type":"tool","tool":"get_sensor_readings","arguments":{"sensor_id":1}}\n\n'
+        'Q: What can you do?\n'
+        'A: {"type":"answer","text":"I can explain industrial automation concepts, query sensor data, check for anomalies, and analyze system performance."}'
     )
 
 
 def _make_agent_user_text(prompt: str) -> str:
     """
-    Returns the user message including a trimmed tool manifest and DB schema hints.
+    Returns the user message with just the question and available tools.
+    The agent should use tools to discover database structure, not have it pre-loaded.
+    Always returns plain text format (never JSON-wrapped).
     """
-    tools = _tools_manifest_for_prompt()
-    try:
-        cols = dbm.get_database_schema_tables()
-    except Exception:
-        cols = []
-    cols = cols[: max(1, AG_SCHEMA_MAX)]
-    hint = {
-        "task": prompt.strip(),
-        "tools": tools,
-        "db_schema_sample": cols,
-        "notes": [
-            "For get_sensor_readings, the valid keys are: sensor_id, start, end.",
-            "Timestamps must be returned unchanged, do not rename keys.",
-        ],
-        "return_only_json": True,
-    }
-    return json.dumps(hint, separators=(",", ":"))
+    # Don't include DB schema at all - let the agent discover it via tools
+    # This keeps context small and forces proper tool usage
+
+    if not prompt or not prompt.strip():
+        # Return a plain text capability query instead of JSON-wrapped greeting
+        return "What can you help me with?"
+
+    return prompt.strip()
 
 
 def _agent_response_schema() -> Dict[str, Any]:
     """
-    Builds a JSON Schema that constrains the tool choice and arguments per tool.
+    Builds a JSON Schema that allows either a direct answer or a tool call.
     """
-    one_of = []
+    tool_options = []
     for t in TOOLS.values():
-        one_of.append(
+        tool_options.append(
             {
                 "type": "object",
                 "additionalProperties": False,
                 "properties": {
+                    "type": {"const": "tool"},
                     "tool": {"const": t.name},
                     "arguments": t.input_schema,
                 },
-                "required": ["tool", "arguments"],
+                "required": ["type", "tool", "arguments"],
             }
         )
-    return {"oneOf": one_of}
+
+    # Add direct answer option
+    tool_options.append({
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "type": {"const": "answer"},
+            "text": {"type": "string", "minLength": 1}
+        },
+        "required": ["type", "text"]
+    })
+
+    return {"oneOf": tool_options}
 
 
 def _ask_model_sync_json(llm, sys_text: str, user_text: str, schema: Dict[str, Any]) -> Dict[str, Any]:
     """
     Calls create_chat_completion with JSON Schema mode and returns the raw dict.
+    Falls back to simple JSON mode if schema enforcement fails.
     """
-    return llm.create_chat_completion(
-        messages=[{"role": "system", "content": sys_text}, {"role": "user", "content": user_text}],
-        temperature=_AG_TEMP,
-        top_p=_AG_TOP_P,
-        max_tokens=_AG_MAX_TOKENS,
-        response_format={"type": "json_object", "schema": schema},
-    )
+    profile = _get_agent_profile()
+    try:
+        # Try with schema first
+        return llm.create_chat_completion(
+            messages=[{"role": "system", "content": sys_text}, {"role": "user", "content": user_text}],
+            temperature=profile.temp,
+            top_p=profile.top_p,
+            max_tokens=profile.max_tokens,
+            response_format={"type": "json_object", "schema": schema},
+        )
+    except Exception as e:
+        log.warning("Schema-based generation failed, falling back to simple JSON mode: %s", str(e))
+        # Fallback to simple JSON mode without schema
+        return llm.create_chat_completion(
+            messages=[{"role": "system", "content": sys_text}, {"role": "user", "content": user_text}],
+            temperature=profile.temp,
+            top_p=profile.top_p,
+            max_tokens=profile.max_tokens,
+            response_format={"type": "json_object"},
+        )
 
 
 def _extract_json(text: str) -> Optional[Dict[str, Any]]:
@@ -447,16 +524,26 @@ def _extract_json(text: str) -> Optional[Dict[str, Any]]:
 async def _agent_one_step(prompt: str) -> Dict[str, Any]:
     """
     Runs a single propose-execute step and returns the execution result with metadata.
+    Can return either a direct answer or a tool execution result.
     """
     llm = await _ag_llm_ensure()
     sys_text = _agent_system_text()
     usr_text = _make_agent_user_text(prompt)
     schema = _agent_response_schema()
 
+    # Log before making the call
+    log.info("=" * 80)
+    log.info("AGENT RECEIVED PROMPT: %r", prompt)
+    log.info("USER TEXT LENGTH: %d", len(usr_text))
+    log.info("USER TEXT (first 500): %s", usr_text[:500])
+    log.info("=" * 80)
+
     raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
-    if AG_LOG_RAW and content:
-        log.info("AGENT_RAW %s", content)
+
+    # Always log for debugging
+    log.info("AGENT RAW RESPONSE: %s", content)
+    log.info("=" * 80)
 
     obj = None
     try:
@@ -464,43 +551,110 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
     except Exception:
         obj = _extract_json(content)
 
-    if not isinstance(obj, dict) or "tool" not in obj or "arguments" not in obj:
-        raise ValueError("no JSON object found")
+    if not isinstance(obj, dict) or "type" not in obj:
+        raise ValueError("no valid JSON response found")
 
-    tool_name = obj["tool"]
-    args = obj["arguments"] or {}
-    if tool_name not in TOOLS:
-        raise ValueError(f"Unknown tool: {tool_name}")
-    tool = TOOLS[tool_name]
-    validate_args(tool, args)
+    response_type = obj.get("type")
 
-    _trace_append({"ts": time.time(), "tool": tool_name, "phase": "start", "args": _redact_args(args), "via": "agent"})
-    start = time.perf_counter()
-    out = await tool.handler(args)
-    dur = time.perf_counter() - start
-    ok = not out.get("isError", False)
-    TOOL_CALLS.labels(tool_name, "ok" if ok else "error").inc()
-    TOOL_LATENCY.labels(tool_name).observe(dur)
-    _trace_append(
-        {"ts": time.time(), "tool": tool_name, "phase": "end", "ok": ok, "duration_ms": round(dur * 1000, 2), "via": "agent"}
-    )
+    # Handle direct answer
+    if response_type == "answer":
+        text = obj.get("text", "")
+        if not text:
+            raise ValueError("answer type requires non-empty text field")
 
-    safe = jsonable_encoder(out)
-    return {"proposal": {"tool": tool_name, "arguments": args}, "result": safe}
+        result = {
+            "content": [{"type": "text", "text": text}],
+            "isError": False
+        }
+        return {"proposal": {"type": "answer"}, "result": result, "direct_text": text}
 
+    # Handle tool call
+    elif response_type == "tool":
+        tool_name = obj.get("tool")
+        args = obj.get("arguments") or {}
+
+        if not tool_name:
+            raise ValueError("tool type requires tool name")
+        if tool_name not in TOOLS:
+            raise ValueError(f"Unknown tool: {tool_name}")
+
+        tool = TOOLS[tool_name]
+        validate_args(tool, args)
+
+        _trace_append({"ts": time.time(), "tool": tool_name, "phase": "start", "args": _redact_args(args), "via": "agent"})
+        start = time.perf_counter()
+        out = await tool.handler(args)
+        dur = time.perf_counter() - start
+        ok = not out.get("isError", False)
+        TOOL_CALLS.labels(tool_name, "ok" if ok else "error").inc()
+        TOOL_LATENCY.labels(tool_name).observe(dur)
+        _trace_append(
+            {"ts": time.time(), "tool": tool_name, "phase": "end", "ok": ok, "duration_ms": round(dur * 1000, 2), "via": "agent"}
+        )
+
+        safe = jsonable_encoder(out)
+        return {"proposal": {"type": "tool", "tool": tool_name, "arguments": args}, "result": safe}
+
+    else:
+        raise ValueError(f"Unknown response type: {response_type}")
+
+"""
+═══════════════════════════════════════════════════════════════════════════════
+AGENT - ENDPOINTS
+═══════════════════════════════════════════════════════════════════════════════
+"""
 
 @app.post("/agent/solve")
 async def agent_solve(body: AgentRequest):
     """
-    Non-streaming agent that proposes and executes one step.
+    Non-streaming agent that can answer directly or execute one tool step.
     """
     t0 = time.perf_counter()
     code_label = "200"
+
+    # Debug logging at endpoint level
+    log.info("=" * 80)
+    log.info("ENDPOINT RECEIVED - body.prompt: %r", body.prompt)
+    log.info("ENDPOINT RECEIVED - prompt type: %s", type(body.prompt))
+    log.info("ENDPOINT RECEIVED - prompt length: %d", len(body.prompt) if body.prompt else 0)
+    log.info("=" * 80)
+
+    # Reject empty prompts immediately (should be handled by frontend, but validate here too)
+    if not body.prompt or not body.prompt.strip():
+        code_label = "400"
+        log.warning("REJECTED: Empty prompt received from client")
+        return JSONResponse(
+            {"ok": False, "error": "Prompt cannot be empty. Please enter a question or request."},
+            status_code=400
+        )
+
     try:
         step = await _agent_one_step(body.prompt)
-        return JSONResponse({"ok": True, "proposal": step["proposal"], "result": step["result"]})
+
+        # Check if it's a direct answer or tool result
+        if "direct_text" in step:
+            # Direct answer from LLM
+            response = {
+                "ok": True,
+                "type": "answer",
+                "text": step["direct_text"],
+                "result": step["result"]
+            }
+            log.info("RESPONSE TYPE: direct answer, text length: %d", len(step["direct_text"]))
+            return JSONResponse(response)
+        else:
+            # Tool execution result
+            response = {
+                "ok": True,
+                "type": "tool",
+                "proposal": step["proposal"],
+                "result": step["result"]
+            }
+            log.info("RESPONSE TYPE: tool result, tool: %s", step["proposal"].get("tool"))
+            return JSONResponse(response)
     except Exception as e:
         code_label = "400"
+        log.error("AGENT ERROR: %s", str(e), exc_info=True)
         return JSONResponse({"ok": False, "error": str(e), "model_output": ""}, status_code=400)
     finally:
         LATENCY.labels("/agent/solve", "POST").observe(time.perf_counter() - t0)

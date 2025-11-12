@@ -9,11 +9,15 @@ services:
     environment:
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
 
-      LLM_TEMP: "0.2"
-      LLM_TOP_P: "0.95"
-      LLM_MAX_TOKENS: "256"
-      LLAMACPP_N_CTX: "40960"
-      LLAMACPP_N_GPU_LAYERS: "-1"
+      # Performance profile system
+      # PROFILE: auto (default - auto-detects NVIDIA/AMD GPU)
+      # Uncomment to force a specific profile:
+      # PROFILE: cpu_only
+      # PROFILE: gpu_accel
+
+      # Optional: Override individual settings
+      # LLAMACPP_N_CTX: "40960"
+      # LLM_MAX_TOKENS: "512"
 
       DB_HOST: ${MCP_DB_HOST:-db}
       DB_PORT: ${MCP_DB_PORT:-3306}

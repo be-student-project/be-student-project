@@ -11,23 +11,42 @@ from typing import Any, Dict, Callable, Awaitable, Optional, List
 
 from jsonschema import validate, ValidationError
 
-# -----------------------------------------------------------------------------
-# LLM settings (local, in-process via llama-cpp-python)
-# -----------------------------------------------------------------------------
-LLAMA_MODEL = os.getenv("MODEL", "/models/Qwen3-8B-Q4_K_M.gguf")
-LLM_TEMP = float(os.getenv("LLM_TEMP", "0.2"))
-LLM_TOP_P = float(os.getenv("LLM_TOP_P", "0.95"))
-LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "256"))
-LLM_N_CTX = int(os.getenv("LLAMACPP_N_CTX", "16384"))
-LLM_N_GPU_LAYERS = int(os.getenv("LLAMACPP_N_GPU_LAYERS", "0"))
-LLM_N_THREADS = int(os.getenv("LLAMACPP_N_THREADS", str(os.cpu_count() or 4)))
-LLAMA_CHAT_FORMAT = os.getenv("LLAMA_CHAT_FORMAT", "").strip()
+from config.load_perf import load_performance_profile
 
-# -----------------------------------------------------------------------------
-# Tool registry
-# -----------------------------------------------------------------------------
+"""
+═══════════════════════════════════════════════════════════════════════════════
+CONFIGURATION & PERFORMANCE PROFILE
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
+_PERF_PROFILE = None
+
+def _get_profile():
+    """
+    Lazy-load the performance profile once.
+
+    Returns the globally cached PerformanceProfile instance, loading it
+    on first access.
+    """
+    global _PERF_PROFILE
+    if _PERF_PROFILE is None:
+        _PERF_PROFILE = load_performance_profile()
+    return _PERF_PROFILE
+
+"""
+═══════════════════════════════════════════════════════════════════════════════
+TOOL REGISTRY
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
 @dataclass
 class ToolSpec:
+    """
+    Specification for an MCP tool.
+
+    Defines the tool's metadata, JSON schemas for input/output validation,
+    and the async handler function.
+    """
     name: str
     title: str
     description: str
@@ -36,6 +55,9 @@ class ToolSpec:
     handler: Callable[[Dict[str, Any]], Awaitable[Dict[str, Any]]]
 
     def as_mcp_dict(self) -> Dict[str, Any]:
+        """
+        Convert ToolSpec to MCP protocol dictionary format.
+        """
         return {
             "name": self.name,
             "title": self.title,
@@ -45,13 +67,21 @@ class ToolSpec:
         }
 
 def validate_args(tool: ToolSpec, args: Dict[str, Any]) -> None:
+    """
+    Validate tool arguments against the tool's input schema.
+
+    Raises ValidationError if arguments don't match schema.
+    """
     validate(instance=args, schema=tool.input_schema)
 
 TOOLS: Dict[str, ToolSpec] = {}
 
-# -----------------------------------------------------------------------------
-# Data source switch (file/sql)
-# -----------------------------------------------------------------------------
+"""
+═══════════════════════════════════════════════════════════════════════════════
+DATA SOURCE CONFIGURATION (FILE/SQL)
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
 DATA_SOURCE = os.getenv("DATA_SOURCE", "sql").strip().lower()
 MOCK_FILE = os.getenv("MOCK_FILE", "/app/mock/mock_data.json")
 
@@ -60,6 +90,12 @@ _file_sensors: List[Dict[str, Any]] = []
 _file_readings: List[Dict[str, Any]] = []
 
 def _load_file_data() -> None:
+    """
+    Load sensor and reading data from the mock JSON file.
+
+    Caches data in module-level variables to avoid repeated file reads.
+    Normalizes date strings by replacing 'T' with space.
+    """
     global _file_loaded, _file_sensors, _file_readings
     if _file_loaded:
         return
@@ -81,7 +117,13 @@ def _load_file_data() -> None:
         )
     _file_loaded = True
 
-def _parse_dt(dt_str: Optional[str]) -> Optional[datetime]: #duplicate
+def _parse_dt(dt_str: Optional[str]) -> Optional[datetime]:
+    """
+    Parse datetime string with multiple format attempts.
+
+    Handles both timezone-aware and naive formats.
+    Returns None if parsing fails.
+    """
     if not dt_str:
         return None
     s = dt_str.replace("T", " ")
@@ -92,10 +134,16 @@ def _parse_dt(dt_str: Optional[str]) -> Optional[datetime]: #duplicate
             pass
     return None
 
-# -----------------------------------------------------------------------------
-# File-mode handlers
-# -----------------------------------------------------------------------------
+"""
+═══════════════════════════════════════════════════════════════════════════════
+FILE-MODE HANDLERS
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
 async def _file_list_sensors(_: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    File-mode handler: Return all sensors from the mock JSON file.
+    """
     _load_file_data()
     return {
         "content": [{"type": "text", "text": f"Found {len(_file_sensors)} sensors."}],
@@ -103,6 +151,9 @@ async def _file_list_sensors(_: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 async def _file_get_sensor(args: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    File-mode handler: Return a single sensor by ID from the mock JSON file.
+    """
     _load_file_data()
     sid = int(args["sensor_id"])
     s = next((x for x in _file_sensors if int(x.get("id")) == sid), None)
@@ -114,6 +165,9 @@ async def _file_get_sensor(args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 async def _file_get_sensor_readings(args: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    File-mode handler: Return readings for a sensor between optional start and end dates.
+    """
     _load_file_data()
     sid = int(args["sensor_id"])
     start = _parse_dt(args.get("start"))
@@ -128,10 +182,19 @@ async def _file_get_sensor_readings(args: Dict[str, Any]) -> Dict[str, Any]:
         "structuredContent": {"readings": rows},
     }
 
-# -----------------------------------------------------------------------------
-# SQL-mode handlers (lazy import to avoid import-time side effects)
-# -----------------------------------------------------------------------------
+"""
+═══════════════════════════════════════════════════════════════════════════════
+SQL-MODE HANDLERS
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
 def _sql_imports():
+    """
+    Lazy import of database functions to avoid import-time side effects.
+
+    Returns tuple of: (get_all_sensors, get_sensor, get_sensor_readings,
+                       get_database_schema_tables, llm_select_query)
+    """
     from database.database_manager import (
         get_all_sensors,
         get_sensor,
@@ -142,6 +205,9 @@ def _sql_imports():
     return get_all_sensors, get_sensor, get_sensor_readings, get_database_schema_tables, llm_select_query
 
 async def _sql_list_sensors(_: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    SQL-mode handler: Return all sensors from the database.
+    """
     get_all_sensors, _, _, _, _ = _sql_imports()
     sensors = get_all_sensors()
     return {
@@ -150,6 +216,9 @@ async def _sql_list_sensors(_: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 async def _sql_get_sensor(args: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    SQL-mode handler: Return a single sensor by ID from the database.
+    """
     _, get_sensor, _, _, _ = _sql_imports()
     s = get_sensor(int(args["sensor_id"]))
     return {
@@ -158,6 +227,9 @@ async def _sql_get_sensor(args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 async def _sql_get_sensor_readings(args: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    SQL-mode handler: Return readings for a sensor between optional start and end dates.
+    """
     _, _, get_sensor_readings, _, _ = _sql_imports()
     sid = int(args["sensor_id"])
     start = args.get("start") or ""
@@ -169,6 +241,9 @@ async def _sql_get_sensor_readings(args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 async def _sql_get_database_schema_tables(_: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    SQL-mode handler: Return database schema including tables and columns.
+    """
     _, _, _, get_database_schema_tables, _ = _sql_imports()
     schema = get_database_schema_tables() or []
     return {
@@ -177,6 +252,9 @@ async def _sql_get_database_schema_tables(_: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 async def _sql_select_query(args: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    SQL-mode handler: Execute a read-only SELECT query and return rows.
+    """
     _, _, _, _, llm_select_query = _sql_imports()
     query = args.get("query") or ""
     query_result = llm_select_query(query)
@@ -185,17 +263,23 @@ async def _sql_select_query(args: Dict[str, Any]) -> Dict[str, Any]:
         "structuredContent": {"query_result": query_result},
     }
 
-# -----------------------------------------------------------------------------
-# Llama local (in-process) — lazy loader + chat wrapper
-# -----------------------------------------------------------------------------
+"""
+═══════════════════════════════════════════════════════════════════════════════
+LOCAL LLM (LLAMA.CPP IN-PROCESS)
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
 _LLM = None
 _LLM_LOCK = asyncio.Lock()
 verbose = True
 
 async def _ensure_llm():
     """
-    Lazily load the GGUF model via llama-cpp-python in a worker thread so we
-    don't block the event loop. Uses environment variables for config.
+    Lazily load the GGUF model via llama-cpp-python.
+
+    Loads in a worker thread to avoid blocking the event loop.
+    Uses the unified performance profile for configuration.
+    Thread-safe with async lock to prevent duplicate loading.
     """
     global _LLM
     if _LLM is not None:
@@ -207,15 +291,19 @@ async def _ensure_llm():
 
         def _load():
             from llama_cpp import Llama
+            profile = _get_profile()
             kwargs: Dict[str, Any] = {
-                "model_path": LLAMA_MODEL,
-                "n_ctx": LLM_N_CTX,
-                "n_threads": LLM_N_THREADS,
-                "n_gpu_layers": LLM_N_GPU_LAYERS,
+                "model_path": profile.model_path,
+                "n_ctx": profile.n_ctx,
+                "n_threads": profile.n_threads,
+                "n_gpu_layers": profile.n_gpu_layers,
+                "n_batch": profile.n_batch,
+                "use_mlock": profile.use_mlock,
+                "use_mmap": profile.use_mmap,
                 "verbose": verbose,
             }
-            if LLAMA_CHAT_FORMAT:
-                kwargs["chat_format"] = LLAMA_CHAT_FORMAT
+            if profile.chat_format:
+                kwargs["chat_format"] = profile.chat_format
             return Llama(**kwargs)
 
         _LLM = await asyncio.to_thread(_load)
@@ -223,16 +311,20 @@ async def _ensure_llm():
 
 async def _llama_chat_local(messages: List[Dict[str, str]]) -> str:
     """
-    Run a small chat completion against the local model and return text.
+    Run chat completion against the local model and return text.
+
+    Executes in a worker thread to avoid blocking the event loop.
+    Returns the message content or a truncated JSON dump on error.
     """
     llm = await _ensure_llm()
+    profile = _get_profile()
 
     def _run():
         return llm.create_chat_completion(
             messages=messages,
-            temperature=LLM_TEMP,
-            top_p=LLM_TOP_P,
-            max_tokens=LLM_MAX_TOKENS,
+            temperature=profile.temp,
+            top_p=profile.top_p,
+            max_tokens=profile.max_tokens,
         )
 
     out = await asyncio.to_thread(_run)
@@ -244,6 +336,11 @@ async def _llama_chat_local(messages: List[Dict[str, str]]) -> str:
 _JSON_RE = re.compile(r"\{.*\}", re.S)
 
 def _try_json(s: str) -> Optional[Dict[str, Any]]:
+    """
+    Extract and parse the first JSON object from a string.
+
+    Returns None if no valid JSON object is found.
+    """
     m = _JSON_RE.search(s or "")
     if not m:
         return None
@@ -252,10 +349,18 @@ def _try_json(s: str) -> Optional[Dict[str, Any]]:
     except Exception:
         return None
 
-# -----------------------------------------------------------------------------
-# explain_anomaly (uses local LLM for natural-language text; structure computed deterministically)
-# -----------------------------------------------------------------------------
+"""
+═══════════════════════════════════════════════════════════════════════════════
+ANOMALY EXPLANATION - HELPER FUNCTIONS
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
 def _severity_from_ratio(r: float) -> str:
+    """
+    Determine anomaly severity from score/threshold ratio.
+
+    Returns 'high', 'medium', or 'low' based on ratio thresholds.
+    """
     if r >= 1.25:
         return "high"
     if r >= 0.90:
@@ -263,10 +368,21 @@ def _severity_from_ratio(r: float) -> str:
     return "low"
 
 def _top_k(per_feature: Dict[str, float], k: int = 3) -> List[Dict[str, Any]]:
+    """
+    Return top k features by contribution in descending order.
+    """
     items = sorted(per_feature.items(), key=lambda kv: kv[1], reverse=True)
     return [{"name": n, "contribution": float(v)} for n, v in items[:k]]
 
 def _suggest_causes_actions(top_names: List[str]) -> tuple[List[str], List[str]]:
+    """
+    Suggest likely causes and actions based on top feature names.
+
+    Uses heuristics to match feature names (temp, vib, current) to
+    domain-specific causes and recommended actions.
+
+    Returns tuple of (causes, actions).
+    """
     causes: List[str] = []
     actions: List[str] = []
     name_set = {n.lower() for n in top_names}
@@ -293,7 +409,22 @@ def _suggest_causes_actions(top_names: List[str]) -> tuple[List[str], List[str]]
 
     return causes, actions
 
+"""
+═══════════════════════════════════════════════════════════════════════════════
+ANOMALY EXPLANATION - MAIN HANDLER
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
 async def _explain_anomaly(args: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Generate natural-language explanation of an anomaly.
+
+    Uses local LLM to generate operator-facing summary text.
+    Computes severity, top features, and suggested causes/actions deterministically.
+    Falls back to template-based explanation if LLM fails.
+
+    Returns MCP response with text content and structured explanation.
+    """
     equipment_id: str = args["equipment_id"]
     score: float = float(args["score"])
     threshold: float = float(args["threshold"])
@@ -350,9 +481,12 @@ async def _explain_anomaly(args: Dict[str, Any]) -> Dict[str, Any]:
         "structuredContent": structured,
     }
 
-# -----------------------------------------------------------------------------
-# Register tools
-# -----------------------------------------------------------------------------
+"""
+═══════════════════════════════════════════════════════════════════════════════
+TOOL REGISTRATION
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
 common_tools = [
     (
         "list_sensors",
@@ -450,7 +584,10 @@ else:
         ]
     )
 
-# Register shared tools
+"""
+Register common tools (sensors, readings, schema, queries).
+Handlers are selected based on DATA_SOURCE (file or sql).
+"""
 for name, title, desc, ins, outs in common_tools:
     TOOLS[name] = ToolSpec(
         name=name,
@@ -461,7 +598,9 @@ for name, title, desc, ins, outs in common_tools:
         handler=handlers[name],
     )
 
-# Register explain_anomaly (local LLM)
+"""
+Register explain_anomaly tool (uses local LLM).
+"""
 TOOLS["explain_anomaly"] = ToolSpec(
     name="explain_anomaly",
     title="Explain Anomaly",
