@@ -1,0 +1,260 @@
+"""
+Runtime performance profile loader with automatic GPU detection.
+
+This module provides a single function to load performance settings from:
+1. Environment variable overrides (highest priority)
+2. Explicit PROFILE selection (cpu_only or gpu_accel)
+3. Auto-detection of GPU capabilities (fallback)
+
+All llama.cpp configuration should be sourced through this module to maintain
+a single source of truth for inference settings.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import subprocess
+from typing import Optional
+
+from .perf_profiles import PerfProfile, cpu_only, gpu_accel
+
+log = logging.getLogger("config.load_perf")
+
+
+def _env_str(key: str, default: Optional[str] = None) -> Optional[str]:
+    """Read string from environment, returning None if empty."""
+    val = os.getenv(key)
+    if val is None or val == "":
+        return default
+    return val
+
+
+def _env_int(key: str, default: Optional[int] = None) -> Optional[int]:
+    """Read int from environment, returning default on error."""
+    val = _env_str(key)
+    if val is None:
+        return default
+    try:
+        return int(val)
+    except ValueError:
+        log.warning(f"Invalid integer for {key}={val}, using default={default}")
+        return default
+
+
+def _env_float(key: str, default: Optional[float] = None) -> Optional[float]:
+    """Read float from environment, returning default on error."""
+    val = _env_str(key)
+    if val is None:
+        return default
+    try:
+        return float(val)
+    except ValueError:
+        log.warning(f"Invalid float for {key}={val}, using default={default}")
+        return default
+
+
+def _env_bool(key: str, default: bool = False) -> bool:
+    """Read boolean from environment."""
+    val = _env_str(key)
+    if val is None:
+        return default
+    return val.strip().lower() in {"1", "true", "yes", "y", "on"}
+
+
+def _detect_gpu() -> bool:
+    """
+    Attempt to detect a usable GPU with sufficient VRAM.
+
+    Returns True if:
+    - nvidia-smi or rocm-smi is available and shows a device
+    - VRAM >= 8 GB (8192 MiB) for NVIDIA GPUs
+
+    Never crashes - logs and returns False on any error.
+    """
+    # Check CUDA_VISIBLE_DEVICES for explicit disable
+    cuda_devices = os.getenv("CUDA_VISIBLE_DEVICES", "").strip()
+    if cuda_devices == "-1" or cuda_devices == "":
+        log.info("CUDA_VISIBLE_DEVICES is empty or -1, GPU detection disabled")
+        return False
+
+    # Try nvidia-smi
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if result.returncode == 0:
+            lines = result.stdout.strip().split("\n")
+            if lines and lines[0]:
+                try:
+                    vram_mb = float(lines[0].strip())
+                    if vram_mb >= 8192:
+                        log.info(f"Detected NVIDIA GPU with {vram_mb:.0f} MiB VRAM")
+                        return True
+                    else:
+                        log.info(f"NVIDIA GPU has insufficient VRAM: {vram_mb:.0f} MiB < 8192 MiB")
+                        return False
+                except ValueError:
+                    pass
+    except (FileNotFoundError, subprocess.TimeoutExpired, Exception) as e:
+        log.debug(f"nvidia-smi check failed: {e}")
+
+    # Try rocm-smi for AMD GPUs
+    try:
+        result = subprocess.run(
+            ["rocm-smi", "--showmeminfo", "vram"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if result.returncode == 0 and "Total" in result.stdout:
+            log.info("Detected AMD GPU via rocm-smi")
+            # Simplified check - if rocm-smi works, assume sufficient VRAM
+            return True
+    except (FileNotFoundError, subprocess.TimeoutExpired, Exception) as e:
+        log.debug(f"rocm-smi check failed: {e}")
+
+    log.info("No suitable GPU detected, using CPU-only profile")
+    return False
+
+
+def load_performance_profile() -> PerfProfile:
+    """
+    Load and return the effective performance profile.
+
+    Priority order:
+    1. Individual environment variable overrides (applied to selected profile)
+    2. PROFILE env var (cpu_only, gpu_accel)
+    3. Auto-detection (NVIDIA/AMD GPU → gpu_accel, else → cpu_only)
+
+    Environment variable overrides:
+    - MODEL, MODEL_PATH: model file path
+    - LLAMACPP_CHAT_FORMAT, LLAMA_CHAT_FORMAT: chat template
+    - LLAMACPP_N_CTX: context window size
+    - LLAMACPP_N_BATCH: batch size
+    - LLAMACPP_N_UBATCH: micro-batch size
+    - LLAMACPP_N_THREADS: CPU thread count
+    - LLAMACPP_NUMA: NUMA support
+    - LLAMACPP_N_GPU_LAYERS: GPU layer offload count
+    - LLAMACPP_USE_MLOCK: lock model in RAM
+    - LLAMACPP_USE_MMAP: memory-map model file
+    - LLAMACPP_F16_KV: use f16 for KV cache
+    - LLAMACPP_FLASH_ATTN: enable flash attention
+    - LLAMACPP_LOW_VRAM: low VRAM mode
+    - LLAMACPP_ROPE_FREQ_SCALE: RoPE frequency scaling
+    - LLAMACPP_ROPE_FREQ_BASE: RoPE frequency base
+    - LLM_TEMP: sampling temperature
+    - LLM_TOP_P: top-p sampling
+    - LLM_MAX_TOKENS: max output tokens
+
+    Returns:
+        Configured PerfProfile instance with all settings resolved
+    """
+    # Step 1: Select base profile
+    profile_name = _env_str("PROFILE", "").lower()
+
+    if profile_name == "cpu_only":
+        profile = cpu_only
+        log.info("Using explicit cpu_only profile")
+    elif profile_name == "gpu_accel":
+        profile = gpu_accel
+        log.info("Using explicit gpu_accel profile")
+    elif profile_name and profile_name != "auto":
+        log.warning(f"Unknown PROFILE={profile_name}, falling back to auto-detection")
+        # Auto-detect
+        if _detect_gpu():
+            profile = gpu_accel
+            log.info("Auto-detected GPU, using gpu_accel profile")
+        else:
+            profile = cpu_only
+            log.info("No GPU detected, using cpu_only profile")
+    else:
+        # Auto-detect (default behavior)
+        if _detect_gpu():
+            profile = gpu_accel
+            log.info("Auto-detected GPU, using gpu_accel profile")
+        else:
+            profile = cpu_only
+            log.info("No GPU detected, using cpu_only profile")
+
+    # Step 2: Create a copy to avoid mutating the preset
+    from dataclasses import replace
+
+    # Step 3: Apply environment overrides
+    overrides = {}
+
+    # Model configuration
+    model_override = _env_str("MODEL_PATH") or _env_str("MODEL")
+    if model_override:
+        overrides["model_path"] = model_override
+
+    chat_fmt = _env_str("LLAMACPP_CHAT_FORMAT") or _env_str("LLAMA_CHAT_FORMAT")
+    if chat_fmt:
+        overrides["chat_format"] = chat_fmt
+
+    # Context and memory
+    if (n_ctx := _env_int("LLAMACPP_N_CTX")) is not None:
+        overrides["n_ctx"] = n_ctx
+    if (n_batch := _env_int("LLAMACPP_N_BATCH")) is not None:
+        overrides["n_batch"] = n_batch
+    if (n_ubatch := _env_int("LLAMACPP_N_UBATCH")) is not None:
+        overrides["n_ubatch"] = n_ubatch
+
+    # CPU settings
+    if (n_threads := _env_int("LLAMACPP_N_THREADS")) is not None:
+        overrides["n_threads"] = n_threads
+    if (numa := _env_str("LLAMACPP_NUMA")) is not None:
+        overrides["numa"] = _env_bool("LLAMACPP_NUMA")
+
+    # GPU settings
+    if (n_gpu := _env_int("LLAMACPP_N_GPU_LAYERS")) is not None:
+        overrides["n_gpu_layers"] = n_gpu
+    if (low_vram := _env_str("LLAMACPP_LOW_VRAM")) is not None:
+        overrides["low_vram_mode"] = _env_bool("LLAMACPP_LOW_VRAM")
+
+    # Memory management
+    if (mlock := _env_str("LLAMACPP_USE_MLOCK")) is not None:
+        overrides["use_mlock"] = _env_bool("LLAMACPP_USE_MLOCK")
+    if (mmap := _env_str("LLAMACPP_USE_MMAP")) is not None:
+        overrides["use_mmap"] = _env_bool("LLAMACPP_USE_MMAP")
+    if (f16 := _env_str("LLAMACPP_F16_KV")) is not None:
+        overrides["f16_kv"] = _env_bool("LLAMACPP_F16_KV")
+
+    # Advanced features
+    if (flash := _env_str("LLAMACPP_FLASH_ATTN")) is not None:
+        overrides["flash_attn"] = _env_bool("LLAMACPP_FLASH_ATTN")
+    if (rope_scale := _env_float("LLAMACPP_ROPE_FREQ_SCALE")) is not None:
+        overrides["rope_freq_scale"] = rope_scale
+    if (rope_base := _env_float("LLAMACPP_ROPE_FREQ_BASE")) is not None:
+        overrides["rope_freq_base"] = rope_base
+
+    # Inference parameters
+    if (temp := _env_float("LLM_TEMP")) is not None:
+        overrides["temp"] = temp
+    if (top_p := _env_float("LLM_TOP_P")) is not None:
+        overrides["top_p"] = top_p
+    if (max_tok := _env_int("LLM_MAX_TOKENS")) is not None:
+        overrides["max_tokens"] = max_tok
+
+    # Apply all overrides
+    if overrides:
+        profile = replace(profile, **overrides)
+        log.info(f"Applied {len(overrides)} environment override(s) to {profile.profile_name} profile")
+
+    # Log final effective configuration
+    log.info(
+        f"Effective profile: {profile.profile_name} | "
+        f"model={os.path.basename(profile.model_path)} | "
+        f"n_ctx={profile.n_ctx} | "
+        f"n_gpu_layers={profile.n_gpu_layers} | "
+        f"n_threads={profile.n_threads or 'auto'} | "
+        f"temp={profile.temp} | "
+        f"max_tokens={profile.max_tokens}"
+    )
+
+    return profile
