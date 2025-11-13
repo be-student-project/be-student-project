@@ -32,3 +32,4 @@ HEALTHCHECK --interval=60s --timeout=2s --retries=3 \
   CMD python -c "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8090/health',timeout=2).getcode()==200 else sys.exit(1)"
 
 CMD ["uvicorn","mcp_server:app","--host","0.0.0.0","--port","8090","--log-level","debug"]
+

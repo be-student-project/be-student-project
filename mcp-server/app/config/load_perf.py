@@ -64,59 +64,104 @@ def _env_bool(key: str, default: bool = False) -> bool:
 
 def _detect_gpu() -> bool:
     """
-    Attempt to detect a usable GPU with sufficient VRAM.
+    Attempt to detect a usable GPU for llama-cpp-python.
 
     Returns True if:
-    - nvidia-smi or rocm-smi is available and shows a device
-    - VRAM >= 8 GB (8192 MiB) for NVIDIA GPUs
+    - GPU device files are present and accessible
+    - CUDA runtime is available via llama-cpp-python
+    - nvidia-smi or rocm-smi confirms GPU availability
 
+    This approach works inside containers where nvidia-smi may not be installed.
     Never crashes - logs and returns False on any error.
     """
     # Check CUDA_VISIBLE_DEVICES for explicit disable
-    '''cuda_devices = os.getenv("CUDA_VISIBLE_DEVICES", "").strip()
-    if cuda_devices == "-1" or cuda_devices == "":
-        log.info("CUDA_VISIBLE_DEVICES is empty or -1, GPU detection disabled")
-        return False'''
+    cuda_devices = os.getenv("CUDA_VISIBLE_DEVICES", "").strip()
+    if cuda_devices == "-1":
+        log.info("CUDA_VISIBLE_DEVICES=-1, GPU detection explicitly disabled")
+        return False
 
-    # Try nvidia-smi
+    # Method 1: Check for NVIDIA GPU device files (works in containers with GPU passthrough)
+    # This is the most reliable method for Docker containers
+    try:
+        if os.path.exists("/dev"):
+            nvidia_devices = [f for f in os.listdir("/dev") if f.startswith("nvidia")]
+            if nvidia_devices:
+                log.info(f"Detected NVIDIA GPU device files: {nvidia_devices}")
+                # Verify we can actually access them (not just that they exist)
+                try:
+                    # Try to open nvidia0 to confirm access
+                    if os.path.exists("/dev/nvidia0"):
+                        with open("/dev/nvidia0", "rb") as f:
+                            # Just try to open, don't read
+                            pass
+                        log.info("Confirmed GPU device access")
+                        return True
+                except (PermissionError, OSError) as e:
+                    log.warning(f"GPU devices exist but cannot be accessed: {e}")
+                    log.info("This may indicate GPU passthrough is not configured correctly")
+                    return False
+    except Exception as e:
+        log.debug(f"Device file check failed: {e}")
+
+    # Method 2: Check for AMD GPU device files (ROCm)
+    try:
+        if os.path.exists("/dev/dri"):
+            dri_devices = [f for f in os.listdir("/dev/dri") if f.startswith("render")]
+            if dri_devices:
+                log.info(f"Detected AMD/Intel GPU devices: {dri_devices}")
+                return True
+    except Exception as e:
+        log.debug(f"DRI device check failed: {e}")
+
+    # Method 3: Check if llama-cpp-python was built with GPU support
+    # This only works after llama_cpp is imported, so it may not be available yet
+    try:
+        from llama_cpp import llama_cpp
+        if hasattr(llama_cpp, 'llama_supports_gpu_offload'):
+            supports_gpu = llama_cpp.llama_supports_gpu_offload()
+            if supports_gpu:
+                log.info("Detected GPU support via llama-cpp-python (CUDA/ROCm backend available)")
+                return True
+            else:
+                log.debug("llama-cpp-python does not support GPU offload (built for CPU-only)")
+    except ImportError:
+        log.debug("llama-cpp-python not yet imported, skipping library check")
+    except (AttributeError, Exception) as e:
+        log.debug(f"llama-cpp-python GPU check failed: {e}")
+
+    # Method 4: Try nvidia-smi if available (may not be in minimal containers)
     try:
         result = subprocess.run(
-            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
             capture_output=True,
             text=True,
             timeout=5,
             check=False,
         )
-        if result.returncode == 0:
-            lines = result.stdout.strip().split("\n")
-            if lines and lines[0]:
-                try:
-                    vram_mb = float(lines[0].strip())
-                    if vram_mb >= 8192:
-                        log.info(f"Detected NVIDIA GPU with {vram_mb:.0f} MiB VRAM")
-                        return True
-                    else:
-                        log.info(f"NVIDIA GPU has insufficient VRAM: {vram_mb:.0f} MiB < 8192 MiB")
-                        return False
-                except ValueError:
-                    pass
-    except (FileNotFoundError, subprocess.TimeoutExpired, Exception) as e:
+        if result.returncode == 0 and result.stdout.strip():
+            gpu_name = result.stdout.strip().split('\n')[0]
+            log.info(f"Detected NVIDIA GPU via nvidia-smi: {gpu_name}")
+            return True
+    except FileNotFoundError:
+        log.debug("nvidia-smi not found in container")
+    except (subprocess.TimeoutExpired, Exception) as e:
         log.debug(f"nvidia-smi check failed: {e}")
 
-    # Try rocm-smi for AMD GPUs
+    # Method 5: Try rocm-smi for AMD GPUs
     try:
         result = subprocess.run(
-            ["rocm-smi", "--showmeminfo", "vram"],
+            ["rocm-smi", "--showid"],
             capture_output=True,
             text=True,
             timeout=5,
             check=False,
         )
-        if result.returncode == 0 and "Total" in result.stdout:
+        if result.returncode == 0 and result.stdout.strip():
             log.info("Detected AMD GPU via rocm-smi")
-            # Simplified check - if rocm-smi works, assume sufficient VRAM
             return True
-    except (FileNotFoundError, subprocess.TimeoutExpired, Exception) as e:
+    except FileNotFoundError:
+        log.debug("rocm-smi not found")
+    except (subprocess.TimeoutExpired, Exception) as e:
         log.debug(f"rocm-smi check failed: {e}")
 
     log.info("No suitable GPU detected, using CPU-only profile")

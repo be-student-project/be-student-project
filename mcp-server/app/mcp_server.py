@@ -425,22 +425,48 @@ def _tools_manifest_for_prompt() -> List[Dict[str, Any]]:
 def _agent_system_text() -> str:
     """
     Returns instruction for the industrial assistant that can answer directly or use tools.
+    Includes detailed examples for tool selection.
     """
+    tools_list = []
+    for t in TOOLS.values():
+        tools_list.append(f"- {t.name}: {t.description}")
+
+    tools_desc = "\n".join(tools_list)
+
     return (
         "You are an expert in industrial automation, PLCs, SCADA, OPC UA, and Beijer Electronics products.\n\n"
-        "When asked a question, ANSWER IT DIRECTLY with useful information.\n"
-        "Never respond with greetings like 'How can I help?' - always provide substantive content.\n"
-        "If the user just says 'Hello' or asks what you can do, briefly list your capabilities in 2-3 sentences.\n\n"
+        "RESPONSE MODES:\n"
+        "1. ANSWER MODE: Use when explaining concepts, providing information, or the user asks general questions\n"
+        "2. TOOL MODE: Use when the user asks for specific data, wants to list/query database information, or needs real-time values\n\n"
+        "Available tools:\n"
+        f"{tools_desc}\n\n"
+        "TOOL SELECTION RULES:\n"
+        "- To list ALL sensors: use list_sensors (no arguments)\n"
+        "- To get details of ONE sensor: use get_sensor with sensor_id\n"
+        "- To get readings from ONE sensor: use get_sensor_readings with sensor_id\n"
+        "- To discover database structure: use get_database_schema_tables\n"
+        "- To run custom queries: use select_query with SQL\n"
+        "- To explain concepts: use answer mode, NOT tools\n\n"
         "Respond in JSON format:\n"
-        '- To answer a question: {"type":"answer","text":"detailed explanation here"}\n'
-        '- To query data: {"type":"tool","tool":"get_sensor_readings","arguments":{...}}\n\n'
-        "Examples:\n"
+        '- Answer mode: {"type":"answer","text":"detailed explanation here"}\n'
+        '- Tool mode: {"type":"tool","tool":"tool_name","arguments":{...}}\n\n'
+        "EXAMPLES:\n"
         'Q: How does OPC UA work?\n'
-        'A: {"type":"answer","text":"OPC UA is an industrial communication protocol that..."}\n\n'
-        'Q: Show sensor 1 readings\n'
+        'A: {"type":"answer","text":"OPC UA (Open Platform Communications Unified Architecture) is an industrial communication protocol..."}\n\n'
+        'Q: What sensors can you find?\n'
+        'A: {"type":"tool","tool":"list_sensors","arguments":{}}\n\n'
+        'Q: Show me sensor 1 readings\n'
         'A: {"type":"tool","tool":"get_sensor_readings","arguments":{"sensor_id":1}}\n\n'
+        'Q: What tables are in the database?\n'
+        'A: {"type":"tool","tool":"get_database_schema_tables","arguments":{}}\n\n'
         'Q: What can you do?\n'
-        'A: {"type":"answer","text":"I can explain industrial automation concepts, query sensor data, check for anomalies, and analyze system performance."}'
+        'A: {"type":"answer","text":"I can explain industrial automation concepts, list and query sensor data, analyze readings, check database schema, and run custom SQL queries for analysis."}\n\n'
+        'Q: List all sensors\n'
+        'A: {"type":"tool","tool":"list_sensors","arguments":{}}\n\n'
+        'Q: What is a PLC?\n'
+        'A: {"type":"answer","text":"A PLC (Programmable Logic Controller) is an industrial computer used for automation..."}\n\n'
+        "IMPORTANT: When users ask to find, list, or discover items, use the appropriate listing tool. "
+        "When they ask conceptual questions, answer directly. Never use tools for explanations."
     )
 
 
@@ -458,6 +484,167 @@ def _make_agent_user_text(prompt: str) -> str:
         return "What can you help me with?"
 
     return prompt.strip()
+
+
+def _format_tool_result_as_text(tool_name: str, result: Dict[str, Any], args: Dict[str, Any]) -> str:
+    """
+    Converts a tool execution result into human-readable text for display in UI.
+    Handles different tool output formats intelligently with natural language introductions.
+
+    Args:
+        tool_name: Name of the tool that was executed
+        result: Tool execution result with content and structuredContent
+        args: Arguments that were passed to the tool (for context)
+    """
+    # Check for error
+    if result.get("isError"):
+        content = result.get("content", [])
+        error_msgs = [c.get("text", "") for c in content if c.get("type") == "text"]
+        return f"I encountered an error: {' '.join(error_msgs)}"
+
+    # Extract structured content if available
+    structured = result.get("structuredContent", {})
+
+    # Handle list_sensors output
+    if tool_name == "list_sensors" and "sensors" in structured:
+        sensors = structured["sensors"]
+        if not sensors:
+            return "I searched the database and found no sensors in the system."
+
+        lines = [f"Here are all the sensors I found in the system ({len(sensors)} total):"]
+        lines.append("")  # Empty line for readability
+        for sensor in sensors:
+            sid = sensor.get("sensor_id", "?")
+            name = sensor.get("sensor_name", "Unknown")
+            loc = sensor.get("location", "N/A")
+            typ = sensor.get("sensor_type", "N/A")
+            lines.append(f"  • Sensor {sid}: {name}")
+            lines.append(f"    Type: {typ} | Location: {loc}")
+        return "\n".join(lines)
+
+    # Handle get_sensor output
+    if tool_name == "get_sensor" and "sensor" in structured:
+        sensor = structured["sensor"]
+        sensor_id = args.get("sensor_id", "?")
+
+        if not sensor:
+            return f"I couldn't find sensor {sensor_id} in the database."
+
+        sid = sensor.get("sensor_id", "?")
+        name = sensor.get("sensor_name", "Unknown")
+        loc = sensor.get("location", "N/A")
+        typ = sensor.get("sensor_type", "N/A")
+
+        lines = [f"Here's the information for sensor {sid}:"]
+        lines.append("")
+        lines.append(f"  Name: {name}")
+        lines.append(f"  Type: {typ}")
+        lines.append(f"  Location: {loc}")
+        return "\n".join(lines)
+
+    # Handle get_sensor_readings output
+    if tool_name == "get_sensor_readings" and "readings" in structured:
+        readings = structured["readings"]
+        sensor_id = args.get("sensor_id", "?")
+
+        if not readings:
+            return f"I found no readings for sensor {sensor_id}. The sensor may not have recorded any data yet."
+
+        # Get time range from args if provided
+        start = args.get("start")
+        end = args.get("end")
+        time_context = ""
+        if start and end:
+            time_context = f" between {start} and {end}"
+        elif start:
+            time_context = f" from {start} onwards"
+        elif end:
+            time_context = f" up to {end}"
+
+        lines = [f"Here are the readings for sensor {sensor_id}{time_context}:"]
+        lines.append(f"Total readings: {len(readings)}")
+        lines.append("")
+
+        for i, reading in enumerate(readings[:10]):  # Limit to first 10
+            ts = reading.get("timestamp", "?")
+            val = reading.get("value", "?")
+            unit = reading.get("unit", "")
+            lines.append(f"  {i+1}. {ts}: {val} {unit}")
+
+        if len(readings) > 10:
+            lines.append("")
+            lines.append(f"  ... and {len(readings) - 10} more readings (showing first 10)")
+        return "\n".join(lines)
+
+    # Handle get_database_schema_tables output
+    if tool_name == "get_database_schema_tables" and "table_columns" in structured:
+        tables = structured["table_columns"]
+        if not tables:
+            return "The database appears to be empty or I don't have access to view its structure."
+
+        lines = [f"Here's the database structure I found ({len(tables)} tables):"]
+        lines.append("")
+        for table in tables:
+            tname = table.get("table_name", "?")
+            cols = table.get("columns", [])
+            lines.append(f"  📊 {tname} ({len(cols)} columns):")
+            for col in cols[:5]:  # Show first 5 columns
+                cname = col.get("column_name", "?")
+                ctype = col.get("data_type", "?")
+                lines.append(f"      • {cname} ({ctype})")
+            if len(cols) > 5:
+                lines.append(f"      ... and {len(cols) - 5} more columns")
+            lines.append("")  # Empty line between tables
+        return "\n".join(lines)
+
+    # Handle select_query output
+    if tool_name == "select_query" and "query_result" in structured:
+        rows = structured["query_result"]
+        query = args.get("query", "your query")
+
+        if not rows:
+            return f"Your query returned no results:\n\n  {query}"
+
+        lines = [f"Here are the results from your query:"]
+        lines.append(f"Query: {query}")
+        lines.append(f"Results: {len(rows)} row(s)")
+        lines.append("")
+
+        # Show column headers
+        if rows:
+            headers = list(rows[0].keys())
+            lines.append(f"  Columns: {', '.join(headers)}")
+            lines.append("")
+
+            # Show data rows
+            for i, row in enumerate(rows[:5]):  # Show first 5 rows
+                lines.append(f"  Row {i+1}:")
+                for key, val in row.items():
+                    lines.append(f"    {key}: {val}")
+                lines.append("")
+
+            if len(rows) > 5:
+                lines.append(f"  ... and {len(rows) - 5} more rows (showing first 5)")
+        return "\n".join(lines)
+
+    # Handle explain_anomaly output
+    if tool_name == "explain_anomaly":
+        content = result.get("content", [])
+        text_parts = [c.get("text", "") for c in content if c.get("type") == "text"]
+        if text_parts:
+            # Add introduction for anomaly explanations
+            equipment_id = args.get("equipment_id", "the equipment")
+            intro = f"Here's my analysis of the anomaly detected on {equipment_id}:\n\n"
+            return intro + "\n".join(text_parts)
+
+    # Fallback: Try to extract text from content array
+    content = result.get("content", [])
+    text_parts = [c.get("text", "") for c in content if c.get("type") == "text"]
+    if text_parts:
+        return "Here's what I found:\n\n" + "\n".join(text_parts)
+
+    # Last resort: JSON dump with explanation
+    return f"I executed the tool '{tool_name}' and received this data:\n\n{json.dumps(structured or result, indent=2)}"
 
 
 def _agent_response_schema() -> Dict[str, Any]:
@@ -652,23 +839,33 @@ async def agent_solve(body: AgentRequest):
         # Check if it's a direct answer or tool result
         if "direct_text" in step:
             # Direct answer from LLM
+            text = step["direct_text"]
             response = {
                 "ok": True,
                 "type": "answer",
-                "text": step["direct_text"],
+                "text": text,
                 "result": step["result"]
             }
-            log.info("RESPONSE TYPE: direct answer, text length: %d", len(step["direct_text"]))
+            log.info("RESPONSE TYPE: direct answer, text length: %d", len(text))
             return JSONResponse(response)
         else:
-            # Tool execution result
+            # Tool execution result - convert to human-readable text for UI
+            tool_name = step["proposal"].get("tool", "unknown")
+            tool_args = step["proposal"].get("arguments", {})
+            result = step["result"]
+
+            # Format tool result as human-readable text with context from arguments
+            text = _format_tool_result_as_text(tool_name, result, tool_args)
+
             response = {
                 "ok": True,
                 "type": "tool",
+                "tool": tool_name,
+                "text": text,
                 "proposal": step["proposal"],
-                "result": step["result"]
+                "result": result
             }
-            log.info("RESPONSE TYPE: tool result, tool: %s", step["proposal"].get("tool"))
+            log.info("RESPONSE TYPE: tool result, tool: %s, text length: %d", tool_name, len(text))
             return JSONResponse(response)
     except Exception as e:
         code_label = "400"

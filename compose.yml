@@ -9,14 +9,12 @@ services:
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
 
       # Performance profile system
-      PROFILE: auto #(default - auto-detects NVIDIA/AMD GPU)
-      # Uncomment to force a specific profile:
-      # PROFILE: cpu_only
-      #PROFILE: gpu_accel
+      # Default: auto (detects GPU if available, falls back to CPU)
+      # GPU must be passed through via deploy.resources.reservations
+      PROFILE: auto
 
       # Optional: Override individual settings
-      # LLAMACPP_N_GPU_LAYERS: "-1" # Offload all possible layers to GPU
-      # LLAMACPP_N_CTX: "40960"
+      # LLAMACPP_N_CTX: "8192"
       # LLM_MAX_TOKENS: "512"
 
       DB_HOST: ${MCP_DB_HOST:-db}
@@ -53,13 +51,8 @@ services:
       retries: 5
       start_period: 20s
     networks: [iotmesh]
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+    # Note: GPU passthrough is handled by compose.gpu.yml override
+    # For GPU support: docker compose -f compose.yml -f compose.gpu.yml up -d
 
   db:
     image: mysql:9.5.0
