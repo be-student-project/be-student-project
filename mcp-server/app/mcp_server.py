@@ -32,8 +32,8 @@ from typing import Any, Dict, Optional, List
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
-from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.encoders import jsonable_encoder
+from fastapi.middleware.cors import CORSMiddleware
 from jsonschema import ValidationError
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel
@@ -84,6 +84,24 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+"""
+Configure CORS middleware.
+Must be added before application startup.
+"""
+_CORS_ORIGINS = (
+    os.getenv("CORS_ORIGINS", "http://localhost:10124,http://127.0.0.1:10124")
+    .split(",")
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in _CORS_ORIGINS if o.strip()] or ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["*"],
+    allow_credentials=False,
+    max_age=86400,
+)
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
