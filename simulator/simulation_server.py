@@ -1,4 +1,5 @@
 from opcua import Server
+from opcua import ua
 
 class SimulationServer:
     def __init__(self, num_equipment=3):
@@ -21,6 +22,7 @@ class SimulationServer:
         # Dictionary to hold references to variables for each equipment
         # Key: equipment name or index, Value: dict of variable name -> node
         self.equipment_data = {}
+        self.manufacturing_data = {}
 
         # Create multiple equipment nodes, each with a set of variables
         for i in range(1, num_equipment + 1):
@@ -57,6 +59,82 @@ class SimulationServer:
                 "Voltage": voltage_node,
                 "Watts": watts_node
             }
+        
+        # Initialize manufacturing production tags
+        self._init_manufacturing_tags()
+    
+    def _init_manufacturing_tags(self):
+        """Initialize manufacturing production tags."""
+        mfg_node = self.simulation_node.add_object(self.namespace_idx, "Manufacturing")
+        
+        # Production control tags
+        self.manufacturing_data["MasterProdPhaseError"] = mfg_node.add_variable(
+            self.namespace_idx, "MasterProdPhaseError", 0, varianttype=ua.VariantType.Int16)
+        self.manufacturing_data["MasterProdPhaseError"].set_writable()
+        
+        self.manufacturing_data["BagsPerRoll"] = mfg_node.add_variable(
+            self.namespace_idx, "BagsPerRoll", 100, varianttype=ua.VariantType.Int16)
+        self.manufacturing_data["BagsPerRoll"].set_writable()
+        
+        self.manufacturing_data["IonizationStatus"] = mfg_node.add_variable(
+            self.namespace_idx, "IonizationStatus", 0, varianttype=ua.VariantType.Int16)
+        self.manufacturing_data["IonizationStatus"].set_writable()
+        
+        self.manufacturing_data["BagCount"] = mfg_node.add_variable(
+            self.namespace_idx, "BagCount", 0, varianttype=ua.VariantType.Int16)
+        self.manufacturing_data["BagCount"].set_writable()
+        
+        self.manufacturing_data["AxisMaster"] = mfg_node.add_variable(
+            self.namespace_idx, "AxisMaster", 0, varianttype=ua.VariantType.Int16)
+        self.manufacturing_data["AxisMaster"].set_writable()
+        
+        self.manufacturing_data["MachineRunning"] = mfg_node.add_variable(
+            self.namespace_idx, "MachineRunning", False, varianttype=ua.VariantType.Boolean)
+        self.manufacturing_data["MachineRunning"].set_writable()
+        
+        self.manufacturing_data["DiffBetwLanes"] = mfg_node.add_variable(
+            self.namespace_idx, "DiffBetwLanes", 0, varianttype=ua.VariantType.Int16)
+        self.manufacturing_data["DiffBetwLanes"].set_writable()
+        
+        self.manufacturing_data["Web1"] = mfg_node.add_variable(
+            self.namespace_idx, "Web1", 0, varianttype=ua.VariantType.Int32)
+        self.manufacturing_data["Web1"].set_writable()
+        
+        self.manufacturing_data["Web2"] = mfg_node.add_variable(
+            self.namespace_idx, "Web2", 0, varianttype=ua.VariantType.Int32)
+        self.manufacturing_data["Web2"].set_writable()
+        
+        self.manufacturing_data["AlarmsActive"] = mfg_node.add_variable(
+            self.namespace_idx, "AlarmsActive", False, varianttype=ua.VariantType.Boolean)
+        self.manufacturing_data["AlarmsActive"].set_writable()
+        
+        self.manufacturing_data["AlarmsUnacknowledged"] = mfg_node.add_variable(
+            self.namespace_idx, "AlarmsUnacknowledged", False, varianttype=ua.VariantType.Boolean)
+        self.manufacturing_data["AlarmsUnacknowledged"].set_writable()
+        
+        # Axis control tags
+        axis_tags = ["AxisSeparationNip", "AxisInfeedNipLeft", "AxisInfeedNipRight", 
+                     "AxisWindingBeltLeft", "AxisWindingBeltRight", "AxisWindingBelt", "AxisInfeedNip"]
+        for tag in axis_tags:
+            self.manufacturing_data[tag] = mfg_node.add_variable(
+                self.namespace_idx, tag, 0.0, varianttype=ua.VariantType.Double)
+            self.manufacturing_data[tag].set_writable()
+        
+        # Process parameter tags
+        process_tags = ["ProductRegMode", "MissingRegMarks", "SparkSensitivity", "GuideBelts",
+                       "DualMode", "LayOn"]
+        for tag in process_tags:
+            self.manufacturing_data[tag] = mfg_node.add_variable(
+                self.namespace_idx, tag, 0, varianttype=ua.VariantType.Int16)
+            self.manufacturing_data[tag].set_writable()
+        
+        # Speed and position tags
+        position_tags = ["SpeedOffset", "TapeLength", "WaitOffset", "OnRollPosMM", 
+                        "OnRollPosMMs", "ChuckSpeedRPM", "ChuckSpeedMMs", "PrepareTapeMs"]
+        for tag in position_tags:
+            self.manufacturing_data[tag] = mfg_node.add_variable(
+                self.namespace_idx, tag, 0.0, varianttype=ua.VariantType.Double)
+            self.manufacturing_data[tag].set_writable()
 
     def start(self):
         """Start the OPC UA server (begin listening for client connections)."""
