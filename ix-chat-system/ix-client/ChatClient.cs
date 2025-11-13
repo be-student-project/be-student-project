@@ -19,6 +19,7 @@ namespace Beijer.Ix.ChatClient
 
     /// <summary>
     /// IX HMI friendly chat client with support for one-shot requests and SSE streaming
+    /// Compatible with the Beijer MCP Server /agent endpoints
     /// </summary>
     public class ChatClient : IDisposable
     {
@@ -29,7 +30,7 @@ namespace Beijer.Ix.ChatClient
         /// <summary>
         /// Initialize new ChatClient
         /// </summary>
-        /// <param name="baseUrl">Base URL of the chat gateway (e.g., http://127.0.0.1:3000)</param>
+        /// <param name="baseUrl">Base URL of the chat gateway (e.g., http://127.0.0.1:8090)</param>
         public ChatClient(string baseUrl)
         {
             _baseUrl = baseUrl?.TrimEnd('/') ?? throw new ArgumentNullException(nameof(baseUrl));
@@ -41,52 +42,46 @@ namespace Beijer.Ix.ChatClient
         /// Send a prompt and get back the final answer
         /// </summary>
         /// <param name="prompt">The prompt to send</param>
-        /// <param name="temperature">Optional temperature for response randomness</param>
+        /// <param name="maxSteps">Optional max steps for multi-step reasoning (default: 2)</param>
         /// <param name="cancellationToken">Cancellation token</param>
         /// <returns>The final answer from the assistant</returns>
-        public async Task<string> AskOnceAsync(string prompt, CancellationToken cancellationToken = default)
+        public async Task<string> AskOnceAsync(string prompt, int? maxSteps = null, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(prompt))
                 throw new ArgumentException("Prompt cannot be null or empty", nameof(prompt));
 
             var requestBody = new
             {
-                messages = new[] 
-                { 
-                    new { role = "user", content = prompt } 
-                },
-                stream = false
+                prompt = prompt,
+                max_steps = maxSteps
             };
-
 
             var json = JsonSerializer.Serialize(requestBody);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.PostAsync($"{_baseUrl}/v1/chat/completions", content, cancellationToken);
+            var response = await _httpClient.PostAsync($"{_baseUrl}/agent/solve", content, cancellationToken);
+
             response.EnsureSuccessStatusCode();
 
             var responseContent = await response.Content.ReadAsStringAsync();
             
-            // Parse response based on the new endpoint's format
+            // Parse response based on MCP server's /agent/solve format
             using var doc = JsonDocument.Parse(responseContent);
             
             // Check for error first
-            if (doc.RootElement.TryGetProperty("error", out var errorElement))
+            if (doc.RootElement.TryGetProperty("ok", out var okElement) && !okElement.GetBoolean())
             {
-                throw new InvalidOperationException($"Server error: {errorElement.GetString()}");
+                if (doc.RootElement.TryGetProperty("error", out var errorElement))
+                {
+                    throw new InvalidOperationException($"Server error: {errorElement.GetString()}");
+                }
+                throw new InvalidOperationException("Server returned ok: false");
             }
             
-            // Extract the assistant's message content
-            // The exact path depends on the API's response format
-            if (doc.RootElement.TryGetProperty("choices", out var choicesElement) && 
-                choicesElement.GetArrayLength() > 0)
+            // Extract the text field (present in both "answer" and "tool" response types)
+            if (doc.RootElement.TryGetProperty("text", out var textElement))
             {
-                var firstChoice = choicesElement[0];
-                if (firstChoice.TryGetProperty("message", out var messageElement) &&
-                    messageElement.TryGetProperty("content", out var contentElement))
-                {
-                    return contentElement.GetString() ?? string.Empty;
-                }
+                return textElement.GetString() ?? string.Empty;
             }
 
             // Fallback - return the whole response
@@ -98,8 +93,9 @@ namespace Beijer.Ix.ChatClient
         /// </summary>
         /// <param name="prompt">The prompt to send</param>
         /// <param name="onEvent">Callback for each SSE event received</param>
+        /// <param name="maxSteps">Optional max steps for multi-step reasoning (default: 2)</param>
         /// <param name="cancellationToken">Cancellation token</param>
-        public async Task StreamAsync(string prompt, Func<SseEvent, Task> onEvent, CancellationToken cancellationToken = default)
+        public async Task StreamAsync(string prompt, Func<SseEvent, Task> onEvent, int? maxSteps = null, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(prompt))
                 throw new ArgumentException("Prompt cannot be null or empty", nameof(prompt));
@@ -109,17 +105,14 @@ namespace Beijer.Ix.ChatClient
             // Format the request body to match the expected format
             var requestBody = new
             {
-                messages = new[] 
-                { 
-                    new { role = "user", content = prompt } 
-                },
-                stream = true
+                prompt = prompt,
+                max_steps = maxSteps
             };
 
             var json = JsonSerializer.Serialize(requestBody);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/v1/chat/completions");
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/agent/solve/stream");
             request.Content = content;
             
             using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -156,7 +149,8 @@ namespace Beijer.Ix.ChatClient
                         await onEvent(sseEvent);
 
                         // Check if this is a terminal event
-                        if (currentEvent == "final" || currentEvent == "error")
+                        // MCP server emits: proposal, tool, result-size, result, done, error
+                        if (currentEvent == "done" || currentEvent == "error")
                         {
                             break;
                         }
@@ -178,7 +172,8 @@ namespace Beijer.Ix.ChatClient
         /// </summary>
         /// <param name="prompt">The prompt to send</param>
         /// <param name="onEvent">Callback for each SSE event received</param>
-        public void StreamWithEvents(string prompt, Action<SseEvent> onEvent)
+        /// <param name="maxSteps">Optional max steps for multi-step reasoning</param>
+        public void StreamWithEvents(string prompt, Action<SseEvent> onEvent, int? maxSteps = null)
         {
             if (onEvent == null)
                 throw new ArgumentNullException(nameof(onEvent));
@@ -187,7 +182,7 @@ namespace Beijer.Ix.ChatClient
             {
                 onEvent(evt);
                 return Task.CompletedTask;
-            });
+            }, maxSteps);
 
             task.GetAwaiter().GetResult();
         }
