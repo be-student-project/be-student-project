@@ -2,6 +2,7 @@ import argparse
 import time
 from simulation_server import SimulationServer
 from data_simulator import DataSimulator
+from manufacturing_simulator import ManufacturingSimulator
 
 if __name__ == "__main__":
     # Parse command-line arguments for flexibility
@@ -16,13 +17,15 @@ if __name__ == "__main__":
     # Initialize the OPC UA simulation server and data simulator
     simulation_server = SimulationServer(num_equipment=num_equip)
     data_simulator = DataSimulator(simulation_server.equipment_data, update_interval=update_interval)
+    manufacturing_simulator = ManufacturingSimulator(simulation_server.manufacturing_data, update_interval=0.5)
 
     try:
         # Start the OPC UA server
         simulation_server.start()
         # Start the data simulation thread
         data_simulator.start()
-        print(f"Simulation running with {num_equip} equipment(s). Press Ctrl+C to stop.")
+        manufacturing_simulator.start()
+        print(f"Simulation running with {num_equip} equipment(s) + manufacturing. Press Ctrl+C to stop.")
         # Keep the main thread alive to maintain the server
         while True:
             time.sleep(1)
@@ -32,4 +35,5 @@ if __name__ == "__main__":
     finally:
         # Ensure resources are cleaned up
         data_simulator.stop()
+        manufacturing_simulator.stop()
         simulation_server.stop()

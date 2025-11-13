@@ -4,11 +4,6 @@ import random
 
 class DataSimulator:
     def __init__(self, equipment_data, update_interval=1.0):
-        """
-        Initialize the data simulator.
-        :param equipment_data: Reference to SimulationServer.equipment_data (dict of equipment -> variables).
-        :param update_interval: Time in seconds between updates.
-        """
         self.equipment_data = equipment_data
         self.update_interval = update_interval
         self._stop_event = threading.Event()
