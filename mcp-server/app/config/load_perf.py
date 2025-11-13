@@ -73,10 +73,10 @@ def _detect_gpu() -> bool:
     Never crashes - logs and returns False on any error.
     """
     # Check CUDA_VISIBLE_DEVICES for explicit disable
-    cuda_devices = os.getenv("CUDA_VISIBLE_DEVICES", "").strip()
+    '''cuda_devices = os.getenv("CUDA_VISIBLE_DEVICES", "").strip()
     if cuda_devices == "-1" or cuda_devices == "":
         log.info("CUDA_VISIBLE_DEVICES is empty or -1, GPU detection disabled")
-        return False
+        return False'''
 
     # Try nvidia-smi
     try:
