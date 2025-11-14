@@ -10,16 +10,16 @@ Environment:
 """
 
 from __future__ import annotations
-import os
 import json
 from typing import Any, Dict, List, Optional
 from datetime import datetime
 
 from tools.spec import ToolSpec
+from config import data_source as get_data_source_config
 
-
-DATA_SOURCE = os.getenv("DATA_SOURCE", "sql").strip().lower()
-MOCK_FILE = os.getenv("MOCK_FILE", "/app/mock/mock_data.json")
+_ds_config = get_data_source_config()
+DATA_SOURCE = _ds_config["data_source"]
+MOCK_FILE = _ds_config["mock_file"]
 
 
 def _parse_dt(dt_str: Optional[str]) -> Optional[datetime]:

@@ -1,4 +1,0 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Configuration>
-  <Controller Name="Controller1" IsActive="true" Node="" ServerName="Beijer.InprocessNeo.2" Driver="Demo_Pre3.Demo_Pre3.1" Url="" DataSourceType="DataSourceOpcClassicInprocess" />
-</Configuration>

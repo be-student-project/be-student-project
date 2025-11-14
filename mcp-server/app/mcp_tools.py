@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import os
 import re
 import json
-import math
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime
@@ -12,6 +10,7 @@ from typing import Any, Dict, Callable, Awaitable, Optional, List
 from jsonschema import validate, ValidationError
 
 from config.load_perf import load_performance_profile
+from config import data_source as get_data_source_config
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
@@ -82,8 +81,9 @@ DATA SOURCE CONFIGURATION (FILE/SQL)
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
-DATA_SOURCE = os.getenv("DATA_SOURCE", "sql").strip().lower()
-MOCK_FILE = os.getenv("MOCK_FILE", "/app/mock/mock_data.json")
+_ds_config = get_data_source_config()
+DATA_SOURCE = _ds_config["data_source"]
+MOCK_FILE = _ds_config["mock_file"]
 
 _file_loaded = False
 _file_sensors: List[Dict[str, Any]] = []
