@@ -1,13 +1,3 @@
-"""
-Entry point for the OPC UA production machine simulation server.
-
-This module starts an OPC UA server that exposes one or more simulated
-machines with realistic production, axis, winding, quality and alarm tags.
-
-The update loop is executed by SimulationController in a background thread.
-An optional CSV logger can be enabled for historical data collection.
-"""
-
 import argparse
 import os
 import time
@@ -20,19 +10,8 @@ from logger import DataLogger
 
 def create_server(num_machines: int):
     """
-    Create and configure the OPC UA server and per-machine simulators.
-
-    Parameters
-    ----------
-    num_machines : int
-        Number of simulated machines to instantiate under the Objects node.
-
-    Returns
-    -------
-    server : opcua.Server
-        The configured OPC UA server instance.
-    machines : list[MachineSimulator]
-        A list of MachineSimulator objects bound to nodes in the address space.
+    Create and configure an OPC UA server instance and attach one or more
+    machine simulator objects under the Objects folder.
     """
     server = Server()
     server.set_endpoint("opc.tcp://0.0.0.0:4840")
@@ -54,15 +33,11 @@ def create_server(num_machines: int):
 
 def main():
     """
-    Parse command line arguments, create the OPC UA server, and start simulation.
+    Entry point for the live OPC UA simulation server.
 
-    This function reads the number of machines and update interval either
-    from command line arguments or environment variables, then:
-
-    1. Creates the OPC UA server and address space.
-    2. Optionally configures a CSV logger if a logfile is provided.
-    3. Starts the simulation controller.
-    4. Keeps the main thread alive until interrupted.
+    This script starts the OPC UA server, creates one or more machine
+    simulators, and runs a SimulationController loop that updates all tags
+    at the requested interval. Optionally, it can log data to CSV.
     """
     parser = argparse.ArgumentParser(
         description="OPC UA production machine simulation server"
