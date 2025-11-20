@@ -1,93 +1,150 @@
-import threading
-import time
-import random
+"""
+Offline historical dataset generator for the production machine simulation.
 
-class DataSimulator:
-    def __init__(self, equipment_data, update_interval=1.0):
-        self.equipment_data = equipment_data
-        self.update_interval = update_interval
-        self._stop_event = threading.Event()
-        self.thread = None
+This module reuses MachineSimulator and DataLogger to generate a long,
+multivariate time series without real-time sleeping. It is intended for
+training and validation of LSTM-based anomaly detection models and for
+LLM-driven analysis of historical behavior.
 
-    def _simulation_loop(self):
-        """Internal method run in a thread: updates values periodically."""
-        # While not signaled to stop
-        while not self._stop_event.is_set():
-            # Loop over each equipment and update its variables
-            for equip_name, var_dict in self.equipment_data.items():
-                # Temperature: small random fluctuation (e.g., ±0.5°C)
-                temp_node = var_dict["Temperature"]
-                current_temp = temp_node.get_value()
-                # simulate a drift by adding a random delta
-                new_temp = current_temp + random.uniform(-0.5, 0.5)
-                # Optionally, clamp within some reasonable range (e.g., 0 to 100°C)
-                new_temp = max(0.0, min(new_temp, 120.0))
-                temp_node.set_value(round(new_temp, 2))  # round to 2 decimals
+Unlike main.py, this utility does not rely on SimulationController and
+does not wait between steps, enabling faster-than-real-time generation.
+"""
 
-                # Pressure: small random fluctuation (±0.05)
-                pressure_node = var_dict["Pressure"]
-                current_pressure = pressure_node.get_value()
-                new_pressure = current_pressure + random.uniform(-0.05, 0.05)
-                new_pressure = max(0.0, min(new_pressure, 10.0))  # clamp 0 to 10 (e.g., 0-10 bar)
-                pressure_node.set_value(round(new_pressure, 3))  # round to 3 decimals
+import argparse
+import os
 
-                # Torque: random fluctuation (±2 Nm)
-                torque_node = var_dict["Torque"]
-                current_torque = torque_node.get_value()
-                new_torque = current_torque + random.uniform(-2.0, 2.0)
-                new_torque = max(0.0, min(new_torque, 500.0))  # clamp 0 to 500 Nm
-                torque_node.set_value(round(new_torque, 1))  # one decimal
+from opcua import Server
 
-                # Humidity: small random fluctuation (±1%)
-                humidity_node = var_dict["Humidity"]
-                current_humidity = humidity_node.get_value()
-                new_humidity = current_humidity + random.uniform(-1.0, 1.0)
-                new_humidity = max(0.0, min(new_humidity, 100.0))  # 0 to 100%
-                humidity_node.set_value(round(new_humidity, 1))
+from simulation import MachineSimulator
+from logger import DataLogger
 
-                # Light: fluctuate (±20 units)
-                light_node = var_dict["Light"]
-                current_light = light_node.get_value()
-                # Light could be an ambient light sensor reading
-                new_light = current_light + random.uniform(-20.0, 20.0)
-                new_light = max(0.0, min(new_light, 10000.0))  # clamp to a range (e.g., 0-10000 lumens)
-                light_node.set_value(int(new_light))  # integer or round as appropriate
 
-                # Voltage: small fluctuation (±2 V)
-                voltage_node = var_dict["Voltage"]
-                current_voltage = voltage_node.get_value()
-                new_voltage = current_voltage + random.uniform(-2.0, 2.0)
-                new_voltage = max(0.0, min(new_voltage, 1000.0))  # clamp to realistic range if needed
-                voltage_node.set_value(round(new_voltage, 2))
+def create_offline_server(num_machines: int):
+    """
+    Create an OPC UA server and machine nodes for offline generation.
 
-                # Watts: moderate fluctuation (±50 W)
-                watts_node = var_dict["Watts"]
-                current_watts = watts_node.get_value()
-                # If needed, one could relate watts to voltage (and assume some current),
-                # but here we'll just vary it independently.
-                new_watts = current_watts + random.uniform(-50.0, 50.0)
-                new_watts = max(0.0, min(new_watts, 100000.0))  # clamp to some max (e.g., 100 kW)
-                watts_node.set_value(int(new_watts))  # using integer for watts
+    The server is started to allow MachineSimulator to bind nodes,
+    but the simulation is driven by a tight loop without sleeping.
 
-            # Sleep until next update cycle
-            time.sleep(self.update_interval)
+    Parameters
+    ----------
+    num_machines : int
+        Number of machines to create for the dataset.
 
-    def start(self):
-        """Start the simulation thread."""
-        if self.thread is None or not self.thread.is_alive():
-            self._stop_event.clear()
-            # Launch the background thread for simulation
-            self.thread = threading.Thread(target=self._simulation_loop, name="DataSimulatorThread", daemon=True)
-            self.thread.start()
-            print(f"DataSimulator started (updating every {self.update_interval} second(s)).")
+    Returns
+    -------
+    server : opcua.Server
+        The OPC UA server instance used to host the address space.
+    machines : list[MachineSimulator]
+        MachineSimulator instances that will be advanced offline.
+    """
+    server = Server()
+    server.set_endpoint("opc.tcp://0.0.0.0:4840")
+    server.set_server_name("OPC UA Offline Simulation Server")
 
-    def stop(self, timeout=5.0):
-        """Signal the simulation thread to stop and wait for it."""
-        self._stop_event.set()
-        if self.thread is not None:
-            self.thread.join(timeout=timeout)
-            if self.thread.is_alive():
-                print("Warning: Simulation thread did not terminate within timeout.")
-            else:
-                print("DataSimulator stopped.")
-            self.thread = None
+    uri = "http://example.com/opcua/sim"
+    idx = server.register_namespace(uri)
+
+    objects = server.get_objects_node()
+    machines = []
+
+    for i in range(1, num_machines + 1):
+        machine_node = objects.add_object(idx, f"Machine{i}")
+        machine = MachineSimulator(machine_node, idx, name=f"Machine{i}")
+        machines.append(machine)
+
+    return server, machines
+
+
+def run_offline_generation(
+    equip: int, interval: float, steps: int, logfile: str
+) -> None:
+    """
+    Generate a historical dataset by advancing the simulation without sleeps.
+
+    Parameters
+    ----------
+    equip : int
+        Number of machines to simulate.
+    interval : float
+        Simulation time step in seconds for each update.
+    steps : int
+        Number of simulation steps to perform.
+    logfile : str
+        Destination CSV path for the generated dataset.
+    """
+    server, machines = create_offline_server(equip)
+    server.start()
+
+    logger = DataLogger(logfile, machines)
+
+    try:
+        sim_time_s = 0.0
+        dt = interval
+
+        for _ in range(steps):
+            for m in machines:
+                m.update(dt, sim_time_s)
+            logger.write_rows(sim_time_s, machines)
+            sim_time_s += dt
+
+    finally:
+        logger.close()
+        server.stop()
+
+
+def main():
+    """
+    Parse arguments and run the offline historical dataset generator.
+
+    Command line parameters:
+
+    --equip:
+        Number of simulated machines (default 1).
+    --interval:
+        Simulation step size in seconds (default 1.0).
+    --steps:
+        Number of simulation steps to run (default 3600).
+    --logfile:
+        Path to the CSV output file (required).
+    """
+    parser = argparse.ArgumentParser(
+        description="Offline historical dataset generator for OPC UA simulation"
+    )
+    parser.add_argument(
+        "--equip",
+        type=int,
+        default=int(os.getenv("EQUIP", "1")),
+        help="Number of machines/equipment to simulate",
+    )
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=1.0,
+        help="Simulation step interval in seconds",
+    )
+    parser.add_argument(
+        "--steps",
+        type=int,
+        default=3600,
+        help="Number of simulation steps to generate",
+    )
+    parser.add_argument(
+        "--logfile",
+        type=str,
+        required=True,
+        help="Destination CSV file for historical data",
+    )
+
+    args = parser.parse_args()
+
+    run_offline_generation(
+        equip=args.equip,
+        interval=args.interval,
+        steps=args.steps,
+        logfile=args.logfile,
+    )
+
+
+if __name__ == "__main__":
+    main()

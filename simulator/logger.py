@@ -1,150 +1,89 @@
 """
-Offline historical dataset generator for the production machine simulation.
+CSV logging utilities for the production machine simulation.
 
-This module reuses MachineSimulator and DataLogger to generate a long,
-multivariate time series without real-time sleeping. It is intended for
-training and validation of LSTM-based anomaly detection models and for
-LLM-driven analysis of historical behavior.
-
-Unlike main.py, this utility does not rely on SimulationController and
-does not wait between steps, enabling faster-than-real-time generation.
+This module defines DataLogger, which writes time-stamped state snapshots
+from one or more MachineSimulator instances to disk in a columnar format
+suitable for LSTM-based anomaly detection and LLM-based querying.
 """
 
-import argparse
+import csv
 import os
-
-from opcua import Server
+from typing import List
 
 from simulation import MachineSimulator
-from logger import DataLogger
 
 
-def create_offline_server(num_machines: int):
+class DataLogger:
     """
-    Create an OPC UA server and machine nodes for offline generation.
+    Log state snapshots from simulated machines to a CSV file.
 
-    The server is started to allow MachineSimulator to bind nodes,
-    but the simulation is driven by a tight loop without sleeping.
+    Each row contains:
+    - A simulation timestamp in seconds.
+    - The machine name.
+    - One column per OPC UA tag plus AnomalyLabel.
 
-    Parameters
-    ----------
-    num_machines : int
-        Number of machines to create for the dataset.
-
-    Returns
-    -------
-    server : opcua.Server
-        The OPC UA server instance used to host the address space.
-    machines : list[MachineSimulator]
-        MachineSimulator instances that will be advanced offline.
+    The header is inferred from the first MachineSimulator snapshot.
     """
-    server = Server()
-    server.set_endpoint("opc.tcp://0.0.0.0:4840")
-    server.set_server_name("OPC UA Offline Simulation Server")
 
-    uri = "http://example.com/opcua/sim"
-    idx = server.register_namespace(uri)
+    def __init__(self, filepath: str, machines: List[MachineSimulator]):
+        """
+        Initialize a DataLogger and create the output CSV file.
 
-    objects = server.get_objects_node()
-    machines = []
+        Parameters
+        ----------
+        filepath : str
+            Path to the CSV file to create or overwrite.
+        machines : list[MachineSimulator]
+            Machines whose states will be logged at each time step.
+        """
+        self.filepath = filepath
+        self.machines = machines
+        self._file = None
+        self._writer = None
+        self._fieldnames = None
 
-    for i in range(1, num_machines + 1):
-        machine_node = objects.add_object(idx, f"Machine{i}")
-        machine = MachineSimulator(machine_node, idx, name=f"Machine{i}")
-        machines.append(machine)
+        directory = os.path.dirname(os.path.abspath(filepath))
+        if directory and not os.path.exists(directory):
+            os.makedirs(directory, exist_ok=True)
 
-    return server, machines
+        self._open_file()
 
+    def _open_file(self) -> None:
+        """
+        Open the CSV file and write the header row.
+        """
+        self._file = open(self.filepath, mode="w", newline="", encoding="utf-8")
+        self._writer = csv.writer(self._file)
 
-def run_offline_generation(
-    equip: int, interval: float, steps: int, logfile: str
-) -> None:
-    """
-    Generate a historical dataset by advancing the simulation without sleeps.
+        sample_state = self.machines[0].get_state_snapshot()
+        self._fieldnames = list(sample_state.keys())
 
-    Parameters
-    ----------
-    equip : int
-        Number of machines to simulate.
-    interval : float
-        Simulation time step in seconds for each update.
-    steps : int
-        Number of simulation steps to perform.
-    logfile : str
-        Destination CSV path for the generated dataset.
-    """
-    server, machines = create_offline_server(equip)
-    server.start()
+        header = ["Timestamp", "Machine"] + self._fieldnames
+        self._writer.writerow(header)
+        self._file.flush()
 
-    logger = DataLogger(logfile, machines)
+    def write_rows(self, sim_time_s: float, machines: List[MachineSimulator]) -> None:
+        """
+        Write one CSV row per machine for the given simulation time.
 
-    try:
-        sim_time_s = 0.0
-        dt = interval
+        Parameters
+        ----------
+        sim_time_s : float
+            Simulation time in seconds since start.
+        machines : list[MachineSimulator]
+            Machines whose snapshots will be written.
+        """
+        for m in machines:
+            state = m.get_state_snapshot()
+            row = [sim_time_s, m.name] + [state[k] for k in self._fieldnames]
+            self._writer.writerow(row)
+        self._file.flush()
 
-        for _ in range(steps):
-            for m in machines:
-                m.update(dt, sim_time_s)
-            logger.write_rows(sim_time_s, machines)
-            sim_time_s += dt
-
-    finally:
-        logger.close()
-        server.stop()
-
-
-def main():
-    """
-    Parse arguments and run the offline historical dataset generator.
-
-    Command line parameters:
-
-    --equip:
-        Number of simulated machines (default 1).
-    --interval:
-        Simulation step size in seconds (default 1.0).
-    --steps:
-        Number of simulation steps to run (default 3600).
-    --logfile:
-        Path to the CSV output file (required).
-    """
-    parser = argparse.ArgumentParser(
-        description="Offline historical dataset generator for OPC UA simulation"
-    )
-    parser.add_argument(
-        "--equip",
-        type=int,
-        default=int(os.getenv("EQUIP", "1")),
-        help="Number of machines/equipment to simulate",
-    )
-    parser.add_argument(
-        "--interval",
-        type=float,
-        default=1.0,
-        help="Simulation step interval in seconds",
-    )
-    parser.add_argument(
-        "--steps",
-        type=int,
-        default=3600,
-        help="Number of simulation steps to generate",
-    )
-    parser.add_argument(
-        "--logfile",
-        type=str,
-        required=True,
-        help="Destination CSV file for historical data",
-    )
-
-    args = parser.parse_args()
-
-    run_offline_generation(
-        equip=args.equip,
-        interval=args.interval,
-        steps=args.steps,
-        logfile=args.logfile,
-    )
-
-
-if __name__ == "__main__":
-    main()
+    def close(self) -> None:
+        """
+        Close the CSV file handle if it is open.
+        """
+        if self._file is not None:
+            self._file.close()
+            self._file = None
+            self._writer = None

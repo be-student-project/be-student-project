@@ -11,7 +11,6 @@ from jsonschema import validate, ValidationError
 
 from config.load_perf import load_performance_profile
 from config import data_source as get_data_source_config
-
 """
 ═══════════════════════════════════════════════════════════════════════════════
 CONFIGURATION & PERFORMANCE PROFILE
