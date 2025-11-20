@@ -21,275 +21,165 @@ class ProductionState(Enum):
 
 class MachineSimulator:
     """
-    Simulates a single converting/rewinding machine and exposes its process
-    variables as OPC UA nodes attached to a given machine object node.
+    Simulates a converting/rewinding machine and exposes its process variables
+    as OPC UA nodes mounted under a given MachineN object.
 
-    The internal model maintains a coherent multivariate time series for all
-    relevant tags, including normal operation and several fault scenarios.
+    All variables are created with deterministic string NodeIds of the form:
+
+        MachineN.<Group>.<TagName>
+
+    where:
+      - N is the machine index (Machine1, Machine2, ...)
+      - Group is one of: Production, Axes, Winding, Sensors, Recipe, Alarms, System
+      - TagName is the short tag name as used in the documentation
+
+    The simulator maintains correlated multivariate time series for speeds,
+    positions, counters and alarms, and injects several anomaly scenarios
+    that are labeled via current_anomaly_label and reflected in the
+    MasterProdPhaseError tag.
     """
 
-    def __init__(self, machine_node, ns_idx: int, name: str = "Machine"):
+    def __init__(self, machine_node, ns_idx: int, name: str = "Machine1"):
         self.name = name
         self.ns_idx = ns_idx
         self.machine_node = machine_node
 
+        def add_var(group_node, group_name: str, tag_name: str, initial_value, vtype):
+            """
+            Helper that creates a writable OPC UA variable with a deterministic
+            string NodeId based on the machine name, group name and tag name.
+            """
+            node_id = ua.NodeId(f"{self.name}.{group_name}.{tag_name}", self.ns_idx)
+            variant = ua.Variant(initial_value, vtype)
+            var = group_node.add_variable(node_id, tag_name, variant)
+            var.set_writable()
+            return var
+
         prod = machine_node.add_object(ns_idx, "Production")
 
-        self.machine_running = prod.add_variable(
-            ns_idx,
-            "MachineRunning",
-            ua.Variant(False, ua.VariantType.Boolean),
+        self.machine_running = add_var(
+            prod, "Production", "MachineRunning", False, ua.VariantType.Boolean
         )
-        self.machine_running.set_writable()
-
-        self.master_phase_error = prod.add_variable(
-            ns_idx,
-            "MasterProdPhaseError",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.master_phase_error = add_var(
+            prod, "Production", "MasterProdPhaseError", 0, ua.VariantType.Int16
         )
-        self.master_phase_error.set_writable()
-
-        self.bag_count = prod.add_variable(
-            ns_idx,
-            "BagCount",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.bag_count = add_var(
+            prod, "Production", "BagCount", 0, ua.VariantType.Int16
         )
-        self.bag_count.set_writable()
-
-        self.bags_per_roll = prod.add_variable(
-            ns_idx,
-            "BagsPerRoll",
-            ua.Variant(100, ua.VariantType.Int16),
+        self.bags_per_roll = add_var(
+            prod, "Production", "BagsPerRoll", 100, ua.VariantType.Int16
         )
-        self.bags_per_roll.set_writable()
-
-        self.axis_master = prod.add_variable(
-            ns_idx,
-            "AxisMaster",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.axis_master = add_var(
+            prod, "Production", "AxisMaster", 0, ua.VariantType.Int16
         )
-        self.axis_master.set_writable()
-
-        self.product_reg_mode = prod.add_variable(
-            ns_idx,
-            "ProductRegMode",
-            ua.Variant(1, ua.VariantType.Int16),
+        self.product_reg_mode = add_var(
+            prod, "Production", "ProductRegMode", 1, ua.VariantType.Int16
         )
-        self.product_reg_mode.set_writable()
-
-        self.dual_mode = prod.add_variable(
-            ns_idx,
-            "DualMode",
-            ua.Variant(True, ua.VariantType.Boolean),
+        self.dual_mode = add_var(
+            prod, "Production", "DualMode", True, ua.VariantType.Boolean
         )
-        self.dual_mode.set_writable()
-
-        self.lay_on = prod.add_variable(
-            ns_idx,
-            "LayOn",
-            ua.Variant(True, ua.VariantType.Boolean),
+        self.lay_on = add_var(
+            prod, "Production", "LayOn", True, ua.VariantType.Boolean
         )
-        self.lay_on.set_writable()
-
-        self.speed_offset = prod.add_variable(
-            ns_idx,
-            "SpeedOffset",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.speed_offset = add_var(
+            prod, "Production", "SpeedOffset", 0.0, ua.VariantType.Double
         )
-        self.speed_offset.set_writable()
 
         axes = machine_node.add_object(ns_idx, "Axes")
 
-        self.axis_infeed_left = axes.add_variable(
-            ns_idx,
-            "AxisInfeedNipLeft",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.axis_infeed_left = add_var(
+            axes, "Axes", "AxisInfeedNipLeft", 0.0, ua.VariantType.Double
         )
-        self.axis_infeed_left.set_writable()
-
-        self.axis_infeed_right = axes.add_variable(
-            ns_idx,
-            "AxisInfeedNipRight",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.axis_infeed_right = add_var(
+            axes, "Axes", "AxisInfeedNipRight", 0.0, ua.VariantType.Double
         )
-        self.axis_infeed_right.set_writable()
-
-        self.axis_infeed_avg = axes.add_variable(
-            ns_idx,
-            "AxisInfeedNip",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.axis_infeed_avg = add_var(
+            axes, "Axes", "AxisInfeedNip", 0.0, ua.VariantType.Double
         )
-        self.axis_infeed_avg.set_writable()
-
-        self.axis_sep_nip = axes.add_variable(
-            ns_idx,
-            "AxisSeparationNip",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.axis_sep_nip = add_var(
+            axes, "Axes", "AxisSeparationNip", 0.0, ua.VariantType.Double
         )
-        self.axis_sep_nip.set_writable()
-
-        self.axis_winding_left = axes.add_variable(
-            ns_idx,
-            "AxisWindingBeltLeft",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.axis_winding_left = add_var(
+            axes, "Axes", "AxisWindingBeltLeft", 0.0, ua.VariantType.Double
         )
-        self.axis_winding_left.set_writable()
-
-        self.axis_winding_right = axes.add_variable(
-            ns_idx,
-            "AxisWindingBeltRight",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.axis_winding_right = add_var(
+            axes, "Axes", "AxisWindingBeltRight", 0.0, ua.VariantType.Double
         )
-        self.axis_winding_right.set_writable()
-
-        self.axis_winding_avg = axes.add_variable(
-            ns_idx,
-            "AxisWindingBelt",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.axis_winding_avg = add_var(
+            axes, "Axes", "AxisWindingBelt", 0.0, ua.VariantType.Double
         )
-        self.axis_winding_avg.set_writable()
 
         winding = machine_node.add_object(ns_idx, "Winding")
 
-        self.on_roll_pos_mm = winding.add_variable(
-            ns_idx,
-            "OnRollPosMM",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.on_roll_pos_mm = add_var(
+            winding, "Winding", "OnRollPosMM", 0.0, ua.VariantType.Double
         )
-        self.on_roll_pos_mm.set_writable()
-
-        self.on_roll_speed_mms = winding.add_variable(
-            ns_idx,
-            "OnRollPosMMs",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.on_roll_speed_mms = add_var(
+            winding, "Winding", "OnRollPosMMs", 0.0, ua.VariantType.Double
         )
-        self.on_roll_speed_mms.set_writable()
-
-        self.chuck_speed_rpm = winding.add_variable(
-            ns_idx,
-            "ChuckSpeedRPM",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.chuck_speed_rpm = add_var(
+            winding, "Winding", "ChuckSpeedRPM", 0.0, ua.VariantType.Double
         )
-        self.chuck_speed_rpm.set_writable()
-
-        self.chuck_speed_mms = winding.add_variable(
-            ns_idx,
-            "ChuckSpeedMMs",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.chuck_speed_mms = add_var(
+            winding, "Winding", "ChuckSpeedMMs", 0.0, ua.VariantType.Double
         )
-        self.chuck_speed_mms.set_writable()
 
         sensors = machine_node.add_object(ns_idx, "Sensors")
 
-        self.web1 = sensors.add_variable(
-            ns_idx,
-            "Web1",
-            ua.Variant(0, ua.VariantType.Int32),
+        self.web1 = add_var(
+            sensors, "Sensors", "Web1", 0, ua.VariantType.Int32
         )
-        self.web1.set_writable()
-
-        self.web2 = sensors.add_variable(
-            ns_idx,
-            "Web2",
-            ua.Variant(0, ua.VariantType.Int32),
+        self.web2 = add_var(
+            sensors, "Sensors", "Web2", 0, ua.VariantType.Int32
         )
-        self.web2.set_writable()
-
-        self.diff_lanes = sensors.add_variable(
-            ns_idx,
-            "DiffBetwLanes",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.diff_lanes = add_var(
+            sensors, "Sensors", "DiffBetwLanes", 0, ua.VariantType.Int16
         )
-        self.diff_lanes.set_writable()
-
-        self.missing_marks = sensors.add_variable(
-            ns_idx,
-            "MissingRegMarks",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.missing_marks = add_var(
+            sensors, "Sensors", "MissingRegMarks", 0, ua.VariantType.Int16
         )
-        self.missing_marks.set_writable()
-
-        self.ion_status = sensors.add_variable(
-            ns_idx,
-            "IonizationStatus",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.ion_status = add_var(
+            sensors, "Sensors", "IonizationStatus", 0, ua.VariantType.Int16
         )
-        self.ion_status.set_writable()
-
-        self.spark_sens = sensors.add_variable(
-            ns_idx,
-            "SparkSensitivity",
-            ua.Variant(50, ua.VariantType.Int16),
+        self.spark_sens = add_var(
+            sensors, "Sensors", "SparkSensitivity", 50, ua.VariantType.Int16
         )
-        self.spark_sens.set_writable()
-
-        self.guide_belts = sensors.add_variable(
-            ns_idx,
-            "GuideBelts",
-            ua.Variant(1, ua.VariantType.Int16),
+        self.guide_belts = add_var(
+            sensors, "Sensors", "GuideBelts", 1, ua.VariantType.Int16
         )
-        self.guide_belts.set_writable()
 
         recipe = machine_node.add_object(ns_idx, "Recipe")
 
-        self.tape_length = recipe.add_variable(
-            ns_idx,
-            "TapeLength",
-            ua.Variant(100.0, ua.VariantType.Double),
+        self.tape_length = add_var(
+            recipe, "Recipe", "TapeLength", 100.0, ua.VariantType.Double
         )
-        self.tape_length.set_writable()
-
-        self.wait_offset = recipe.add_variable(
-            ns_idx,
-            "WaitOffset",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.wait_offset = add_var(
+            recipe, "Recipe", "WaitOffset", 0.0, ua.VariantType.Double
         )
-        self.wait_offset.set_writable()
-
-        self.prepare_tape_ms = recipe.add_variable(
-            ns_idx,
-            "PrepareTapeMs",
-            ua.Variant(3000.0, ua.VariantType.Double),
+        self.prepare_tape_ms = add_var(
+            recipe, "Recipe", "PrepareTapeMs", 3000.0, ua.VariantType.Double
         )
-        self.prepare_tape_ms.set_writable()
 
         alarms = machine_node.add_object(ns_idx, "Alarms")
 
-        self.alarms_active = alarms.add_variable(
-            ns_idx,
-            "AlarmsActive",
-            ua.Variant(False, ua.VariantType.Boolean),
+        self.alarms_active = add_var(
+            alarms, "Alarms", "AlarmsActive", False, ua.VariantType.Boolean
         )
-        self.alarms_active.set_writable()
-
-        self.alarms_unack = alarms.add_variable(
-            ns_idx,
-            "AlarmsUnacknowledged",
-            ua.Variant(False, ua.VariantType.Boolean),
+        self.alarms_unack = add_var(
+            alarms, "Alarms", "AlarmsUnacknowledged", False, ua.VariantType.Boolean
         )
-        self.alarms_unack.set_writable()
 
         system = machine_node.add_object(ns_idx, "System")
 
-        self.screen_id = system.add_variable(
-            ns_idx,
-            "SystemTagCurrentScreenId",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.screen_id = add_var(
+            system, "System", "SystemTagCurrentScreenId", 0, ua.VariantType.Int16
         )
-
-        self.notification = system.add_variable(
-            ns_idx,
-            "Notification",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.notification = add_var(
+            system, "System", "Notification", 0, ua.VariantType.Int16
         )
-        self.notification.set_writable()
-
-        self.qrcode = system.add_variable(
-            ns_idx,
-            "QrCodeTag",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.qrcode = add_var(
+            system, "System", "QrCodeTag", 0, ua.VariantType.Int16
         )
-        self.qrcode.set_writable()
 
         self.state = ProductionState.STOPPED
         self.master_speed_pct = 0.0
@@ -320,8 +210,8 @@ class MachineSimulator:
 
     def _read_control_values(self) -> bool:
         """
-        Pulls the operator-adjustable settings from the OPC UA tags and
-        normalizes them into internal fields.
+        Read operator-adjustable values from OPC UA nodes and normalize them
+        into internal fields. Returns the current MachineRunning command.
         """
         running_cmd = bool(self.machine_running.get_value())
 
@@ -343,8 +233,9 @@ class MachineSimulator:
 
     def _update_production_state(self, running_cmd: bool) -> None:
         """
-        Advance the high-level state machine based on the run command and
-        current state, including transitions into and out of ERROR.
+        Advance the high-level production state machine based on the run
+        command and current state, including transitions into and out of
+        ERROR.
         """
         if self.state == ProductionState.STOPPED:
             if running_cmd:
@@ -401,15 +292,15 @@ class MachineSimulator:
 
     def _mm_per_sec(self) -> float:
         """
-        Compute line speed in mm/s based on current master speed percent.
+        Compute the current line speed in mm/s based on master speed percent.
         """
         return (self.master_speed_pct / 100.0) * self.mm_per_sec_at_100pct
 
     def update(self, dt: float, sim_time_s: float) -> None:
         """
-        Perform a single simulation step of length dt, at simulation time
-        sim_time_s. This updates all process variables, applies any active
-        anomaly scenarios, and writes back to the OPC UA nodes.
+        Perform a single simulation step of duration dt at logical simulation
+        time sim_time_s. Updates all process variables, applies active anomaly
+        scenarios and writes back into OPC UA nodes.
         """
         running_cmd = self._read_control_values()
 
@@ -419,6 +310,7 @@ class MachineSimulator:
             self._update_production_state(False)
 
         self._update_master_speed(dt)
+
         self.axis_master.set_value(
             ua.Variant(int(self.master_speed_pct), ua.VariantType.Int16)
         )
@@ -428,6 +320,7 @@ class MachineSimulator:
         self._update_alarms_flags()
 
         self.screen_id.set_value(ua.Variant(1, ua.VariantType.Int16))
+
         if self.roll_count % 5 == 0:
             self.qrcode.set_value(
                 ua.Variant(100 + self.roll_count, ua.VariantType.Int16)
@@ -435,8 +328,8 @@ class MachineSimulator:
 
     def _update_axes_and_web(self, dt: float) -> None:
         """
-        Update axis speeds, web positions, chuck speeds, and bag counts based
-        on the current speed and mode settings.
+        Update axis speeds, web positions, chuck speeds and bag counts based on
+        current state, speed and mode settings.
         """
         mmps = self._mm_per_sec()
         mmps += (self._speed_offset_pct / 100.0) * mmps
@@ -455,6 +348,7 @@ class MachineSimulator:
             self.axis_infeed_right.set_value(
                 ua.Variant(infeed_right, ua.VariantType.Double)
             )
+
             avg_infeed = (
                 (infeed_left + infeed_right) / 2.0 if self._dual_mode else infeed_left
             )
@@ -574,7 +468,7 @@ class MachineSimulator:
 
     def _current_scenario_type(self, sim_time_s: float) -> Optional[str]:
         """
-        Determine which anomaly scenario (if any) is active at the given
+        Determine which anomaly scenario, if any, is active at the given
         simulation time.
         """
         for scenario_type, start, end in self.scenario_events:
@@ -585,7 +479,7 @@ class MachineSimulator:
     def _apply_scenarios(self, sim_time_s: float, dt: float) -> None:
         """
         Apply the effects of the currently active anomaly scenario on the
-        process variables and alarms, and set a textual AnomalyLabel.
+        process variables and alarms, and set the textual anomaly label.
         """
         scenario_type = self._current_scenario_type(sim_time_s)
         self.current_anomaly_label = "normal" if scenario_type is None else scenario_type
@@ -748,8 +642,8 @@ class MachineSimulator:
 
     def get_state_snapshot(self) -> dict:
         """
-        Return a plain dict snapshot of the current tag values, suitable
-        for CSV logging and LSTM/LLM consumption.
+        Capture a plain dict snapshot of the current tag values suitable for
+        CSV logging and downstream ML/LLM consumption.
         """
         return {
             "MachineRunning": bool(self.machine_running.get_value()),
@@ -793,8 +687,9 @@ class MachineSimulator:
 
 class SimulationController:
     """
-    Manages periodic updates of one or more MachineSimulator instances
-    in a background thread and optionally forwards snapshots to a logger.
+    Runs one or more MachineSimulator instances in a background loop with a
+    fixed time step and optionally forwards snapshots to a logger at each
+    iteration.
     """
 
     def __init__(
@@ -829,8 +724,8 @@ class SimulationController:
 
     def _run_loop(self) -> None:
         """
-        Internal loop that steps all machines with a fixed time step
-        and invokes the logger at each iteration.
+        Internal loop that steps all machines with a fixed time step and
+        invokes the logger at each iteration.
         """
         sim_time_s = 0.0
         dt = self.interval
@@ -840,7 +735,6 @@ class SimulationController:
                 m.update(dt, sim_time_s)
             if self.logger is not None:
                 self.logger.write_rows(sim_time_s, self.machines)
-
             sim_time_s += dt
             elapsed = time.time() - start_real
             sleep_time = max(0.0, dt - elapsed)
