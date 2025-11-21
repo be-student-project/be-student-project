@@ -84,6 +84,12 @@ def main() -> None:
         help="OPC UA endpoint URL",
     )
     parser.add_argument(
+        "--status-interval",
+        type=float,
+        default=10.0,
+        help="Status summary log interval in seconds (0 to disable)",
+    )
+    parser.add_argument(
         "-v",
         "--verbose",
         action="count",
@@ -107,7 +113,12 @@ def main() -> None:
         ns_idx,
     )
 
-    controller = SimulationController(machine_sims, interval=args.interval, logger=None)
+    controller = SimulationController(
+        machine_sims,
+        interval=args.interval,
+        logger=None,
+        status_interval=args.status_interval,
+    )
     controller.start()
     log.info(
         "Simulation loop running at interval %.2f s. Ctrl+C to stop.", args.interval

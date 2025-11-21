@@ -35,12 +35,7 @@ class MachineSimulator:
     where:
       - N is the machine index (Machine1, Machine2, ...)
       - Group is one of: Production, Axes, Winding, Sensors, Recipe, Alarms, System
-      - TagName is the short tag name as used in the documentation
-
-    The simulator maintains correlated multivariate time series for speeds,
-    positions, counters and alarms, and injects several anomaly scenarios
-    that are labeled via current_anomaly_label and reflected in the
-    MasterProdPhaseError tag.
+      - TagName is the short tag name as used in the documentation.
     """
 
     def __init__(self, machine_node, ns_idx: int, name: str = "Machine1"):
@@ -196,6 +191,7 @@ class MachineSimulator:
         self.roll_count = 0
         self.last_web1_pos = 0.0
         self.last_web2_pos = 0.0
+        self._web1_residual_mm = 0.0
 
         self.diff_threshold_mm = 500.0
         self.missing_marks_threshold = 80
@@ -211,15 +207,13 @@ class MachineSimulator:
         ]
 
         self.error_reason: Optional[str] = None
-
         self._last_running_cmd: Optional[bool] = None
         self._last_state: Optional[ProductionState] = None
 
     def _read_control_values(self) -> bool:
         """
         Read operator-adjustable values from OPC UA nodes and normalize them
-        into internal fields. Returns the current MachineRunning command and
-        logs changes to MachineRunning.
+        into internal fields. Returns the current MachineRunning command.
         """
         raw_val = self.machine_running.get_value()
         running_cmd = bool(raw_val)
@@ -333,8 +327,7 @@ class MachineSimulator:
         """
         Perform a single simulation step of duration dt at logical simulation
         time sim_time_s. Updates all process variables, applies active anomaly
-        scenarios and writes back into OPC UA nodes. Logs a compact status
-        line at debug level.
+        scenarios and writes back into OPC UA nodes.
         """
         running_cmd = self._read_control_values()
 
@@ -359,19 +352,6 @@ class MachineSimulator:
             self.qrcode.set_value(
                 ua.Variant(100 + self.roll_count, ua.VariantType.Int16)
             )
-
-        logger.debug(
-            "[%s] t=%.1fs state=%s running=%s speed=%.1f%% web1=%d web2=%d bags=%d alarms=%s",
-            self.name,
-            sim_time_s,
-            self.state.name,
-            bool(self.machine_running.get_value()),
-            self.master_speed_pct,
-            int(self.web1.get_value()),
-            int(self.web2.get_value()),
-            int(self.bag_count.get_value()),
-            "ON" if self.alarms_active.get_value() else "OFF",
-        )
 
     def _update_axes_and_web(self, dt: float) -> None:
         """
@@ -519,7 +499,6 @@ class MachineSimulator:
                     ua.VariantType.Int16,
                 )
             )
-
 
     def _current_scenario_type(self, sim_time_s: float) -> Optional[str]:
         """
@@ -739,20 +718,42 @@ class MachineSimulator:
             "AnomalyLabel": self.current_anomaly_label,
         }
 
+    def status_snapshot_str(self, sim_time_s: float) -> str:
+        """
+        Build a compact human-readable status line for this machine, suitable
+        for periodic logging in container logs.
+        """
+        return (
+            f"[{self.name}] t={sim_time_s:.1f}s "
+            f"state={self.state.name} "
+            f"running={bool(self.machine_running.get_value())} "
+            f"speed={self.master_speed_pct:.1f}% "
+            f"web1={int(self.web1.get_value())} "
+            f"web2={int(self.web2.get_value())} "
+            f"bags={int(self.bag_count.get_value())} "
+            f"alarms={'ON' if self.alarms_active.get_value() else 'OFF'} "
+            f"anomaly={self.current_anomaly_label}"
+        )
+
 
 class SimulationController:
     """
     Runs one or more MachineSimulator instances in a background loop with a
     fixed time step and optionally forwards snapshots to a logger at each
-    iteration.
+    iteration. Periodically logs a concise status summary for all machines.
     """
 
     def __init__(
-        self, machines: List[MachineSimulator], interval: float = 1.0, logger=None
+        self,
+        machines: List[MachineSimulator],
+        interval: float = 1.0,
+        logger=None,
+        status_interval: float = 10.0,
     ):
         self.machines = machines
         self.interval = float(interval)
         self.logger = logger
+        self.status_interval = float(status_interval)
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -767,9 +768,10 @@ class SimulationController:
             )
             self._thread.start()
             logger.info(
-                "SimulationController started with %d machine(s), interval=%.2fs",
+                "SimulationController started with %d machine(s), interval=%.2fs, status_interval=%.2fs",
                 len(self.machines),
                 self.interval,
+                self.status_interval,
             )
 
     def stop(self, timeout: float = 5.0) -> None:
@@ -785,17 +787,31 @@ class SimulationController:
 
     def _run_loop(self) -> None:
         """
-        Internal loop that steps all machines with a fixed time step and
-        invokes the logger at each iteration.
+        Internal loop that steps all machines with a fixed time step, invokes
+        the optional logger, and periodically prints a status summary for all
+        machines to the container logs.
         """
         sim_time_s = 0.0
         dt = self.interval
+        last_status_time = 0.0
+
         while not self._stop_event.is_set():
             start_real = time.time()
+
             for m in self.machines:
                 m.update(dt, sim_time_s)
+
             if self.logger is not None:
                 self.logger.write_rows(sim_time_s, self.machines)
+
+            if self.status_interval > 0.0 and (
+                sim_time_s == 0.0 or sim_time_s - last_status_time >= self.status_interval
+            ):
+                logger.info("Status summary at t=%.1fs:", sim_time_s)
+                for m in self.machines:
+                    logger.info(m.status_snapshot_str(sim_time_s))
+                last_status_time = sim_time_s
+
             sim_time_s += dt
             elapsed = time.time() - start_real
             sleep_time = max(0.0, dt - elapsed)
