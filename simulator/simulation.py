@@ -2,16 +2,20 @@ import math
 import random
 import threading
 import time
+import logging
 from enum import Enum
 from typing import List, Optional
 
 from opcua import ua
+
+logger = logging.getLogger("simulator")
 
 
 class ProductionState(Enum):
     """
     High-level production states for the simulated machine.
     """
+
     STOPPED = 0
     STARTING = 1
     RUNNING = 2
@@ -46,8 +50,8 @@ class MachineSimulator:
 
         def add_var(group_node, group_name: str, tag_name: str, initial_value, vtype):
             """
-            Helper that creates a writable OPC UA variable with a deterministic
-            string NodeId based on the machine name, group name and tag name.
+            Create a writable OPC UA variable with a deterministic string NodeId
+            based on the machine name, group name and tag name.
             """
             node_id = ua.NodeId(f"{self.name}.{group_name}.{tag_name}", self.ns_idx)
             variant = ua.Variant(initial_value, vtype)
@@ -208,12 +212,26 @@ class MachineSimulator:
 
         self.error_reason: Optional[str] = None
 
+        self._last_running_cmd: Optional[bool] = None
+        self._last_state: Optional[ProductionState] = None
+
     def _read_control_values(self) -> bool:
         """
         Read operator-adjustable values from OPC UA nodes and normalize them
-        into internal fields. Returns the current MachineRunning command.
+        into internal fields. Returns the current MachineRunning command and
+        logs changes to MachineRunning.
         """
-        running_cmd = bool(self.machine_running.get_value())
+        raw_val = self.machine_running.get_value()
+        running_cmd = bool(raw_val)
+
+        if self._last_running_cmd is None or running_cmd != self._last_running_cmd:
+            logger.info(
+                "[%s] MachineRunning changed -> %s (raw=%r)",
+                self.name,
+                running_cmd,
+                raw_val,
+            )
+            self._last_running_cmd = running_cmd
 
         bpr = int(self.bags_per_roll.get_value())
         if bpr > 0:
@@ -235,8 +253,10 @@ class MachineSimulator:
         """
         Advance the high-level production state machine based on the run
         command and current state, including transitions into and out of
-        ERROR.
+        ERROR, and log all state transitions.
         """
+        prev_state = self.state
+
         if self.state == ProductionState.STOPPED:
             if running_cmd:
                 self.state = ProductionState.STARTING
@@ -245,8 +265,10 @@ class MachineSimulator:
         elif self.state == ProductionState.STARTING:
             if not running_cmd:
                 self.state = ProductionState.STOPPING
-            elif self.master_speed_pct >= (40.0 if not self._lay_on else 80.0):
-                self.state = ProductionState.RUNNING
+            else:
+                threshold = 30.0 if not self._lay_on else 60.0
+                if self.master_speed_pct >= threshold:
+                    self.state = ProductionState.RUNNING
 
         elif self.state == ProductionState.RUNNING:
             if not running_cmd:
@@ -265,6 +287,17 @@ class MachineSimulator:
                 self.master_phase_error.set_value(ua.Variant(0, ua.VariantType.Int16))
                 self.alarms_active.set_value(ua.Variant(False, ua.VariantType.Boolean))
                 self.alarms_unack.set_value(ua.Variant(False, ua.VariantType.Boolean))
+
+        if prev_state != self.state:
+            logger.info(
+                "[%s] State transition: %s -> %s (MachineRunning=%s, speed=%.1f%%)",
+                self.name,
+                prev_state.name,
+                self.state.name,
+                running_cmd,
+                self.master_speed_pct,
+            )
+            self._last_state = self.state
 
     def _update_master_speed(self, dt: float) -> None:
         """
@@ -300,7 +333,8 @@ class MachineSimulator:
         """
         Perform a single simulation step of duration dt at logical simulation
         time sim_time_s. Updates all process variables, applies active anomaly
-        scenarios and writes back into OPC UA nodes.
+        scenarios and writes back into OPC UA nodes. Logs a compact status
+        line at debug level.
         """
         running_cmd = self._read_control_values()
 
@@ -325,6 +359,19 @@ class MachineSimulator:
             self.qrcode.set_value(
                 ua.Variant(100 + self.roll_count, ua.VariantType.Int16)
             )
+
+        logger.debug(
+            "[%s] t=%.1fs state=%s running=%s speed=%.1f%% web1=%d web2=%d bags=%d alarms=%s",
+            self.name,
+            sim_time_s,
+            self.state.name,
+            bool(self.machine_running.get_value()),
+            self.master_speed_pct,
+            int(self.web1.get_value()),
+            int(self.web2.get_value()),
+            int(self.bag_count.get_value()),
+            "ON" if self.alarms_active.get_value() else "OFF",
+        )
 
     def _update_axes_and_web(self, dt: float) -> None:
         """
@@ -620,8 +667,8 @@ class MachineSimulator:
 
     def _update_alarms_flags(self) -> None:
         """
-        Keep AlarmsActive and AlarmsUnacknowledged consistent with the
-        current production state and any active error.
+        Keep AlarmsActive and AlarmsUnacknowledged consistent with the current
+        production state and any active error.
         """
         if self.state == ProductionState.ERROR:
             self.alarms_active.set_value(
@@ -711,6 +758,11 @@ class SimulationController:
                 target=self._run_loop, name="SimulationController", daemon=True
             )
             self._thread.start()
+            logger.info(
+                "SimulationController started with %d machine(s), interval=%.2fs",
+                len(self.machines),
+                self.interval,
+            )
 
     def stop(self, timeout: float = 5.0) -> None:
         """
@@ -720,6 +772,7 @@ class SimulationController:
         self._stop_event.set()
         if self._thread is not None:
             self._thread.join(timeout=timeout)
+            logger.info("SimulationController stopped")
             self._thread = None
 
     def _run_loop(self) -> None:
