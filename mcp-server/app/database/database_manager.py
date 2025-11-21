@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import time
 from datetime import datetime, timedelta
+from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import create_engine, select, text
@@ -80,6 +81,26 @@ def _auth_plugin() -> str:
     """
     v = os.getenv("DB_LLM_AUTH_PLUGIN", "caching_sha2_password").strip()
     return v or "caching_sha2_password"
+
+
+# 'fault' is not an execution error, it's a type of information context
+class LogType(Enum):
+    """
+    Enum for LLM logging types used in database operations.
+    """
+    FAULT = "FAULT"
+    RESPONSE = "RESPONSE"
+
+    # probably not needed
+#    @classmethod
+#    def from_string(cls, value: str) -> 'LogType':
+#        """
+#        Convert string to LogType, raising ValueError if invalid
+#        """
+#        for log_type in cls:
+#            if log_type.value == value:
+#                return log_type
+#        raise ValueError(f"Invalid log type: {value}")
 
 
 DB_POOL_RECYCLE = int(_env("DB_POOL_RECYCLE", "3600"))
@@ -177,6 +198,28 @@ def ensure_llm_user_with_retry(timeout: float = 180.0, interval: float = 2.0) ->
         raise last
 
 
+# TODO: need to add some form of persistence, such as a session id, from the server
+def initialize_llm_logging_table() -> None:
+    """
+    Create llm_logging table with ENUM values dynamically built from LogType enum.
+    """
+    enum_values = "'" + "', '".join([t.value for t in LogType]) + "'"
+    with ENGINE.begin() as conn:
+        conn.execute(text(
+            f"CREATE TABLE IF NOT EXISTS llm_logging ("
+            f"id INT AUTO_INCREMENT, type ENUM({enum_values}),"
+            f" message TEXT, time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(id))"))
+
+
+def insert_llm_log(log_type: LogType, msg: str) -> None:
+    """
+    Insert a log entry with the specified type and message.
+    """
+    with ENGINE.begin() as conn:
+        # raw table creation and reference is the only modular approach
+        conn.execute(text("INSERT INTO llm_logging (type, message) VALUES (:type, :msg)"), {"type": log_type.value, "msg": msg})
+
+
 def get_database_schema_tables() -> List[Dict[str, Any]]:
     """
     Introspect tables and columns visible to the read-only engine.
@@ -208,7 +251,7 @@ def _inject_max_exec_hint(query: str, ms: int) -> str:
     q = query.lstrip()
     if not q.lower().startswith("select"):
         return query
-    return "SELECT /*+ MAX_EXECUTION_TIME({}) */ ".format(ms) + q[len("select ") :]
+    return "SELECT /*+ MAX_EXECUTION_TIME({}) */ ".format(ms) + q[len("select "):]
 
 
 def _reject_dangerous_sql(q: str) -> None:
