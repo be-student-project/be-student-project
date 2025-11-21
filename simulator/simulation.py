@@ -477,14 +477,21 @@ class MachineSimulator:
         delta_len = web1_now - self.last_web1_pos
         self.last_web1_pos = web1_now
 
-        if delta_len > 0 and self.state == ProductionState.RUNNING:
-            new_bags = int(delta_len / self.bag_length_mm)
+        if self.state == ProductionState.RUNNING and delta_len > 0:
+            total_mm = self._web1_residual_mm + delta_len
+            new_bags = int(total_mm / self.bag_length_mm)
+            self._web1_residual_mm = total_mm - new_bags * self.bag_length_mm
             if new_bags > 0:
+                new_count = self.bag_count.get_value() + new_bags
                 self.bag_count.set_value(
-                    ua.Variant(
-                        self.bag_count.get_value() + new_bags,
-                        ua.VariantType.Int16,
-                    )
+                    ua.Variant(new_count, ua.VariantType.Int16)
+                )
+                logger.debug(
+                    "[%s] Produced %d bag(s) this step (total=%d, residual_mm=%.1f)",
+                    self.name,
+                    new_bags,
+                    new_count,
+                    self._web1_residual_mm,
                 )
 
         if self.bag_count.get_value() >= self._bags_per_roll_val:
@@ -512,6 +519,7 @@ class MachineSimulator:
                     ua.VariantType.Int16,
                 )
             )
+
 
     def _current_scenario_type(self, sim_time_s: float) -> Optional[str]:
         """
