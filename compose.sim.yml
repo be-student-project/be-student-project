@@ -9,7 +9,7 @@ services:
       INTERVAL: ${INTERVAL:-1.0}
     ports:
       - "4840:4840"
-    command: ["python","main.py","--equip","${EQUIP:-3}","--interval","${INTERVAL:-1.0}"]
+    command: ["python","main.py","--equip","${EQUIP:-3}","--interval","${INTERVAL:-1.0}","-v"]
     networks: [iotmesh]
 
 networks:

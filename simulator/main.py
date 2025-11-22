@@ -1,100 +1,138 @@
 import argparse
-import os
+import logging
+import sys
 import time
 
 from opcua import Server
 
 from simulation import MachineSimulator, SimulationController
-from logger import DataLogger
 
 
-def create_server(num_machines: int):
+def configure_logging(verbosity: int = 0) -> None:
     """
-    Create and configure an OPC UA server instance and attach one or more
-    machine simulator objects under the Objects folder.
+    Configure application and library logging suitable for running inside Docker.
+    """
+    level = logging.INFO
+    if verbosity >= 1:
+        level = logging.DEBUG
+
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+
+    logging.getLogger("opcua.server.address_space").setLevel(logging.ERROR)
+    logging.getLogger("opcua").setLevel(logging.WARNING)
+
+    logging.getLogger("simulator").info(
+        "Logging configured (level=%s)", logging.getLevelName(level)
+    )
+
+
+def create_server(
+    endpoint: str = "opc.tcp://0.0.0.0:4840",
+    uri: str = "http://beijer/sim",
+    num_machines: int = 3,
+):
+    """
+    Create and configure the OPC UA server instance with a custom namespace
+    for the simulated machines and a Machines folder containing MachineN
+    objects.
     """
     server = Server()
-    server.set_endpoint("opc.tcp://0.0.0.0:4840")
-    server.set_server_name("OPC UA Production Simulation Server")
+    server.set_endpoint(endpoint)
+    server.set_server_name("Beijer Production Simulator")
 
-    uri = "http://example.com/opcua/sim"
     idx = server.register_namespace(uri)
 
     objects = server.get_objects_node()
-    machines = []
+    machines_folder = objects.add_folder(idx, "Machines")
 
+    machine_sims = []
     for i in range(1, num_machines + 1):
-        machine_node = objects.add_object(idx, f"Machine{i}")
-        machine = MachineSimulator(machine_node, idx, name=f"Machine{i}")
-        machines.append(machine)
+        m_node = machines_folder.add_object(idx, f"Machine{i}")
+        sim = MachineSimulator(m_node, idx, name=f"Machine{i}")
+        machine_sims.append(sim)
 
-    return server, machines
+    return server, machine_sims, idx
 
 
-def main():
+def main() -> None:
     """
-    Entry point for the live OPC UA simulation server.
-
-    This script starts the OPC UA server, creates one or more machine
-    simulators, and runs a SimulationController loop that updates all tags
-    at the requested interval. Optionally, it can log data to CSV.
+    Entry point for the OPC UA production simulator. Parses command line
+    arguments, starts the OPC UA server and the simulation loop, and keeps
+    the process alive until interrupted.
     """
-    parser = argparse.ArgumentParser(
-        description="OPC UA production machine simulation server"
-    )
+    parser = argparse.ArgumentParser(description="OPC UA Production Simulator")
     parser.add_argument(
         "--equip",
         type=int,
-        default=int(os.getenv("EQUIP", "1")),
-        help="Number of machines/equipment to simulate",
+        default=3,
+        help="Number of machine nodes to simulate",
     )
     parser.add_argument(
         "--interval",
         type=float,
-        default=float(os.getenv("INTERVAL", "1.0")),
+        default=1.0,
         help="Simulation update interval in seconds",
     )
     parser.add_argument(
-        "--logfile",
+        "--endpoint",
         type=str,
-        default=None,
-        help="Optional CSV file path for historical logging",
+        default="opc.tcp://0.0.0.0:4840",
+        help="OPC UA endpoint URL",
     )
-
+    parser.add_argument(
+        "--status-interval",
+        type=float,
+        default=10.0,
+        help="Status summary log interval in seconds (0 to disable)",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="count",
+        default=0,
+        help="Increase log verbosity (use -v for DEBUG)",
+    )
     args = parser.parse_args()
 
-    num_machines = args.equip
-    interval = args.interval
+    configure_logging(args.verbose)
+    log = logging.getLogger("simulator")
 
-    server, machines = create_server(num_machines)
+    server, machine_sims, ns_idx = create_server(
+        endpoint=args.endpoint, num_machines=args.equip
+    )
 
-    logger = None
-    if args.logfile:
-        logger = DataLogger(args.logfile, machines)
+    server.start()
+    log.info(
+        "OPC UA simulation server started with %d machine(s) at %s (ns index=%d)",
+        len(machine_sims),
+        args.endpoint,
+        ns_idx,
+    )
 
-    sim_controller = SimulationController(machines, interval=interval, logger=logger)
+    controller = SimulationController(
+        machine_sims,
+        interval=args.interval,
+        logger=None,
+        status_interval=args.status_interval,
+    )
+    controller.start()
+    log.info(
+        "Simulation loop running at interval %.2f s. Ctrl+C to stop.", args.interval
+    )
 
     try:
-        server.start()
-        print(
-            f"OPC UA simulation server started with {num_machines} machine(s) "
-            f"at opc.tcp://0.0.0.0:4840"
-        )
-        sim_controller.start()
-        print(f"Simulation loop running at interval {interval} s. Ctrl+C to stop.")
-
         while True:
             time.sleep(1.0)
-
     except KeyboardInterrupt:
-        print("\nReceived interrupt. Shutting down simulation...")
-
+        log.info("Received interrupt, shutting down...")
     finally:
-        sim_controller.stop()
-        if logger:
-            logger.close()
+        controller.stop()
         server.stop()
-        print("Server stopped.")
+        log.info("Server stopped.")
 
 
 if __name__ == "__main__":
