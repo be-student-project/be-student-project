@@ -4,6 +4,9 @@ import threading
 import time
 from enum import Enum
 from typing import List, Optional
+import json
+import urllib.request
+import urllib.error
 
 from opcua import ua
 
@@ -291,8 +294,44 @@ class MachineSimulator:
         )
         self.qrcode.set_writable()
 
+        # --- 8. NEW: ADVISOR GROUP (Generic Mailbox) ---
+        advisor = machine_node.add_object(ns_idx, "Advisor")
+
+        # HMI reads this to know if a suggestion button should be shown
+        self.adv_available = advisor.add_variable(ns_idx, "SuggestionAvailable", ua.Variant(False, ua.VariantType.Boolean))
+        self.adv_available.set_writable()
+
+        # The generic name of the tag to change (e.g. "WaitOffset" or "AxisMaster")
+        self.adv_target = advisor.add_variable(ns_idx, "TargetTag", ua.Variant("", ua.VariantType.String))
+        self.adv_target.set_writable()
+
+        # The numeric value to apply
+        self.adv_val = advisor.add_variable(ns_idx, "SuggestedValue", ua.Variant(0.0, ua.VariantType.Double))
+        self.adv_val.set_writable()
+
+        # A human readable reason for the HMI popup
+        self.adv_msg = advisor.add_variable(ns_idx, "SuggestionMessage", ua.Variant("", ua.VariantType.String))
+        self.adv_msg.set_writable()
+
+        # HMI writes True here when operator clicks 'Accept'
+        self.adv_accept = advisor.add_variable(ns_idx, "AcceptCommand", ua.Variant(False, ua.VariantType.Boolean))
+        self.adv_accept.set_writable()
+
+        # --- 9. NEW: TAG REGISTRY (The Map) ---
+        # This maps the STRING names to the actual OPC UA objects
+        self.tag_registry = {
+            "WaitOffset": self.wait_offset,
+            "TapeLength": self.tape_length,
+            "AxisMaster": self.axis_master,
+            "SpeedOffset": self.speed_offset,
+            "SparkSensitivity": self.spark_sens,
+            "PrepareTapeMs": self.prepare_tape_ms
+        }
+
+
         self.state = ProductionState.STOPPED
         self.master_speed_pct = 0.0
+        self.last_llm_check_time = 0.0  # Timer for LLM throttling
 
         self.mm_per_sec_at_100pct = 1000.0
         self.bag_length_mm = 1000.0
@@ -431,7 +470,59 @@ class MachineSimulator:
         if self.roll_count % 5 == 0:
             self.qrcode.set_value(
                 ua.Variant(100 + self.roll_count, ua.VariantType.Int16)
-            )
+        )
+            
+        # ---------------------------------------------------------
+        # 1. TRIGGER: Generic Optimization Scanner
+        # ---------------------------------------------------------
+        # Check every 10 seconds (throttled) if we are running and no suggestion is currently active
+        if (
+            self.state == ProductionState.RUNNING 
+            and not self.adv_available.get_value()
+            and (sim_time_s - self.last_llm_check_time > 10.0)
+        ):
+            self.last_llm_check_time = sim_time_s
+            
+            # Run the scanner
+            trigger_found = self._scan_for_optimizations()
+            
+            if trigger_found:
+                print(f"[{self.name}] Optimization trigger found: {trigger_found['issue']}")
+                # Ask LLM for a solution to this specific issue
+                self._fetch_suggestion_from_llm(trigger_found)
+
+            
+        # --- GENERIC ACCEPT LOGIC ---
+        if self.adv_accept.get_value() == True:
+            # 1. Read the generic mailbox
+            target_name = self.adv_target.get_value()  # e.g., "AxisMaster"
+            new_val = self.adv_val.get_value()         # e.g., 85.0
+            
+            # 2. Find the actual tag object in the registry
+            target_node = self.tag_registry.get(target_name)
+            
+            if target_node:
+                # 3. Apply the value dynamically!
+                # We need to check the type to be safe, but for this demo assume Double/Int is handled
+                current_variant = target_node.get_value()
+                
+                # Cast to the correct type (Int or Float) based on current value
+                if isinstance(current_variant, int):
+                    target_node.set_value(ua.Variant(int(new_val), ua.VariantType.Int16))
+                else:
+                    target_node.set_value(ua.Variant(float(new_val), ua.VariantType.Double))
+                
+                print(f"[{self.name}] GENERIC APPLY: Set {target_name} to {new_val}")
+                
+                # Update message for HMI
+                self.adv_msg.set_value(ua.Variant(f"Applied {target_name} = {new_val}", ua.VariantType.String))
+            else:
+                print(f"[{self.name}] ERROR: LLM suggested unknown tag '{target_name}'")
+
+            # 4. Clear the mailbox (Hide button)
+            self.adv_available.set_value(ua.Variant(False, ua.VariantType.Boolean))
+            self.adv_accept.set_value(ua.Variant(False, ua.VariantType.Boolean))
+        
 
     def _update_axes_and_web(self, dt: float) -> None:
         """
@@ -789,6 +880,110 @@ class MachineSimulator:
             "QrCodeTag": int(self.qrcode.get_value()),
             "AnomalyLabel": self.current_anomaly_label,
         }
+    
+    def _fetch_suggestion_from_llm(self, trigger_context: dict):
+        """
+        Sends a specific context to the LLM and parses a JSON response.
+        """
+        
+        # 1. Construct a prompt that enforces JSON output
+        # We list the available tags so the LLM picks a valid one.
+        available_tags = list(self.tag_registry.keys())
+        
+        prompt = (
+            f"System Report: {trigger_context['context']} \n"
+            f"Optimization Goal: {trigger_context['goal']} \n"
+            f"Available Control Tags: {available_tags} \n\n"
+            "TASK: Return a JSON object with the following keys:\n"
+            "- 'target_tag': The exact name of the tag to change from the list.\n"
+            "- 'suggested_value': The numeric value to set.\n"
+            "- 'reason': A short string explaining why.\n\n"
+            "RESPONSE FORMAT EXAMPLE:\n"
+            '{"target_tag": "WaitOffset", "suggested_value": 4.2, "reason": "Optimizing registration alignment."}'
+        )
+
+        payload = json.dumps({
+            "prompt": prompt,
+            "max_steps": 1
+        }).encode('utf-8')
+
+        url = "http://mcp:8090/agent/solve" 
+        
+        req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'})
+
+        try:
+            with urllib.request.urlopen(req, timeout=5) as response:
+                if response.status == 200:
+                    data = json.loads(response.read().decode('utf-8'))
+                    llm_text = data.get("text", "") or str(data)
+                    
+                    # 2. Extract JSON from LLM response (LLMs sometimes add text around JSON)
+                    # This regex finds the first {...} block
+                    import re
+                    json_match = re.search(r"\{.*\}", llm_text, re.DOTALL)
+                    
+                    if json_match:
+                        try:
+                            suggestion = json.loads(json_match.group())
+                            
+                            tag = suggestion.get("target_tag")
+                            val = suggestion.get("suggested_value")
+                            reason = suggestion.get("reason", "AI Optimization")
+
+                            # 3. VALIDATE AND POST TO OPC UA
+                            if tag in self.tag_registry and val is not None:
+                                self.adv_target.set_value(ua.Variant(tag, ua.VariantType.String))
+                                self.adv_val.set_value(ua.Variant(float(val), ua.VariantType.Double))
+                                self.adv_msg.set_value(ua.Variant(reason, ua.VariantType.String))
+                                
+                                # Show button on HMI
+                                self.adv_available.set_value(ua.Variant(True, ua.VariantType.Boolean))
+                                print(f"[{self.name}] LLM Suggestion: Set {tag} to {val}")
+                            else:
+                                print(f"[{self.name}] Invalid tag suggested: {tag}")
+                                
+                        except json.JSONDecodeError:
+                            print(f"[{self.name}] Failed to parse LLM JSON.")
+                    else:
+                        print(f"[{self.name}] No JSON found in LLM response.")
+
+        except Exception as e:
+            print(f"[{self.name}] LLM connection error: {e}")
+
+    
+    def _scan_for_optimizations(self) -> Optional[dict]:
+        """
+        Checks various machine conditions to see if an AI suggestion is needed.
+        Returns a dict with context if an issue is found, or None.
+        """
+        
+        # --- SCENARIO 1: WaitOffset is unconfigured ---
+        if self.wait_offset.get_value() == 0.0:
+            return {
+                "issue": "WaitOffset is zero",
+                "context": f"Current Offset is 0.0 mm. Speed is {self.master_speed_pct:.1f}%.",
+                "goal": "Suggest a valid WaitOffset (approx 3.5 to 5.0) to improve registration."
+            }
+
+        # --- SCENARIO 2: Speed is too low (Productivity) ---
+        # If we are running, no errors, but speed is < 60%
+        if self.master_speed_pct > 0 and self.master_speed_pct < 60.0:
+            return {
+                "issue": "Production speed is suboptimal",
+                "context": f"Machine is stable but running at only {self.master_speed_pct:.1f}% speed.",
+                "goal": "Suggest increasing 'AxisMaster' (Speed) to 85% or higher to improve throughput."
+            }
+
+        # --- SCENARIO 3: Tape Length Efficiency ---
+        # Example: If tape length is exactly 100 (default), maybe we can optimize it
+        if self.tape_length.get_value() == 100.0:
+             return {
+                "issue": "Standard tape length usage",
+                "context": "TapeLength is at default 100mm.",
+                "goal": "Suggest reducing 'TapeLength' to 98.5mm to save material costs."
+            }
+
+        return None
 
 
 class SimulationController:
