@@ -192,19 +192,33 @@ class MachineSimulator:
         self.last_web1_pos = 0.0
         self.last_web2_pos = 0.0
         self._web1_residual_mm = 0.0
+        self._web1_mm = 0.0
+        self._web2_mm = 0.0
+        self._lane_offset_pct = 0.0
 
         self.diff_threshold_mm = 500.0
         self.missing_marks_threshold = 80
 
         self.current_anomaly_label: str = "normal"
 
-        self.scenario_events = [
-            ("lane_drift", 300.0, 900.0),
-            ("registration_issue", 1500.0, 1620.0),
-            ("sensor_stuck", 2400.0, 2520.0),
-            ("ion_fault", 3300.0, 3360.0),
-            ("winder_slip", 4200.0, 4320.0),
-        ]
+        self._active_scenario: Optional[str] = None
+        self._scenario_time_left: float = 0.0
+        self.scenario_base_rate_per_hour = 0.5
+        self.scenario_prob_per_sec = self.scenario_base_rate_per_hour / 3600.0
+        self.scenario_durations = {
+            "lane_drift": (180.0, 360.0),
+            "registration_issue": (120.0, 240.0),
+            "sensor_stuck": (90.0, 180.0),
+            "ion_fault": (60.0, 120.0),
+            "winder_slip": (90.0, 180.0),
+        }
+        self.scenario_weights = {
+            "lane_drift": 4,
+            "registration_issue": 3,
+            "sensor_stuck": 2,
+            "ion_fault": 1,
+            "winder_slip": 2,
+        }
 
         self.error_reason: Optional[str] = None
         self._last_running_cmd: Optional[bool] = None
@@ -280,7 +294,9 @@ class MachineSimulator:
                 self.error_reason = None
                 self.master_phase_error.set_value(ua.Variant(0, ua.VariantType.Int16))
                 self.alarms_active.set_value(ua.Variant(False, ua.VariantType.Boolean))
-                self.alarms_unack.set_value(ua.Variant(False, ua.VariantType.Boolean))
+                self.alarms_unack.set_value(
+                    ua.Variant(False, ua.VariantType.Boolean)
+                )
 
         if prev_state != self.state:
             logger.info(
@@ -362,11 +378,17 @@ class MachineSimulator:
         mmps += (self._speed_offset_pct / 100.0) * mmps
 
         if self.state in (ProductionState.RUNNING, ProductionState.STARTING):
+            base_infeed = mmps * 0.13
+
             if self._dual_mode:
-                infeed_left = max(0.0, mmps * 0.12 + random.uniform(-5.0, 5.0))
-                infeed_right = max(0.0, mmps * 0.13 + random.uniform(-5.0, 5.0))
+                self._lane_offset_pct += random.uniform(-0.02, 0.02)
+                self._lane_offset_pct = max(-2.0, min(2.0, self._lane_offset_pct))
+                left_factor = 1.0 - (self._lane_offset_pct / 100.0)
+                right_factor = 1.0 + (self._lane_offset_pct / 100.0)
+                infeed_left = max(0.0, base_infeed * left_factor)
+                infeed_right = max(0.0, base_infeed * right_factor)
             else:
-                infeed_left = max(0.0, mmps * 0.13 + random.uniform(-5.0, 5.0))
+                infeed_left = max(0.0, base_infeed)
                 infeed_right = 0.0
 
             self.axis_infeed_left.set_value(
@@ -384,11 +406,11 @@ class MachineSimulator:
             )
 
             sep_target = mmps * 0.24 if mmps > 0 else 0.0
-            sep_val = max(0.0, sep_target + random.uniform(-5.0, 5.0))
+            sep_val = max(0.0, sep_target + random.uniform(-2.0, 2.0))
             self.axis_sep_nip.set_value(ua.Variant(sep_val, ua.VariantType.Double))
 
-            wind_left = max(0.0, mmps * 0.15 + random.uniform(-3.0, 3.0))
-            wind_right = max(0.0, mmps * 0.14 + random.uniform(-3.0, 3.0))
+            wind_left = max(0.0, mmps * 0.15 + random.uniform(-2.0, 2.0))
+            wind_right = max(0.0, mmps * 0.14 + random.uniform(-2.0, 2.0))
             self.axis_winding_left.set_value(
                 ua.Variant(wind_left, ua.VariantType.Double)
             )
@@ -425,15 +447,18 @@ class MachineSimulator:
                 )
             )
 
+            self._web1_mm += infeed_left * dt
             if self._dual_mode:
-                new_web1 = self.web1.get_value() + int(infeed_left * dt)
-                new_web2 = self.web2.get_value() + int(infeed_right * dt)
+                self._web2_mm += infeed_right * dt
             else:
-                new_web1 = self.web1.get_value() + int(infeed_left * dt)
-                new_web2 = 0
+                self._web2_mm = 0.0
 
-            self.web1.set_value(ua.Variant(new_web1, ua.VariantType.Int32))
-            self.web2.set_value(ua.Variant(new_web2, ua.VariantType.Int32))
+            self.web1.set_value(
+                ua.Variant(int(self._web1_mm), ua.VariantType.Int32)
+            )
+            self.web2.set_value(
+                ua.Variant(int(self._web2_mm), ua.VariantType.Int32)
+            )
         else:
             decay = 0.8
             for node, vtype in (
@@ -450,10 +475,11 @@ class MachineSimulator:
             ):
                 node.set_value(ua.Variant(node.get_value() * decay, vtype))
 
-        diff = int(self.web1.get_value() - self.web2.get_value())
-        self.diff_lanes.set_value(ua.Variant(diff, ua.VariantType.Int16))
+        diff_mm = self._web1_mm - self._web2_mm
+        diff_clamped = max(-35, min(35, int(diff_mm)))
+        self.diff_lanes.set_value(ua.Variant(diff_clamped, ua.VariantType.Int16))
 
-        web1_now = float(self.web1.get_value())
+        web1_now = self._web1_mm
         delta_len = web1_now - self.last_web1_pos
         self.last_web1_pos = web1_now
 
@@ -500,33 +526,54 @@ class MachineSimulator:
                 )
             )
 
-    def _current_scenario_type(self, sim_time_s: float) -> Optional[str]:
+    def _pick_scenario_type(self) -> str:
         """
-        Determine which anomaly scenario, if any, is active at the given
-        simulation time.
+        Pick a scenario type from the configured weights.
         """
-        for scenario_type, start, end in self.scenario_events:
-            if start <= sim_time_s < end:
-                return scenario_type
-        return None
+        types = list(self.scenario_weights.keys())
+        weights = [self.scenario_weights[t] for t in types]
+        total = float(sum(weights))
+        r = random.uniform(0.0, total)
+        acc = 0.0
+        for t, w in zip(types, weights):
+            acc += w
+            if r <= acc:
+                return t
+        return types[-1]
 
     def _apply_scenarios(self, sim_time_s: float, dt: float) -> None:
         """
-        Apply the effects of the currently active anomaly scenario on the
-        process variables and alarms, and set the textual anomaly label.
+        Maintain and apply a single active anomaly scenario per machine.
+        Scenarios are started stochastically with a low rate so that anomalies
+        are rare and mostly independent between machines.
         """
-        scenario_type = self._current_scenario_type(sim_time_s)
-        self.current_anomaly_label = "normal" if scenario_type is None else scenario_type
-
-        if scenario_type is None and self.state != ProductionState.ERROR:
-            if self.master_phase_error.get_value() != 0 and self.error_reason is None:
-                self.master_phase_error.set_value(
-                    ua.Variant(0, ua.VariantType.Int16)
+        if self._active_scenario is None:
+            self.current_anomaly_label = "normal"
+            if (
+                self.state == ProductionState.RUNNING
+                and random.random() < self.scenario_prob_per_sec * dt
+            ):
+                scenario_type = self._pick_scenario_type()
+                dur_min, dur_max = self.scenario_durations[scenario_type]
+                self._active_scenario = scenario_type
+                self._scenario_time_left = random.uniform(dur_min, dur_max)
+                self.current_anomaly_label = scenario_type
+                logger.info(
+                    "[%s] Starting anomaly scenario '%s' for approximately %.0fs",
+                    self.name,
+                    scenario_type,
+                    self._scenario_time_left,
                 )
+
+        scenario_type = self._active_scenario
+        if scenario_type is None:
+            return
+
+        self.current_anomaly_label = scenario_type
 
         if scenario_type == "lane_drift" and self.state == ProductionState.RUNNING:
             base = float(self.axis_infeed_right.get_value())
-            new_val = base * 1.02
+            new_val = base * 1.01
             self.axis_infeed_right.set_value(
                 ua.Variant(new_val, ua.VariantType.Double)
             )
@@ -537,17 +584,17 @@ class MachineSimulator:
                 ua.Variant(avg_infeed, ua.VariantType.Double)
             )
 
-            extra = int(new_val * dt * 0.5)
+            self._web2_mm += new_val * dt * 0.05
             self.web2.set_value(
-                ua.Variant(
-                    self.web2.get_value() + extra,
-                    ua.VariantType.Int32,
-                )
+                ua.Variant(int(self._web2_mm), ua.VariantType.Int32)
             )
-            diff = int(self.web1.get_value() - self.web2.get_value())
-            self.diff_lanes.set_value(ua.Variant(diff, ua.VariantType.Int16))
+            diff_mm = self._web1_mm - self._web2_mm
+            diff_clamped = max(-35, min(35, int(diff_mm)))
+            self.diff_lanes.set_value(
+                ua.Variant(diff_clamped, ua.VariantType.Int16)
+            )
 
-            if abs(diff) > self.diff_threshold_mm and self.state != ProductionState.ERROR:
+            if abs(diff_mm) > self.diff_threshold_mm and self.state != ProductionState.ERROR:
                 self.state = ProductionState.ERROR
                 self.error_reason = "lane drift"
                 self.master_phase_error.set_value(
@@ -586,12 +633,16 @@ class MachineSimulator:
                 )
 
         if scenario_type == "sensor_stuck" and self.state == ProductionState.RUNNING:
+            self._web1_mm = self.last_web1_pos
             self.web1.set_value(
-                ua.Variant(int(self.last_web1_pos), ua.VariantType.Int32)
+                ua.Variant(int(self._web1_mm), ua.VariantType.Int32)
             )
-            diff = int(self.web1.get_value() - self.web2.get_value())
-            self.diff_lanes.set_value(ua.Variant(diff, ua.VariantType.Int16))
-            if abs(diff) > self.diff_threshold_mm and self.state != ProductionState.ERROR:
+            diff_mm = self._web1_mm - self._web2_mm
+            diff_clamped = max(-35, min(35, int(diff_mm)))
+            self.diff_lanes.set_value(
+                ua.Variant(diff_clamped, ua.VariantType.Int16)
+            )
+            if abs(diff_mm) > self.diff_threshold_mm and self.state != ProductionState.ERROR:
                 self.state = ProductionState.ERROR
                 self.error_reason = "web1 sensor stuck causing lane drift"
                 self.master_phase_error.set_value(
@@ -651,6 +702,17 @@ class MachineSimulator:
                 self.alarms_unack.set_value(
                     ua.Variant(True, ua.VariantType.Boolean)
                 )
+
+        self._scenario_time_left -= dt
+        if self._scenario_time_left <= 0.0:
+            logger.info(
+                "[%s] Ending anomaly scenario '%s'",
+                self.name,
+                scenario_type,
+            )
+            self._active_scenario = None
+            if self.state != ProductionState.ERROR:
+                self.current_anomaly_label = "normal"
 
     def _update_alarms_flags(self) -> None:
         """

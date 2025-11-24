@@ -90,12 +90,24 @@ services:
       context: ./insight-backend
       dockerfile: Dockerfile
     environment:
-      EXPLAIN_PROVIDER: mcp
-      MCP_BASE_URL: http://mcp:8090
-      OPCUA_ENDPOINT: opc.tcp://opc-sim:4840/freeopcua/server/
+      # LLM / explanation provider
+      EXPLAIN_PROVIDER: ${EXPLAIN_PROVIDER:-mcp}
+      MCP_BASE_URL: ${MCP_BASE_URL:-http://mcp:8090}
+      MCP_MODEL: ${MCP_MODEL:-/models/Qwen3-8B-Q4_K_M.gguf}
+
+      # OPC UA connection to the simulator
+      OPCUA_ENDPOINT: ${OPCUA_ENDPOINT:-opc.tcp://opc-sim:4840/freeopcua/server/}
       OPCUA_NS_INDEX: ${OPCUA_NS_INDEX:-2}
-      OPCUA_EQUIPMENT: ${OPCUA_EQUIPMENT:-Equipment_1,Equipment_2,Equipment_3}
+      OPCUA_EQUIPMENT: ${OPCUA_EQUIPMENT:-Machine1,Machine2,Machine3}
       OPCUA_POLL_INTERVAL: ${OPCUA_POLL_INTERVAL:-1.0}
+
+      # Feature set for the LSTM-AE (must match training + CSV schema)
+      MODEL_FEATURES: ${MODEL_FEATURES:-MachineRunning,AxisMaster,BagCount,Web1,Web2,DiffBetwLanes,AxisInfeedNip,AxisSeparationNip,AxisWindingBelt,OnRollPosMM,OnRollPosMMs,ChuckSpeedRPM,ChuckSpeedMMs,MissingRegMarks,IonizationStatus,AlarmsActive,AlarmsUnacknowledged}
+
+      # Optional JSON mapping if OPC UA browse names differ from feature names.
+      # For the current simulator this can stay unset (defaults to {} in code).
+      # OPCUA_FEATURE_MAP: ${OPCUA_FEATURE_MAP:-{}}
+
     volumes:
       - ./insight-backend/models:/app/models
       - ./insight-backend/artifacts:/app/artifacts
@@ -115,7 +127,7 @@ services:
       timeout: 3s
       retries: 5
       start_period: 20s
-    networks: [iotmesh]
+    networks: [ iotmesh ]
 
 networks:
   iotmesh:

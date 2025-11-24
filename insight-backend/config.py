@@ -1,8 +1,10 @@
 from __future__ import annotations
-import json, os
+
+import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Tuple, List
+from typing import List, Tuple
 
 
 """
@@ -14,7 +16,45 @@ and can be overridden via environment variables.
 """
 
 
-FEATURES: List[str] = ["Temperature", "Pressure", "Torque", "Humidity", "Voltage", "Watts"]
+def _env(key: str, default: str) -> str:
+    """
+    Fetch an environment variable with a safe default.
+    """
+    v = os.getenv(key)
+    return default if v is None or v == "" else v
+
+
+def _csv_list(s: str) -> List[str]:
+    """
+    Split a comma-separated string into a trimmed list.
+    """
+    return [p.strip() for p in s.split(",") if p.strip()]
+
+
+_DEFAULT_FEATURES: List[str] = [
+    "MachineRunning",
+    "AxisMaster",
+    "BagCount",
+    "Web1",
+    "Web2",
+    "DiffBetwLanes",
+    "AxisInfeedNip",
+    "AxisSeparationNip",
+    "AxisWindingBelt",
+    "OnRollPosMM",
+    "OnRollPosMMs",
+    "ChuckSpeedRPM",
+    "ChuckSpeedMMs",
+    "MissingRegMarks",
+    "IonizationStatus",
+    "AlarmsActive",
+    "AlarmsUnacknowledged",
+]
+
+
+FEATURES: List[str] = _csv_list(
+    _env("MODEL_FEATURES", ",".join(_DEFAULT_FEATURES))
+)
 
 
 @dataclass
@@ -45,24 +85,9 @@ PATHS.models.mkdir(exist_ok=True, parents=True)
 PATHS.artifacts.mkdir(exist_ok=True, parents=True)
 
 
-def _env(key: str, default: str) -> str:
-    """
-    Fetch an environment variable with a safe default.
-    """
-    v = os.getenv(key)
-    return default if v is None or v == "" else v
-
-
-def _csv_list(s: str) -> List[str]:
-    """
-    Split a comma-separated string into a trimmed list.
-    """
-    return [p.strip() for p in s.split(",") if p.strip()]
-
-
 OPCUA_ENDPOINT: str = _env("OPCUA_ENDPOINT", "opc.tcp://opc-sim:4840/freeopcua/server/")
 OPCUA_NS_INDEX: int = int(_env("OPCUA_NS_INDEX", "2"))
-OPCUA_EQUIPMENT: List[str] = _csv_list(_env("OPCUA_EQUIPMENT", "Equipment_1,Equipment_2,Equipment_3"))
+OPCUA_EQUIPMENT: List[str] = _csv_list(_env("OPCUA_EQUIPMENT", "Machine1,Machine2,Machine3"))
 OPCUA_POLL_INTERVAL: float = float(_env("OPCUA_POLL_INTERVAL", "1.0"))
 OPCUA_FEATURE_MAP = json.loads(os.getenv("OPCUA_FEATURE_MAP", "{}"))
 
