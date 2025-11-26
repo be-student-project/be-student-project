@@ -11,7 +11,7 @@ services:
       HIST_EQUIP: ${HIST_EQUIP:-3}               # number of machines
       HIST_INTERVAL: ${HIST_INTERVAL:-1.0}       # timestep in seconds
       HIST_STEPS: ${HIST_STEPS:-86400}          # number of steps (default: 24h at 1s)
-      HIST_LOGFILE: ${HIST_LOGFILE:-/data/sim_history_24h_1s.csv}
+      HIST_LOGFILE: ${HIST_LOGFILE:-/data/hist.csv}
 
     volumes:
       - ./data:/data

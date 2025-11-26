@@ -10,7 +10,10 @@ import torch
 
 from config import PATHS, ModelConfig
 from model.lstm_autoencoder import LSTMAutoencoder
+import logging
+from pathlib import Path
 
+logger = logging.getLogger("insight.engine")
 
 class AnomalyEngine:
     """
@@ -24,6 +27,24 @@ class AnomalyEngine:
         """
         Initialize model, normalization statistics, and runtime buffers.
         """
+        artifacts_root = PATHS.artifacts
+        models_root = PATHS.models
+        required = [
+            models_root / "lstm_ae.pt",
+            artifacts_root / "meta.json",
+            artifacts_root / "scaler_mean.npy",
+            artifacts_root / "scaler_std.npy",
+        ]
+        missing = [str(p) for p in required if not p.exists()]
+        if missing:
+            logger.error("Model artifacts missing. The anomaly engine cannot start.")
+            for p in missing:
+                logger.error("Missing artifact: %s", p)
+            raise FileNotFoundError(
+                "One or more model artifacts are missing. "
+                "Run `python -m training.train` inside the insight image to train "
+                "on simulator data before starting the API container."
+            )
         meta = json.loads((PATHS.artifacts / "meta.json").read_text())
         self.features: List[str] = list(meta["features"])
         self.seq_len: int = int(meta["seq_len"])

@@ -119,6 +119,15 @@ Training (inside insight)
 docker compose -f compose.yml run --rm insight \
   python -m training.train --epochs 8 --seq-len 60 --samples 20000 --quantile 0.995
 
+Updated training command
+docker compose -f compose.yml run --rm --no-deps insight \
+  python -m training.train \
+    --csv data/hist.csv \
+    --machines 1 2 3 \
+    --epochs 8 \
+    --seq-len 60 \
+    --quantile 0.995
+
 Common Port/Bind Issues
 # Show host listeners to diagnose conflicts (PowerShell)
 # netstat -ano | findstr :3306

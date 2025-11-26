@@ -1,70 +1,136 @@
-from __future__ import annotations
-
 import argparse
 import json
 from pathlib import Path
+from typing import Dict, List, Sequence
 
 import numpy as np
 import torch
+from torch.utils.data import DataLoader, TensorDataset
 import torch.nn as nn
 from sklearn.preprocessing import StandardScaler
-from torch.utils.data import DataLoader, TensorDataset
 
-from config import FEATURES, PATHS, ModelConfig
-from data_sim.synth import synth_dataset
+from config import PATHS, ModelConfig, FEATURES
 from model.lstm_autoencoder import LSTMAutoencoder
-from training.hist_dataset import HistoricalDatasetConfig, load_historical_windows
 
 
 def compute_threshold(recon_errs: np.ndarray, quantile: float = 0.995) -> float:
     """
-    Compute an MSE threshold as the given quantile of validation errors.
+    Compute a percentile-based threshold over reconstruction errors.
     """
     return float(np.quantile(recon_errs, quantile))
 
 
-def _fit_scaler(train_win: np.ndarray) -> StandardScaler:
+def _parse_numeric(feature_name: str, raw: str) -> float:
     """
-    Fit a StandardScaler on training windows.
+    Parse a CSV field into a float.
+
+    Supports numeric strings and boolean-like strings:
+      - "True"/"False", "yes"/"no", "on"/"off" (case-insensitive)
+        mapped to 1.0 / 0.0.
     """
-    _, T, F = train_win.shape
-    flat = train_win.reshape(-1, F)
-    scaler = StandardScaler().fit(flat)
-    return scaler
+    s = raw.strip()
+    try:
+        return float(s)
+    except ValueError:
+        sl = s.lower()
+        if sl in ("true", "t", "yes", "y", "on"):
+            return 1.0
+        if sl in ("false", "f", "no", "n", "off"):
+            return 0.0
+        raise ValueError(f"Cannot parse value '{raw}' for feature '{feature_name}'")
 
 
-def _scale_windows(windows: np.ndarray, scaler: StandardScaler) -> np.ndarray:
+def _build_normal_windows(
+    X: np.ndarray,
+    labels: np.ndarray,
+    seq_len: int,
+    normal_label: str,
+) -> np.ndarray:
     """
-    Apply a fitted StandardScaler to a window tensor.
+    Build stride-1 windows from a single time series and keep only fully normal windows.
     """
-    N, T, F = windows.shape
-    flat = windows.reshape(-1, F)
-    scaled = scaler.transform(flat).reshape(N, T, F)
-    return scaled.astype(np.float32)
+    T, F = X.shape
+    if T < seq_len:
+        return np.empty((0, seq_len, F), dtype=X.dtype)
+
+    win_X = np.lib.stride_tricks.sliding_window_view(X, (seq_len, F))[:, 0, :, :]
+    win_labels = np.lib.stride_tricks.sliding_window_view(labels, seq_len)
+    mask = np.all(win_labels == normal_label, axis=1)
+    return win_X[mask]
 
 
-def _build_model(cfg: ModelConfig, n_features: int) -> LSTMAutoencoder:
+def load_hist_csvs(
+    paths: Sequence[str],
+    features: Sequence[str],
+    machines: Sequence[int] | None,
+    seq_len: int,
+    normal_label: str,
+) -> np.ndarray:
     """
-    Construct an LSTM autoencoder for the given feature count and config.
+    Load simulator CSVs and return stacked normal windows across all machines.
     """
-    model = LSTMAutoencoder(
-        n_features=n_features,
-        hidden=cfg.hidden,
-        latent=cfg.latent,
-        layers=cfg.layers,
-        dropout=cfg.dropout,
-    )
-    return model
+    import csv
+
+    per_machine: Dict[int, List[List[float]]] = {}
+    per_machine_labels: Dict[int, List[str]] = {}
+
+    wanted = list(features)
+    for p in paths:
+        path_obj = Path(p)
+        with path_obj.open("r", newline="") as f:
+            reader = csv.reader(f)
+            header = next(reader)
+            idx = {name: i for i, name in enumerate(header)}
+
+            try:
+                machine_idx = idx["machine"]
+                label_idx = idx["AnomalyLabel"]
+            except KeyError as e:
+                raise KeyError(f"Required column missing in {p}: {e}") from e
+
+            feat_idx = []
+            for name in wanted:
+                if name not in idx:
+                    raise KeyError(f"Feature '{name}' not found in CSV {p}")
+                feat_idx.append(idx[name])
+
+            for row in reader:
+                m_id = int(row[machine_idx])
+                if machines is not None and m_id not in machines:
+                    continue
+                vals = [
+                    _parse_numeric(name, row[i])
+                    for name, i in zip(wanted, feat_idx)
+                ]
+                lab = row[label_idx]
+                per_machine.setdefault(m_id, []).append(vals)
+                per_machine_labels.setdefault(m_id, []).append(lab)
+
+    if not per_machine:
+        raise RuntimeError("No matching data found for the given CSVs/machines")
+
+    all_windows: List[np.ndarray] = []
+    for m_id, xs in per_machine.items():
+        Xm = np.asarray(xs, dtype=np.float32)
+        ym = np.asarray(per_machine_labels[m_id])
+        w = _build_normal_windows(Xm, ym, seq_len=seq_len, normal_label=normal_label)
+        if w.shape[0] > 0:
+            all_windows.append(w)
+
+    if not all_windows:
+        raise RuntimeError("No fully normal windows found in the historical data")
+
+    Xw = np.vstack(all_windows)
+    return Xw
 
 
-def main(args: argparse.Namespace):
+def train_from_csv(args):
     """
-    Train an LSTM autoencoder on either synthetic or historical simulator data.
-
-    When --csv is provided, CSV-based historical data from the simulator is used.
-    Otherwise, a synthetic series is generated for quick testing.
+    Train an LSTM autoencoder on simulator historical CSVs only.
     """
+    feat_names = list(FEATURES)
     cfg = ModelConfig(
+        features=tuple(feat_names),
         seq_len=args.seq_len,
         hidden=args.hidden,
         latent=args.latent,
@@ -72,40 +138,48 @@ def main(args: argparse.Namespace):
         dropout=args.dropout,
     )
 
-    feature_names = list(FEATURES)
-    F = len(feature_names)
-    print(f"Using {F} features: {feature_names}")
+    csv_paths = list(args.csv)
+    machines = args.machines if args.machines else None
+    Xw_normal = load_hist_csvs(
+        csv_paths,
+        feat_names,
+        machines,
+        seq_len=cfg.seq_len,
+        normal_label=args.normal_label,
+    )
 
-    if args.csv:
-        csv_paths = [Path(p) for p in args.csv]
-        machines = [int(m) for m in args.machines] if args.machines else None
-        hist_cfg = HistoricalDatasetConfig(
-            paths=csv_paths,
-            features=feature_names,
-            seq_len=cfg.seq_len,
-            machines=machines,
-            val_fraction=args.val_frac,
-        )
-        train_win, val_win, y_all = load_historical_windows(hist_cfg)
-        print(
-            f"Historical dataset: train_windows={train_win.shape[0]} "
-            f"val_windows={val_win.shape[0]} total_windows={y_all.shape[0]}"
-        )
-    else:
-        train_win, val_win = synth_dataset(
-            n_steps=args.samples,
-            seq_len=cfg.seq_len,
-            val_frac=args.val_frac,
-            seed=args.seed,
-        )
-        print(
-            f"Synthetic dataset: train_windows={train_win.shape[0]} "
-            f"val_windows={val_win.shape[0]}"
-        )
+    F = len(feat_names)
+    T = cfg.seq_len
+    train_flat = Xw_normal.reshape(-1, F)
+    scaler = StandardScaler().fit(train_flat)
 
-    scaler = _fit_scaler(train_win)
-    Xtr = _scale_windows(train_win, scaler)
-    Xval = _scale_windows(val_win, scaler)
+    def scale(w: np.ndarray) -> np.ndarray:
+        s = scaler.transform(w.reshape(-1, F)).reshape(-1, T, F)
+        return s.astype(np.float32)
+
+    X_scaled = scale(Xw_normal)
+
+    val_frac = args.val_frac
+    n_total = X_scaled.shape[0]
+    n_val = max(1, int(n_total * val_frac))
+    Xtr = X_scaled[:-n_val]
+    Xval = X_scaled[-n_val:]
+
+    _train_core(args, cfg, scaler, Xtr, Xval)
+
+
+def _train_core(
+    args,
+    cfg: ModelConfig,
+    scaler: StandardScaler,
+    Xtr: np.ndarray,
+    Xval: np.ndarray,
+) -> None:
+    """
+    Core training loop for the LSTM autoencoder.
+    """
+    F = len(cfg.features)
+    T = cfg.seq_len
 
     tr = torch.tensor(Xtr)
     va = torch.tensor(Xval)
@@ -113,14 +187,20 @@ def main(args: argparse.Namespace):
     va_ds = TensorDataset(va, va)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = _build_model(cfg, n_features=F).to(device)
+    model = LSTMAutoencoder(
+        n_features=F,
+        hidden=cfg.hidden,
+        latent=cfg.latent,
+        layers=cfg.layers,
+        dropout=cfg.dropout,
+    ).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     crit = nn.MSELoss()
 
     tr_loader = DataLoader(tr_ds, batch_size=args.batch, shuffle=True, drop_last=True)
     va_loader = DataLoader(va_ds, batch_size=args.batch, shuffle=False, drop_last=False)
 
-    best_val = float("inf")
+    best = float("inf")
     for epoch in range(1, args.epochs + 1):
         model.train()
         loss_sum = 0.0
@@ -142,13 +222,12 @@ def main(args: argparse.Namespace):
                 yb = yb.to(device)
                 recon = model(xb)
                 val_sum += crit(recon, yb).item() * xb.size(0)
-
         avg_tr = loss_sum / len(tr_ds)
         avg_va = val_sum / len(va_ds)
         print(f"[{epoch}/{args.epochs}] train={avg_tr:.6f} val={avg_va:.6f}")
 
-        if avg_va < best_val:
-            best_val = avg_va
+        if avg_va < best:
+            best = avg_va
             torch.save(model.state_dict(), PATHS.models / "lstm_ae.pt")
 
     model.load_state_dict(torch.load(PATHS.models / "lstm_ae.pt", map_location=device))
@@ -167,7 +246,7 @@ def main(args: argparse.Namespace):
         scaler.scale_.astype(np.float32).tobytes()
     )
     meta = {
-        "features": feature_names,
+        "features": list(cfg.features),
         "seq_len": cfg.seq_len,
         "hidden": cfg.hidden,
         "latent": cfg.latent,
@@ -181,12 +260,18 @@ def main(args: argparse.Namespace):
     print("Saved model and artifacts.")
 
     if args.export_onnx:
-        model_cpu = _build_model(cfg, n_features=F)
+        model_cpu = LSTMAutoencoder(
+            n_features=F,
+            hidden=cfg.hidden,
+            latent=cfg.latent,
+            layers=cfg.layers,
+            dropout=cfg.dropout,
+        )
         model_cpu.load_state_dict(
             torch.load(PATHS.models / "lstm_ae.pt", map_location="cpu")
         )
         model_cpu.eval()
-        dummy = torch.zeros(1, cfg.seq_len, F, dtype=torch.float32)
+        dummy = torch.zeros(1, T, F, dtype=torch.float32)
         torch.onnx.export(
             model_cpu,
             dummy,
@@ -199,34 +284,48 @@ def main(args: argparse.Namespace):
         print("Exported ONNX to models/lstm_ae.onnx")
 
 
+def main(args):
+    """
+    Entry point for CSV-based training.
+    """
+    if not args.csv:
+        raise SystemExit("At least one --csv file is required for training")
+    train_from_csv(args)
+
+
 if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("--epochs", type=int, default=8)
-    p.add_argument("--samples", type=int, default=20000, help="timesteps for synthetic mode")
-    p.add_argument("--seq-len", type=int, default=60)
-    p.add_argument("--hidden", type=int, default=64)
-    p.add_argument("--latent", type=int, default=32)
-    p.add_argument("--layers", type=int, default=1)
-    p.add_argument("--dropout", type=float, default=0.0)
-    p.add_argument("--batch", type=int, default=64)
-    p.add_argument("--lr", type=float, default=1e-3)
-    p.add_argument("--quantile", type=float, default=0.995)
-    p.add_argument("--seed", type=int, default=42)
-    p.add_argument(
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--epochs", type=int, default=8)
+    parser.add_argument("--seq-len", type=int, default=60)
+    parser.add_argument("--hidden", type=int, default=64)
+    parser.add_argument("--latent", type=int, default=32)
+    parser.add_argument("--layers", type=int, default=1)
+    parser.add_argument("--dropout", type=float, default=0.0)
+    parser.add_argument("--batch", type=int, default=64)
+    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--quantile", type=float, default=0.995)
+    parser.add_argument(
         "--csv",
         nargs="+",
-        help="One or more simulator CSV files (historical_generator output).",
+        help="One or more historical CSV files generated by the simulator",
     )
-    p.add_argument(
+    parser.add_argument(
         "--machines",
         nargs="*",
-        help="Optional list of machine ids (e.g. 1 2 3) to include.",
+        type=int,
+        help="Optional list of machine IDs to include (e.g. 1 2 3)",
     )
-    p.add_argument(
+    parser.add_argument(
         "--val-frac",
         type=float,
         default=0.1,
-        help="Fraction of normal windows to use for validation.",
+        help="Fraction of normal windows used for validation",
     )
-    p.add_argument("--export-onnx", action="store_true")
-    main(p.parse_args())
+    parser.add_argument(
+        "--normal-label",
+        type=str,
+        default="normal",
+        help="Label value that denotes normal operation in AnomalyLabel",
+    )
+    parser.add_argument("--export-onnx", action="store_true")
+    main(parser.parse_args())

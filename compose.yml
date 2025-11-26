@@ -111,6 +111,7 @@ services:
     volumes:
       - ./insight-backend/models:/app/models
       - ./insight-backend/artifacts:/app/artifacts
+      - ./insight-backend/data:/app/data:ro
     ports:
       - "8088:8088"
     depends_on:
@@ -127,7 +128,7 @@ services:
       timeout: 3s
       retries: 5
       start_period: 20s
-    networks: [ iotmesh ]
+    networks: [iotmesh]
 
 networks:
   iotmesh:

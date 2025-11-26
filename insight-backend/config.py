@@ -4,34 +4,18 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Tuple
+from typing import Tuple, List
 
 
 """
 Runtime configuration for the Insight backend.
 
-Includes model feature metadata, artifact paths, and environment-driven
-settings for OPC UA and MCP connectivity. Defaults are container-friendly
-and can be overridden via environment variables.
+Model feature set is defined in FEATURES and matches simulator CSV columns
+and OPC UA tag names.
 """
 
 
-def _env(key: str, default: str) -> str:
-    """
-    Fetch an environment variable with a safe default.
-    """
-    v = os.getenv(key)
-    return default if v is None or v == "" else v
-
-
-def _csv_list(s: str) -> List[str]:
-    """
-    Split a comma-separated string into a trimmed list.
-    """
-    return [p.strip() for p in s.split(",") if p.strip()]
-
-
-_DEFAULT_FEATURES: List[str] = [
+FEATURES: List[str] = [
     "MachineRunning",
     "AxisMaster",
     "BagCount",
@@ -52,15 +36,10 @@ _DEFAULT_FEATURES: List[str] = [
 ]
 
 
-FEATURES: List[str] = _csv_list(
-    _env("MODEL_FEATURES", ",".join(_DEFAULT_FEATURES))
-)
-
-
 @dataclass
 class ModelConfig:
     """
-    LSTM autoencoder model configuration bound to the current feature space.
+    LSTM autoencoder model configuration bound to FEATURES.
     """
     features: Tuple[str, ...] = tuple(FEATURES)
     seq_len: int = 60
@@ -76,13 +55,28 @@ class Paths:
     Filesystem locations for models and artifacts.
     """
     root: Path = Path(__file__).parent
-    models: Path = Path(__file__).parent / "models"
-    artifacts: Path = Path(__file__).parent / "artifacts"
+    models: Path = root / "models"
+    artifacts: Path = root / "artifacts"
 
 
 PATHS = Paths()
 PATHS.models.mkdir(exist_ok=True, parents=True)
 PATHS.artifacts.mkdir(exist_ok=True, parents=True)
+
+
+def _env(key: str, default: str) -> str:
+    """
+    Fetch an environment variable with a safe default.
+    """
+    v = os.getenv(key)
+    return default if v is None or v == "" else v
+
+
+def _csv_list(s: str) -> List[str]:
+    """
+    Split a comma-separated string into a trimmed list.
+    """
+    return [p.strip() for p in s.split(",") if p.strip()]
 
 
 OPCUA_ENDPOINT: str = _env("OPCUA_ENDPOINT", "opc.tcp://opc-sim:4840/freeopcua/server/")
