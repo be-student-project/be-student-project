@@ -33,12 +33,46 @@ def create_offline_server(num_machines: int):
     return server, machines
 
 
+def apply_run_schedule(machines, sim_time_s: float) -> None:
+    """
+    Apply a simple automatic run/stop schedule for offline generation.
+
+    Each machine follows a repeated cycle so that the dataset contains
+    realistic transitions between stopped and running states without any
+    external HMI interaction.
+
+    Example pattern (per machine):
+      - Cycle length: 1800 s (30 minutes)
+      - Run phase:    1500 s (25 minutes)
+      - Stop phase:    300 s (5 minutes)
+
+    Machines are phase-shifted slightly so their cycles do not align
+    perfectly in time.
+    """
+    cycle_length = 1800.0
+    run_phase = 1500.0
+
+    for index, machine in enumerate(machines, start=1):
+        phase_shift = float(index - 1) * 60.0
+        position_in_cycle = (sim_time_s + phase_shift) % cycle_length
+        should_run = position_in_cycle < run_phase
+
+        try:
+            machine.machine_running.set_value(bool(should_run))
+        except Exception:
+            continue
+
+
 def main():
     """
     Entry point for the offline historical dataset generator.
 
     Runs the machine simulators for a fixed number of steps without any
     real-time sleeping, and writes all rows to a CSV file via DataLogger.
+
+    MachineRunning is driven automatically according to a simple schedule
+    so that the dataset contains realistic running periods, stops, and
+    anomaly scenarios triggered by the MachineSimulator logic.
     """
     parser = argparse.ArgumentParser(
         description="Offline historical dataset generator for OPC UA simulation"
@@ -87,9 +121,13 @@ def main():
 
         sim_time_s = 0.0
         dt = interval
+
         for _ in range(steps):
-            for m in machines:
-                m.update(dt, sim_time_s)
+            apply_run_schedule(machines, sim_time_s)
+
+            for machine in machines:
+                machine.update(dt, sim_time_s)
+
             logger.write_rows(sim_time_s, machines)
             sim_time_s += dt
 
