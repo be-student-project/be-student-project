@@ -8,14 +8,7 @@ services:
     environment:
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
 
-      # Performance profile system
-      # Default: auto (detects GPU if available, falls back to CPU)
-      # GPU must be passed through via deploy.resources.reservations
       PROFILE: auto
-
-      # Optional: Override individual settings
-      # LLAMACPP_N_CTX: "8192"
-      # LLM_MAX_TOKENS: "512"
 
       DB_HOST: ${MCP_DB_HOST:-db}
       DB_PORT: ${MCP_DB_PORT:-3306}
@@ -30,9 +23,14 @@ services:
       MCP_TRACE: "1"
       MCP_TRACES_MAX: "200"
 
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AGENT_LOGGING_ENABLED: ${AGENT_LOGGING_ENABLED:-true}
+      AGENT_LOG_PATH: ${AGENT_LOG_PATH:-/logs/agent.log}
+
     volumes:
       - ./mcp-server/app:/app
       - ./mcp-server/models:/models:ro
+      - ./logs/mcp:/logs
     ports:
       - "8090:8090"
     depends_on:
@@ -90,23 +88,16 @@ services:
       context: ./insight-backend
       dockerfile: Dockerfile
     environment:
-      # LLM / explanation provider
       EXPLAIN_PROVIDER: ${EXPLAIN_PROVIDER:-mcp}
       MCP_BASE_URL: ${MCP_BASE_URL:-http://mcp:8090}
       MCP_MODEL: ${MCP_MODEL:-/models/Qwen3-8B-Q4_K_M.gguf}
 
-      # OPC UA connection to the simulator
       OPCUA_ENDPOINT: ${OPCUA_ENDPOINT:-opc.tcp://opc-sim:4840/freeopcua/server/}
       OPCUA_NS_INDEX: ${OPCUA_NS_INDEX:-2}
       OPCUA_EQUIPMENT: ${OPCUA_EQUIPMENT:-Machine1,Machine2,Machine3}
       OPCUA_POLL_INTERVAL: ${OPCUA_POLL_INTERVAL:-1.0}
 
-      # Feature set for the LSTM-AE (must match training + CSV schema)
       MODEL_FEATURES: ${MODEL_FEATURES:-MachineRunning,AxisMaster,BagCount,Web1,Web2,DiffBetwLanes,AxisInfeedNip,AxisSeparationNip,AxisWindingBelt,OnRollPosMM,OnRollPosMMs,ChuckSpeedRPM,ChuckSpeedMMs,MissingRegMarks,IonizationStatus,AlarmsActive,AlarmsUnacknowledged}
-
-      # Optional JSON mapping if OPC UA browse names differ from feature names.
-      # For the current simulator this can stay unset (defaults to {} in code).
-      # OPCUA_FEATURE_MAP: ${OPCUA_FEATURE_MAP:-{}}
 
     volumes:
       - ./insight-backend/models:/app/models

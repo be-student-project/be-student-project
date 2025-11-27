@@ -16,6 +16,10 @@ Operational endpoints:
 Agent endpoints:
 - POST /agent/solve
 - POST /agent/solve/stream  (SSE)
+
+This module also configures structured logging for agent related activity.
+Agent requests, tool invocations, answers, and errors are logged both to
+container stdout and, when enabled, to a bind-mounted log file on the host.
 """
 
 from __future__ import annotations
@@ -50,9 +54,15 @@ CONFIGURATION
 
 MCP_PROTOCOL_LATEST = "2025-06-18"
 
-LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
-logging.basicConfig(level=LOG_LEVEL, format="%(message)s")
-log = logging.getLogger("mcp")
+LOG_LEVEL_NAME = os.getenv("LOG_LEVEL", "INFO").upper()
+LOG_LEVEL = getattr(logging, LOG_LEVEL_NAME, logging.INFO)
+
+logging.basicConfig(
+    level=LOG_LEVEL,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+
+log = logging.getLogger("mcp.agent")
 
 TRACE_ENABLED = os.getenv("MCP_TRACE", "1") != "0"
 TRACE_MAX = int(os.getenv("MCP_TRACE_MAX", "500"))
@@ -67,17 +77,39 @@ AG_LOG_RAW = os.getenv("AGENT_LOG_MODEL", "0") != "0"
 AG_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "2"))
 AG_SCHEMA_MAX = int(os.getenv("AGENT_SCHEMA_MAX", "200"))
 
+AGENT_LOGGING_ENABLED = os.getenv("AGENT_LOGGING_ENABLED", "true").lower() == "true"
+AGENT_LOG_PATH = os.getenv("AGENT_LOG_PATH", "/logs/agent.log")
+
+if AGENT_LOGGING_ENABLED:
+    try:
+        log_dir = os.path.dirname(AGENT_LOG_PATH)
+        if log_dir:
+            os.makedirs(log_dir, exist_ok=True)
+        file_handler = logging.FileHandler(AGENT_LOG_PATH, encoding="utf-8")
+        file_handler.setLevel(logging.INFO)
+        file_handler.setFormatter(
+            logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s")
+        )
+        log.addHandler(file_handler)
+    except Exception as e:
+        logging.getLogger("mcp.agent").error(
+            "agent_logging_configuration_failed error=%s", str(e)
+        )
+
 """
 ═══════════════════════════════════════════════════════════════════════════════
 APPLICATION INITIALIZATION
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
     Lifespan context manager for startup and shutdown events.
-    Initializes database access and ensures the read-only LLM DB user exists.
+
+    Initializes database access and ensures the read-only LLM DB user exists
+    before serving requests.
     """
     dbm.ensure_llm_user_with_retry(timeout=180.0, interval=2.0)
     yield
@@ -85,10 +117,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-"""
-Configure CORS middleware.
-Must be added before application startup.
-"""
 _CORS_ORIGINS = (
     os.getenv("CORS_ORIGINS", "http://localhost:10124,http://127.0.0.1:10124")
     .split(",")
@@ -109,9 +137,13 @@ HELPER FUNCTIONS
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
+
 def _redact_args(args: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Redacts large and sensitive fields for traces.
+    Redact large or sensitive fields in tool arguments for trace and log output.
+
+    Long string values are truncated and specific keys such as SQL queries can
+    be shortened to avoid leaking excessive detail in logs.
     """
     max_str = 400
     redact_keys = {"query"}
@@ -128,7 +160,10 @@ def _redact_args(args: Dict[str, Any]) -> Dict[str, Any]:
 
 def _infer_size(result: Dict[str, Any]) -> int:
     """
-    Infers a result size from structured arrays when present.
+    Infer a result size from structured arrays when present.
+
+    Returns the length of the first list found under structuredContent, or zero
+    when no such list is present.
     """
     sc = result.get("structuredContent")
     if isinstance(sc, dict):
@@ -140,12 +175,17 @@ def _infer_size(result: Dict[str, Any]) -> int:
 
 def _trace_append(entry: dict) -> None:
     """
-    Appends a trace entry and mirrors to stdout for immediate visibility.
+    Append a trace entry and mirror it to stdout.
+
+    The trace buffer is an in-memory ring with bounded size used for quick
+    inspection via the /traces endpoint, while mirroring lines to stdout keeps
+    them visible in container logs.
     """
     if not TRACE_ENABLED:
         return
     _TRACES.append(entry)
     print("TOOL_TRACE " + json.dumps(entry, separators=(",", ":")), flush=True)
+
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
@@ -153,10 +193,11 @@ OPERATIONAL ENDPOINTS
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
+
 @app.get("/health")
 def health() -> Dict[str, str]:
     """
-    Basic liveness check.
+    Basic liveness check for container orchestration and health monitoring.
     """
     return {"status": "ok"}
 
@@ -164,7 +205,9 @@ def health() -> Dict[str, str]:
 @app.get("/metrics")
 def metrics() -> PlainTextResponse:
     """
-    Prometheus metrics exposition.
+    Prometheus metrics exposition endpoint.
+
+    Exposes HTTP request counters, latency histograms, and tool-call metrics.
     """
     return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
@@ -172,7 +215,10 @@ def metrics() -> PlainTextResponse:
 @app.get("/db/ready")
 def db_ready() -> JSONResponse:
     """
-    Database readiness for the LLM account.
+    Database readiness probe for the LLM read-only account.
+
+    Returns HTTP 503 when the dedicated LLM database user cannot be used
+    successfully, allowing orchestrators to gate traffic on database health.
     """
     ok, detail = dbm.ping_llm()
     if ok:
@@ -183,7 +229,10 @@ def db_ready() -> JSONResponse:
 @app.get("/traces")
 def traces(limit: int = 100) -> JSONResponse:
     """
-    Returns recent tool call traces (most recent last).
+    Return recent tool call traces.
+
+    Traces are ordered from oldest to newest and limited by both the provided
+    limit parameter and the configured maximum buffer length.
     """
     limit = max(1, min(limit, TRACE_MAX))
     data = list(_TRACES)[-limit:]
@@ -193,10 +242,13 @@ def traces(limit: int = 100) -> JSONResponse:
 @app.post("/traces/clear")
 def traces_clear() -> JSONResponse:
     """
-    Clears the in-memory trace buffer.
+    Clear the in-memory trace buffer and return confirmation.
+
+    This does not affect Prometheus metrics or persisted logs.
     """
     _TRACES.clear()
     return JSONResponse({"ok": True, "cleared": True})
+
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
@@ -204,9 +256,10 @@ JSON-RPC HELPERS
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
+
 def _jsonrpc_result(id_: Any, result: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Builds a JSON-RPC result envelope.
+    Build a JSON-RPC result envelope for a successful call.
     """
     return {"jsonrpc": "2.0", "id": id_, "result": result}
 
@@ -215,18 +268,20 @@ def _jsonrpc_error(
     id_: Any, code: int, message: str, data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
-    Builds a JSON-RPC error envelope.
+    Build a JSON-RPC error envelope for a failed call.
     """
     err = {"code": code, "message": message}
     if data is not None:
         err["data"] = data
     return {"jsonrpc": "2.0", "id": id_, "error": err}
 
+
 """
 ═══════════════════════════════════════════════════════════════════════════════
 MCP ENDPOINT
 ═══════════════════════════════════════════════════════════════════════════════
 """
+
 
 @app.post("/mcp")
 async def mcp_endpoint(
@@ -235,7 +290,10 @@ async def mcp_endpoint(
     mcp_version: Optional[str] = Header(default=None, alias="MCP-Protocol-Version"),
 ) -> JSONResponse:
     """
-    MCP JSON-RPC endpoint.
+    MCP JSON-RPC endpoint implementing initialize, tools/list, and tools/call.
+
+    Requests and responses follow the MCP JSON-RPC 2.0 conventions and expose
+    the tool registry defined in mcp_tools.
     """
     t0 = time.perf_counter()
     code_label = "200"
@@ -246,7 +304,10 @@ async def mcp_endpoint(
 
         if not method:
             code_label = "400"
-            return JSONResponse(_jsonrpc_error(id_, -32600, "Invalid Request (missing method)"), status_code=400)
+            return JSONResponse(
+                _jsonrpc_error(id_, -32600, "Invalid Request (missing method)"),
+                status_code=400,
+            )
 
         if method == "initialize":
             result = {
@@ -260,7 +321,9 @@ async def mcp_endpoint(
 
         if method == "tools/list":
             tools_list = [t.as_mcp_dict() for t in TOOLS.values()]
-            return JSONResponse(_jsonrpc_result(id_, {"tools": tools_list, "nextCursor": None}))
+            return JSONResponse(
+                _jsonrpc_result(id_, {"tools": tools_list, "nextCursor": None})
+            )
 
         if method == "tools/call":
             params = payload.get("params") or {}
@@ -268,7 +331,10 @@ async def mcp_endpoint(
             args = params.get("arguments") or {}
             if name not in TOOLS:
                 code_label = "400"
-                return JSONResponse(_jsonrpc_error(id_, -32602, f"Unknown tool: {name}"), status_code=400)
+                return JSONResponse(
+                    _jsonrpc_error(id_, -32602, f"Unknown tool: {name}"),
+                    status_code=400,
+                )
 
             tool = TOOLS[name]
             try:
@@ -276,12 +342,24 @@ async def mcp_endpoint(
             except ValidationError as ve:
                 code_label = "400"
                 return JSONResponse(
-                    _jsonrpc_error(id_, -32602, f"Invalid arguments for {name}", {"details": str(ve)}),
+                    _jsonrpc_error(
+                        id_,
+                        -32602,
+                        f"Invalid arguments for {name}",
+                        {"details": str(ve)},
+                    ),
                     status_code=400,
                 )
 
             start = time.perf_counter()
-            _trace_append({"ts": time.time(), "tool": name, "phase": "start", "args": _redact_args(args)})
+            _trace_append(
+                {
+                    "ts": time.time(),
+                    "tool": name,
+                    "phase": "start",
+                    "args": _redact_args(args),
+                }
+            )
 
             try:
                 out = await tool.handler(args)
@@ -327,15 +405,27 @@ async def mcp_endpoint(
                         "error": str(e),
                     }
                 )
-                res = {"content": [{"type": "text", "text": f"Tool execution error: {e}"}], "isError": True}
+                res = {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": f"Tool execution error: {e}",
+                        }
+                    ],
+                    "isError": True,
+                }
                 return JSONResponse(_jsonrpc_result(id_, res), status_code=200)
 
         code_label = "404"
-        return JSONResponse(_jsonrpc_error(id_, -32601, f"Method not found: {method}"), status_code=404)
+        return JSONResponse(
+            _jsonrpc_error(id_, -32601, f"Method not found: {method}"),
+            status_code=404,
+        )
 
     finally:
         LATENCY.labels("/mcp", "POST").observe(time.perf_counter() - t0)
         REQ_COUNTER.labels("/mcp", "POST", code_label).inc()
+
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
@@ -343,12 +433,19 @@ AGENT - DATA MODELS
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
+
 class AgentRequest(BaseModel):
     """
     Natural-language request for the agent to fulfill using one or more steps.
+
+    The prompt field contains the user question or instruction. The optional
+    max_steps allows the caller to control the number of propose/execute steps
+    for streaming scenarios.
     """
+
     prompt: str
     max_steps: Optional[int] = None
+
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
@@ -360,7 +457,12 @@ _AG_PERF_PROFILE = None
 
 
 def _get_agent_profile():
-    """Load and cache the agent performance profile."""
+    """
+    Load and cache the agent performance profile.
+
+    Returns the configured performance profile describing model path, context
+    window, GPU and threading configuration, and decoding parameters.
+    """
     global _AG_PERF_PROFILE
     if _AG_PERF_PROFILE is None:
         _AG_PERF_PROFILE = load_performance_profile()
@@ -375,7 +477,10 @@ _JSON_ANY_RE = re.compile(r"\{.*\}", re.S)
 
 async def _ag_llm_ensure():
     """
-    Lazy-loads the GGUF model with llama-cpp-python in a worker thread.
+    Lazily load the GGUF model with llama-cpp-python in a worker thread.
+
+    The model is loaded once per process using the configured performance
+    profile. Subsequent calls reuse the same model instance.
     """
     global _ag_llm
     if _ag_llm is not None:
@@ -386,6 +491,7 @@ async def _ag_llm_ensure():
 
         def _load():
             from llama_cpp import Llama
+
             profile = _get_agent_profile()
             kwargs: Dict[str, Any] = {
                 "model_path": profile.model_path,
@@ -407,7 +513,10 @@ async def _ag_llm_ensure():
 
 def _tools_manifest_for_prompt() -> List[Dict[str, Any]]:
     """
-    Returns a compact manifest describing available tools and schemas.
+    Return a compact manifest describing available tools and JSON schemas.
+
+    The manifest is used to condition the agent about tool capabilities without
+    embedding full database schemas into the prompt.
     """
     manifest: List[Dict[str, Any]] = []
     for t in TOOLS.values():
@@ -424,8 +533,11 @@ def _tools_manifest_for_prompt() -> List[Dict[str, Any]]:
 
 def _agent_system_text() -> str:
     """
-    Returns instruction for the industrial assistant that can answer directly or use tools.
-    Includes detailed examples for tool selection.
+    Build system instructions for the industrial assistant agent.
+
+    The instructions define answer and tool modes, provide examples for tool
+    selection, and describe how to format responses as JSON objects that either
+    call tools or return direct answers.
     """
     tools_list = []
     for t in TOOLS.values():
@@ -472,47 +584,37 @@ def _agent_system_text() -> str:
 
 def _make_agent_user_text(prompt: str) -> str:
     """
-    Returns the user message with just the question and available tools.
-    The agent should use tools to discover database structure, not have it pre-loaded.
-    Always returns plain text format (never JSON-wrapped).
+    Prepare the user message passed to the LLM.
+
+    The function strips whitespace, avoids embedding database schema details,
+    and falls back to a generic capability question when the prompt is empty.
     """
-    # Don't include DB schema at all - let the agent discover it via tools
-    # This keeps context small and forces proper tool usage
-
     if not prompt or not prompt.strip():
-        # Return a plain text capability query instead of JSON-wrapped greeting
         return "What can you help me with?"
-
     return prompt.strip()
 
 
 def _format_tool_result_as_text(tool_name: str, result: Dict[str, Any], args: Dict[str, Any]) -> str:
     """
-    Converts a tool execution result into human-readable text for display in UI.
-    Handles different tool output formats intelligently with natural language introductions.
+    Convert a tool execution result into human-readable text for the UI.
 
-    Args:
-        tool_name: Name of the tool that was executed
-        result: Tool execution result with content and structuredContent
-        args: Arguments that were passed to the tool (for context)
+    The formatter inspects structuredContent where available, adds contextual
+    introductions, and truncates long outputs to keep responses readable.
     """
-    # Check for error
     if result.get("isError"):
         content = result.get("content", [])
         error_msgs = [c.get("text", "") for c in content if c.get("type") == "text"]
         return f"I encountered an error: {' '.join(error_msgs)}"
 
-    # Extract structured content if available
     structured = result.get("structuredContent", {})
 
-    # Handle list_sensors output
     if tool_name == "list_sensors" and "sensors" in structured:
         sensors = structured["sensors"]
         if not sensors:
             return "I searched the database and found no sensors in the system."
 
         lines = [f"Here are all the sensors I found in the system ({len(sensors)} total):"]
-        lines.append("")  # Empty line for readability
+        lines.append("")
         for sensor in sensors:
             sid = sensor.get("sensor_id", "?")
             name = sensor.get("sensor_name", "Unknown")
@@ -522,35 +624,16 @@ def _format_tool_result_as_text(tool_name: str, result: Dict[str, Any], args: Di
             lines.append(f"    Type: {typ} | Location: {loc}")
         return "\n".join(lines)
 
-    # Handle get_sensor output
-    if tool_name == "get_sensor" and "sensor" in structured:
-        sensor = structured["sensor"]
-        sensor_id = args.get("sensor_id", "?")
-
-        if not sensor:
-            return f"I couldn't find sensor {sensor_id} in the database."
-
-        sid = sensor.get("sensor_id", "?")
-        name = sensor.get("sensor_name", "Unknown")
-        loc = sensor.get("location", "N/A")
-        typ = sensor.get("sensor_type", "N/A")
-
-        lines = [f"Here's the information for sensor {sid}:"]
-        lines.append("")
-        lines.append(f"  Name: {name}")
-        lines.append(f"  Type: {typ}")
-        lines.append(f"  Location: {loc}")
-        return "\n".join(lines)
-
-    # Handle get_sensor_readings output
     if tool_name == "get_sensor_readings" and "readings" in structured:
         readings = structured["readings"]
         sensor_id = args.get("sensor_id", "?")
 
         if not readings:
-            return f"I found no readings for sensor {sensor_id}. The sensor may not have recorded any data yet."
+            return (
+                f"I found no readings for sensor {sensor_id}. "
+                f"The sensor may not have recorded any data yet."
+            )
 
-        # Get time range from args if provided
         start = args.get("start")
         end = args.get("end")
         time_context = ""
@@ -565,39 +648,42 @@ def _format_tool_result_as_text(tool_name: str, result: Dict[str, Any], args: Di
         lines.append(f"Total readings: {len(readings)}")
         lines.append("")
 
-        for i, reading in enumerate(readings[:10]):  # Limit to first 10
+        for i, reading in enumerate(readings[:10]):
             ts = reading.get("timestamp", "?")
             val = reading.get("value", "?")
             unit = reading.get("unit", "")
-            lines.append(f"  {i+1}. {ts}: {val} {unit}")
+            lines.append(f"  {i + 1}. {ts}: {val} {unit}")
 
         if len(readings) > 10:
             lines.append("")
-            lines.append(f"  ... and {len(readings) - 10} more readings (showing first 10)")
+            lines.append(
+                f"  ... and {len(readings) - 10} more readings (showing first 10)"
+            )
         return "\n".join(lines)
 
-    # Handle get_database_schema_tables output
     if tool_name == "get_database_schema_tables" and "table_columns" in structured:
         tables = structured["table_columns"]
         if not tables:
-            return "The database appears to be empty or I don't have access to view its structure."
+            return (
+                "The database appears to be empty or I do not have access "
+                "to view its structure."
+            )
 
-        lines = [f"Here's the database structure I found ({len(tables)} tables):"]
+        lines = [f"Here is the database structure I found ({len(tables)} tables):"]
         lines.append("")
         for table in tables:
             tname = table.get("table_name", "?")
             cols = table.get("columns", [])
             lines.append(f"  📊 {tname} ({len(cols)} columns):")
-            for col in cols[:5]:  # Show first 5 columns
+            for col in cols[:5]:
                 cname = col.get("column_name", "?")
                 ctype = col.get("data_type", "?")
                 lines.append(f"      • {cname} ({ctype})")
             if len(cols) > 5:
                 lines.append(f"      ... and {len(cols) - 5} more columns")
-            lines.append("")  # Empty line between tables
+            lines.append("")
         return "\n".join(lines)
 
-    # Handle select_query output
     if tool_name == "select_query" and "query_result" in structured:
         rows = structured["query_result"]
         query = args.get("query", "your query")
@@ -605,51 +691,53 @@ def _format_tool_result_as_text(tool_name: str, result: Dict[str, Any], args: Di
         if not rows:
             return f"Your query returned no results:\n\n  {query}"
 
-        lines = [f"Here are the results from your query:"]
+        lines = ["Here are the results from your query:"]
         lines.append(f"Query: {query}")
         lines.append(f"Results: {len(rows)} row(s)")
         lines.append("")
 
-        # Show column headers
         if rows:
             headers = list(rows[0].keys())
             lines.append(f"  Columns: {', '.join(headers)}")
             lines.append("")
-
-            # Show data rows
-            for i, row in enumerate(rows[:5]):  # Show first 5 rows
-                lines.append(f"  Row {i+1}:")
+            for i, row in enumerate(rows[:5]):
+                lines.append(f"  Row {i + 1}:")
                 for key, val in row.items():
                     lines.append(f"    {key}: {val}")
                 lines.append("")
-
             if len(rows) > 5:
-                lines.append(f"  ... and {len(rows) - 5} more rows (showing first 5)")
+                lines.append(
+                    f"  ... and {len(rows) - 5} more rows (showing first 5)"
+                )
         return "\n".join(lines)
 
-    # Handle explain_anomaly output
     if tool_name == "explain_anomaly":
         content = result.get("content", [])
         text_parts = [c.get("text", "") for c in content if c.get("type") == "text"]
         if text_parts:
-            # Add introduction for anomaly explanations
             equipment_id = args.get("equipment_id", "the equipment")
-            intro = f"Here's my analysis of the anomaly detected on {equipment_id}:\n\n"
+            intro = (
+                f"Here is my analysis of the anomaly detected on {equipment_id}:\n\n"
+            )
             return intro + "\n".join(text_parts)
 
-    # Fallback: Try to extract text from content array
     content = result.get("content", [])
     text_parts = [c.get("text", "") for c in content if c.get("type") == "text"]
     if text_parts:
-        return "Here's what I found:\n\n" + "\n".join(text_parts)
+        return "Here is what I found:\n\n" + "\n".join(text_parts)
 
-    # Last resort: JSON dump with explanation
-    return f"I executed the tool '{tool_name}' and received this data:\n\n{json.dumps(structured or result, indent=2)}"
+    return (
+        f"I executed the tool '{tool_name}' and received this data:\n\n"
+        f"{json.dumps(structured or result, indent=2)}"
+    )
 
 
 def _agent_response_schema() -> Dict[str, Any]:
     """
-    Builds a JSON Schema that allows either a direct answer or a tool call.
+    Build a JSON Schema that allows either a direct answer or a tool call.
+
+    The schema is passed to the LLM in structured-output mode so that model
+    responses can be parsed deterministically as JSON objects.
     """
     tool_options = []
     for t in TOOLS.values():
@@ -666,40 +754,52 @@ def _agent_response_schema() -> Dict[str, Any]:
             }
         )
 
-    # Add direct answer option
-    tool_options.append({
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "type": {"const": "answer"},
-            "text": {"type": "string", "minLength": 1}
-        },
-        "required": ["type", "text"]
-    })
+    tool_options.append(
+        {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "type": {"const": "answer"},
+                "text": {"type": "string", "minLength": 1},
+            },
+            "required": ["type", "text"],
+        }
+    )
 
     return {"oneOf": tool_options}
 
 
-def _ask_model_sync_json(llm, sys_text: str, user_text: str, schema: Dict[str, Any]) -> Dict[str, Any]:
+def _ask_model_sync_json(
+    llm, sys_text: str, user_text: str, schema: Dict[str, Any]
+) -> Dict[str, Any]:
     """
-    Calls create_chat_completion with JSON Schema mode and returns the raw dict.
-    Falls back to simple JSON mode if schema enforcement fails.
+    Call create_chat_completion with JSON Schema mode and return the raw dict.
+
+    If schema-constrained output fails, the function falls back to simple JSON
+    mode without explicit schema enforcement while preserving other settings.
     """
     profile = _get_agent_profile()
     try:
-        # Try with schema first
         return llm.create_chat_completion(
-            messages=[{"role": "system", "content": sys_text}, {"role": "user", "content": user_text}],
+            messages=[
+                {"role": "system", "content": sys_text},
+                {"role": "user", "content": user_text},
+            ],
             temperature=profile.temp,
             top_p=profile.top_p,
             max_tokens=profile.max_tokens,
             response_format={"type": "json_object", "schema": schema},
         )
     except Exception as e:
-        log.warning("Schema-based generation failed, falling back to simple JSON mode: %s", str(e))
-        # Fallback to simple JSON mode without schema
+        log.warning(
+            "agent.schema_mode_fallback reason=%s",
+            str(e),
+        )
         return llm.create_chat_completion(
-            messages=[{"role": "system", "content": sys_text}, {"role": "user", "content": user_text}],
+            messages=[
+                {"role": "system", "content": sys_text},
+                {"role": "user", "content": user_text},
+            ],
             temperature=profile.temp,
             top_p=profile.top_p,
             max_tokens=profile.max_tokens,
@@ -709,7 +809,10 @@ def _ask_model_sync_json(llm, sys_text: str, user_text: str, schema: Dict[str, A
 
 def _extract_json(text: str) -> Optional[Dict[str, Any]]:
     """
-    Extracts the first top-level JSON object from text.
+    Extract the first top-level JSON object from text if present.
+
+    The function strips optional fenced code blocks and searches for the first
+    brace-delimited JSON object, returning None when parsing fails.
     """
     if not text:
         return None
@@ -719,7 +822,7 @@ def _extract_json(text: str) -> Optional[Dict[str, Any]]:
         if i != -1:
             s = s[i + 1 :]
         if s.endswith("```"):
-            s = s[: -3]
+            s = s[:-3]
     m = _JSON_ANY_RE.search(s)
     if not m:
         return None
@@ -728,29 +831,36 @@ def _extract_json(text: str) -> Optional[Dict[str, Any]]:
 
 async def _agent_one_step(prompt: str) -> Dict[str, Any]:
     """
-    Runs a single propose-execute step and returns the execution result with metadata.
-    Can return either a direct answer or a tool execution result.
+    Run a single propose-execute step and return the execution result.
+
+    The result may represent a direct natural-language answer or the outcome of
+    a tool execution. All steps are logged with concise summaries of prompts,
+    tool choices, and generated answers.
     """
     llm = await _ag_llm_ensure()
     sys_text = _agent_system_text()
     usr_text = _make_agent_user_text(prompt)
     schema = _agent_response_schema()
 
-    # Log before making the call
-    log.info("=" * 80)
-    log.info("AGENT RECEIVED PROMPT: %r", prompt)
-    log.info("USER TEXT LENGTH: %d", len(usr_text))
-    log.info("USER TEXT (first 500): %s", usr_text[:500])
-    log.info("=" * 80)
+    preview = usr_text.replace("\n", " ")
+    if len(preview) > 300:
+        preview = preview[:300] + "..."
+    log.info(
+        "agent.request prompt_preview=%s prompt_length=%d",
+        preview,
+        len(usr_text),
+    )
 
     raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
 
-    # Always log for debugging
-    log.info("AGENT RAW RESPONSE: %s", content)
-    log.info("=" * 80)
+    if AGENT_LOGGING_ENABLED or AG_LOG_RAW:
+        response_preview = content.replace("\n", " ")
+        if len(response_preview) > 400:
+            response_preview = response_preview[:400] + "..."
+        log.info("agent.response.raw preview=%s", response_preview)
 
-    obj = None
+    obj: Optional[Dict[str, Any]] = None
     try:
         obj = json.loads(content)
     except Exception:
@@ -761,32 +871,47 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
 
     response_type = obj.get("type")
 
-    # Handle direct answer
     if response_type == "answer":
         text = obj.get("text", "")
         if not text:
             raise ValueError("answer type requires non-empty text field")
-
+        answer_preview = text.replace("\n", " ")
+        if len(answer_preview) > 400:
+            answer_preview = answer_preview[:400] + "..."
+        log.info("agent.answer text_preview=%s", answer_preview)
         result = {
             "content": [{"type": "text", "text": text}],
-            "isError": False
+            "isError": False,
         }
         return {"proposal": {"type": "answer"}, "result": result, "direct_text": text}
 
-    # Handle tool call
-    elif response_type == "tool":
+    if response_type == "tool":
         tool_name = obj.get("tool")
         args = obj.get("arguments") or {}
-
         if not tool_name:
             raise ValueError("tool type requires tool name")
         if tool_name not in TOOLS:
             raise ValueError(f"Unknown tool: {tool_name}")
 
+        redacted = _redact_args(args)
+        log.info(
+            "agent.tool_call name=%s args=%s",
+            tool_name,
+            json.dumps(redacted, separators=(",", ":")),
+        )
+
         tool = TOOLS[tool_name]
         validate_args(tool, args)
 
-        _trace_append({"ts": time.time(), "tool": tool_name, "phase": "start", "args": _redact_args(args), "via": "agent"})
+        _trace_append(
+            {
+                "ts": time.time(),
+                "tool": tool_name,
+                "phase": "start",
+                "args": redacted,
+                "via": "agent",
+            }
+        )
         start = time.perf_counter()
         out = await tool.handler(args)
         dur = time.perf_counter() - start
@@ -794,14 +919,24 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
         TOOL_CALLS.labels(tool_name, "ok" if ok else "error").inc()
         TOOL_LATENCY.labels(tool_name).observe(dur)
         _trace_append(
-            {"ts": time.time(), "tool": tool_name, "phase": "end", "ok": ok, "duration_ms": round(dur * 1000, 2), "via": "agent"}
+            {
+                "ts": time.time(),
+                "tool": tool_name,
+                "phase": "end",
+                "ok": ok,
+                "duration_ms": round(dur * 1000, 2),
+                "via": "agent",
+            }
         )
 
         safe = jsonable_encoder(out)
-        return {"proposal": {"type": "tool", "tool": tool_name, "arguments": args}, "result": safe}
+        return {
+            "proposal": {"type": "tool", "tool": tool_name, "arguments": args},
+            "result": safe,
+        }
 
-    else:
-        raise ValueError(f"Unknown response type: {response_type}")
+    raise ValueError(f"Unknown response type: {response_type}")
+
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
@@ -809,52 +944,56 @@ AGENT - ENDPOINTS
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
+
 @app.post("/agent/solve")
 async def agent_solve(body: AgentRequest):
     """
-    Non-streaming agent that can answer directly or execute one tool step.
+    Non-streaming agent endpoint that returns a single result.
+
+    The endpoint either returns a direct LLM answer or executes one tool call
+    and formats the result into a human-readable explanation for the UI.
     """
     t0 = time.perf_counter()
     code_label = "200"
 
-    # Debug logging at endpoint level
-    log.info("=" * 80)
-    log.info("ENDPOINT RECEIVED - body.prompt: %r", body.prompt)
-    log.info("ENDPOINT RECEIVED - prompt type: %s", type(body.prompt))
-    log.info("ENDPOINT RECEIVED - prompt length: %d", len(body.prompt) if body.prompt else 0)
-    log.info("=" * 80)
+    prompt_length = len(body.prompt) if body.prompt else 0
+    log.info(
+        "agent.solve.request prompt_length=%d",
+        prompt_length,
+    )
 
-    # Reject empty prompts immediately (should be handled by frontend, but validate here too)
     if not body.prompt or not body.prompt.strip():
         code_label = "400"
-        log.warning("REJECTED: Empty prompt received from client")
+        log.warning("agent.solve.rejected reason=empty_prompt")
         return JSONResponse(
-            {"ok": False, "error": "Prompt cannot be empty. Please enter a question or request."},
-            status_code=400
+            {
+                "ok": False,
+                "error": "Prompt cannot be empty. Please enter a question or request.",
+            },
+            status_code=400,
         )
 
     try:
         step = await _agent_one_step(body.prompt)
 
-        # Check if it's a direct answer or tool result
         if "direct_text" in step:
-            # Direct answer from LLM
             text = step["direct_text"]
             response = {
                 "ok": True,
                 "type": "answer",
                 "text": text,
-                "result": step["result"]
+                "result": step["result"],
             }
-            log.info("RESPONSE TYPE: direct answer, text length: %d", len(text))
+            log.info(
+                "agent.solve.response type=answer text_length=%d",
+                len(text),
+            )
             return JSONResponse(response)
         else:
-            # Tool execution result - convert to human-readable text for UI
             tool_name = step["proposal"].get("tool", "unknown")
             tool_args = step["proposal"].get("arguments", {})
             result = step["result"]
 
-            # Format tool result as human-readable text with context from arguments
             text = _format_tool_result_as_text(tool_name, result, tool_args)
 
             response = {
@@ -863,14 +1002,25 @@ async def agent_solve(body: AgentRequest):
                 "tool": tool_name,
                 "text": text,
                 "proposal": step["proposal"],
-                "result": result
+                "result": result,
             }
-            log.info("RESPONSE TYPE: tool result, tool: %s, text length: %d", tool_name, len(text))
+            log.info(
+                "agent.solve.response type=tool tool=%s text_length=%d",
+                tool_name,
+                len(text),
+            )
             return JSONResponse(response)
     except Exception as e:
         code_label = "400"
-        log.error("AGENT ERROR: %s", str(e), exc_info=True)
-        return JSONResponse({"ok": False, "error": str(e), "model_output": ""}, status_code=400)
+        log.error(
+            "agent.solve.error message=%s",
+            str(e),
+            exc_info=True,
+        )
+        return JSONResponse(
+            {"ok": False, "error": str(e), "model_output": ""},
+            status_code=400,
+        )
     finally:
         LATENCY.labels("/agent/solve", "POST").observe(time.perf_counter() - t0)
         REQ_COUNTER.labels("/agent/solve", "POST", code_label).inc()
@@ -879,17 +1029,27 @@ async def agent_solve(body: AgentRequest):
 @app.post("/agent/solve/stream")
 async def agent_solve_stream(req: Request):
     """
-    Streaming SSE agent that emits proposal, tool, size, result, and done events.
+    Streaming SSE agent endpoint.
+
+    Emits proposal, tool, result-size, result, and done events for each step,
+    allowing a UI to progressively display tool decisions and results.
     """
     body = await req.json()
     prompt = str(body.get("prompt") or "")
     max_steps = int(body.get("max_steps") or AG_MAX_STEPS)
 
+    log.info(
+        "agent.stream.request prompt_length=%d max_steps=%d",
+        len(prompt),
+        max_steps,
+    )
+
     async def _gen():
         steps = max(1, max_steps)
         for i in range(steps):
             try:
-                step = await _agent_one_step(prompt if i == 0 else "Repeat with next logical step")
+                step_prompt = prompt if i == 0 else "Repeat with next logical step"
+                step = await _agent_one_step(step_prompt)
                 proposal = step["proposal"]
                 result = step["result"]
                 size = _infer_size(result)
@@ -899,9 +1059,15 @@ async def agent_solve_stream(req: Request):
                 yield f"event: result-size\ndata: {json.dumps({'ok': True, 'size': size})}\n\n"
                 yield f"event: result\ndata: {json.dumps(jsonable_encoder(result))}\n\n"
             except Exception as e:
+                log.error(
+                    "agent.stream.error message=%s",
+                    str(e),
+                    exc_info=True,
+                )
                 yield f"event: error\ndata: {json.dumps({'message': str(e)})}\n\n"
                 break
         yield f"event: done\ndata: {json.dumps({'ok': True})}\n\n"
+        log.info("agent.stream.done")
 
     headers = {
         "Cache-Control": "no-cache, no-transform",
