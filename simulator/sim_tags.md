@@ -120,6 +120,30 @@ These flags are synchronized with `ProductionState.ERROR` and the `MasterProdPha
 
 ---
 
+## Anomalies group
+
+Path prefix: `Objects/MachineN/Anomalies`
+
+| Tag name       | Type    | Role |
+|----------------|---------|------|
+| `Active`       | Boolean | Indicates that an anomaly is currently active. Set to `True` when a scenario starts, `False` when it ends. |
+| `Type`         | String  | Type of the active anomaly scenario: `lane_drift`, `registration_issue`, `sensor_stuck`, `ion_fault`, `winder_slip`, or empty string when no anomaly is active. |
+| `AffectedTag`  | String  | The primary tag affected by the anomaly (e.g., `DiffBetwLanes`, `Web1`, `MissingRegMarks`, `IonizationStatus`, `ChuckSpeedMMs`). |
+| `Severity`     | Int16   | Severity level: `0`=none, `1`=low, `2`=medium, `3`=high. Determines alarm priority in HMI. |
+| `Description`  | String  | Human-readable description of the anomaly for display in alarm viewers. |
+| `ErrorCode`    | Int16   | Numeric error code matching `MasterProdPhaseError` values (101, 102, 103, 201, 301). |
+
+**Anomaly severity mapping:**
+- `lane_drift`: Severity 2 (medium) - affects `DiffBetwLanes`, error code 101
+- `registration_issue`: Severity 2 (medium) - affects `MissingRegMarks`, error code 102
+- `sensor_stuck`: Severity 3 (high) - affects `Web1`, error code 103
+- `ion_fault`: Severity 3 (high) - affects `IonizationStatus`, error code 201
+- `winder_slip`: Severity 3 (high) - affects `ChuckSpeedMMs`, error code 301
+
+These tags are designed for integration with iX Developer Alarm Server and Alarm Viewer components.
+
+---
+
 ## System group
 
 Path prefix: `Objects/MachineN/System`

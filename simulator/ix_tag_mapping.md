@@ -108,6 +108,19 @@ for example: `SimulatorController_SimulatedDataManufacturing_<TagName>`.
 
 ---
 
+## Anomalies group (Objects/Machine1/Anomalies)
+
+| iX Tag name suffix | Tag data type | Controller data type | Controller address example                                |
+|--------------------|--------------:|----------------------|-----------------------------------------------------------|
+| Active             | BOOL          | Boolean              | `*NS2:String:Machine1.Anomalies.Active`                   |
+| Type               | STRING        | String               | `*NS2:String:Machine1.Anomalies.Type`                     |
+| AffectedTag        | STRING        | String               | `*NS2:String:Machine1.Anomalies.AffectedTag`              |
+| Severity           | INT16         | Int16                | `*NS2:String:Machine1.Anomalies.Severity`                 |
+| Description        | STRING        | String               | `*NS2:String:Machine1.Anomalies.Description`              |
+| ErrorCode          | INT16         | Int16                | `*NS2:String:Machine1.Anomalies.ErrorCode`                |
+
+---
+
 ## System group (Objects/Machine1/System)
 
 | iX Tag name suffix        | Tag data type | Controller data type | Controller address example                                |
