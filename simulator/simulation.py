@@ -183,7 +183,29 @@ class MachineSimulator:
             system, "System", "QrCodeTag", 0, ua.VariantType.Int16
         )
 
-        # --- 8. NEW: ADVISOR GROUP (Generic Mailbox) ---
+        # --- 8. NEW: ANOMALIES GROUP (Anomaly Tracking) ---
+        anomalies = machine_node.add_object(ns_idx, "Anomalies")
+
+        self.anom_active = add_var(
+            anomalies, "Anomalies", "Active", False, ua.VariantType.Boolean
+        )
+        self.anom_type = add_var(
+            anomalies, "Anomalies", "Type", "", ua.VariantType.String
+        )
+        self.anom_affected_tag = add_var(
+            anomalies, "Anomalies", "AffectedTag", "", ua.VariantType.String
+        )
+        self.anom_severity = add_var(
+            anomalies, "Anomalies", "Severity", 0, ua.VariantType.Int16
+        )
+        self.anom_description = add_var(
+            anomalies, "Anomalies", "Description", "", ua.VariantType.String
+        )
+        self.anom_error_code = add_var(
+            anomalies, "Anomalies", "ErrorCode", 0, ua.VariantType.Int16
+        )
+
+        # --- 9. NEW: ADVISOR GROUP (Generic Mailbox) ---
         advisor = machine_node.add_object(ns_idx, "Advisor")
 
         # HMI reads this to know if a suggestion button should be shown
@@ -663,6 +685,14 @@ class MachineSimulator:
         """
         if self._active_scenario is None:
             self.current_anomaly_label = "normal"
+            # Clear anomaly tags when no scenario is active
+            self.anom_active.set_value(ua.Variant(False, ua.VariantType.Boolean))
+            self.anom_type.set_value(ua.Variant("", ua.VariantType.String))
+            self.anom_affected_tag.set_value(ua.Variant("", ua.VariantType.String))
+            self.anom_severity.set_value(ua.Variant(0, ua.VariantType.Int16))
+            self.anom_description.set_value(ua.Variant("", ua.VariantType.String))
+            self.anom_error_code.set_value(ua.Variant(0, ua.VariantType.Int16))
+
             if (
                 self.state == ProductionState.RUNNING
                 and random.random() < self.scenario_prob_per_sec * dt
@@ -672,6 +702,10 @@ class MachineSimulator:
                 self._active_scenario = scenario_type
                 self._scenario_time_left = random.uniform(dur_min, dur_max)
                 self.current_anomaly_label = scenario_type
+
+                # Set anomaly tags based on scenario type
+                self._update_anomaly_tags(scenario_type)
+
                 logger.info(
                     "[%s] Starting anomaly scenario '%s' for approximately %.0fs",
                     self.name,
@@ -827,6 +861,60 @@ class MachineSimulator:
             self._active_scenario = None
             if self.state != ProductionState.ERROR:
                 self.current_anomaly_label = "normal"
+            # Clear anomaly tags
+            self.anom_active.set_value(ua.Variant(False, ua.VariantType.Boolean))
+            self.anom_type.set_value(ua.Variant("", ua.VariantType.String))
+            self.anom_affected_tag.set_value(ua.Variant("", ua.VariantType.String))
+            self.anom_severity.set_value(ua.Variant(0, ua.VariantType.Int16))
+            self.anom_description.set_value(ua.Variant("", ua.VariantType.String))
+            self.anom_error_code.set_value(ua.Variant(0, ua.VariantType.Int16))
+
+    def _update_anomaly_tags(self, scenario_type: str) -> None:
+        """
+        Update anomaly OPC UA tags based on the active scenario type.
+        Maps each scenario to affected tags, severity, and descriptions.
+        """
+        anomaly_config = {
+            "lane_drift": {
+                "affected_tag": "DiffBetwLanes",
+                "severity": 2,  # Medium severity
+                "description": "Lane drift detected - Web lanes diverging",
+                "error_code": 101
+            },
+            "registration_issue": {
+                "affected_tag": "MissingRegMarks",
+                "severity": 2,  # Medium severity
+                "description": "Registration marks missing - Quality issue",
+                "error_code": 102
+            },
+            "sensor_stuck": {
+                "affected_tag": "Web1",
+                "severity": 3,  # High severity
+                "description": "Sensor malfunction - Web1 encoder stuck",
+                "error_code": 103
+            },
+            "ion_fault": {
+                "affected_tag": "IonizationStatus",
+                "severity": 3,  # High severity
+                "description": "Ionization system fault - Static control failure",
+                "error_code": 201
+            },
+            "winder_slip": {
+                "affected_tag": "ChuckSpeedMMs",
+                "severity": 3,  # High severity
+                "description": "Winder slip detected - Tension loss",
+                "error_code": 301
+            }
+        }
+
+        config = anomaly_config.get(scenario_type, {})
+        if config:
+            self.anom_active.set_value(ua.Variant(True, ua.VariantType.Boolean))
+            self.anom_type.set_value(ua.Variant(scenario_type, ua.VariantType.String))
+            self.anom_affected_tag.set_value(ua.Variant(config["affected_tag"], ua.VariantType.String))
+            self.anom_severity.set_value(ua.Variant(config["severity"], ua.VariantType.Int16))
+            self.anom_description.set_value(ua.Variant(config["description"], ua.VariantType.String))
+            self.anom_error_code.set_value(ua.Variant(config["error_code"], ua.VariantType.Int16))
 
     def _update_alarms_flags(self) -> None:
         """
