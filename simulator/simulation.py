@@ -194,7 +194,11 @@ class MachineSimulator:
         self.adv_target = advisor.add_variable(ns_idx, "TargetTag", ua.Variant("", ua.VariantType.String))
         self.adv_target.set_writable()
 
-        # The numeric value to apply
+        # The numeric ID of the target tag (to highlight the correct button)
+        self.adv_target_id = advisor.add_variable(ns_idx, "TargetID", ua.Variant(0, ua.VariantType.Int16))
+        self.adv_target_id.set_writable()
+
+        # The numeric value to apply (kommer nog inte att användas)
         self.adv_val = advisor.add_variable(ns_idx, "SuggestedValue", ua.Variant(0.0, ua.VariantType.Double))
         self.adv_val.set_writable()
 
@@ -209,12 +213,19 @@ class MachineSimulator:
         # --- 9. NEW: TAG REGISTRY (The Map) ---
         # This maps the STRING names to the actual OPC UA objects
         self.tag_registry = {
-            "WaitOffset": self.wait_offset,
-            "TapeLength": self.tape_length,
-            "AxisMaster": self.axis_master,
-            "SpeedOffset": self.speed_offset,
-            "SparkSensitivity": self.spark_sens,
-            "PrepareTapeMs": self.prepare_tape_ms
+            "WaitOffset": {"node": self.wait_offset, "id":10},
+            "TapeLength": {"node": self.tape_length, "id":20},
+            "AxisMaster": {"node": self.axis_master, "id":30},
+            "SpeedOffset": {"node": self.speed_offset, "id":40},
+            "SparkSensitivity": {"node": self.spark_sens, "id":50},
+            "PrepareTapeMs": {"node": self.prepare_tape_ms, "id":60},
+            "Dual_mode": {"node": self.dual_mode, "id":70},
+            "LayOn": {"node": self.lay_on, "id":80},
+            "OnRollPosMM": {"node": self.on_roll_pos_mm, "id":90},
+            "OnRollPosMMs": {"node": self.on_roll_speed_mms, "id":100},
+            "ChuckSpeedRPM": {"node": self.chuck_speed_rpm, "id":110},
+            "ChuckSpeedMMs": {"node": self.chuck_speed_mms, "id":120},
+            "PrepareTapeMs": {"node": self.prepare_tape_ms, "id":130}
         }
 
 
@@ -428,18 +439,24 @@ class MachineSimulator:
                 self._fetch_suggestion_from_llm(trigger_found)
 
             
-        # --- GENERIC ACCEPT LOGIC ---
+        # ---------------------------------------------------------
+        # GENERIC ACCEPT LOGIC
+        # ---------------------------------------------------------
         if self.adv_accept.get_value() == True:
-            # 1. Read the generic mailbox
-            target_name = self.adv_target.get_value()  # e.g., "AxisMaster"
-            new_val = self.adv_val.get_value()         # e.g., 85.0
+            # A. Read the generic mailbox data sent by the LLM
+            target_name = self.adv_target.get_value()  # e.g., "WaitOffset"
+            new_val = self.adv_val.get_value()         # e.g., 3.5
             
-            # 2. Find the actual tag object in the registry
-            target_node = self.tag_registry.get(target_name)
+            # B. Look up the tag in your new registry
+            # Recall: self.tag_registry now looks like: {"WaitOffset": {"node": self.wait_offset, "id": 10}, ...}
+            registry_item = self.tag_registry.get(target_name)
             
-            if target_node:
-                # 3. Apply the value dynamically!
-                # We need to check the type to be safe, but for this demo assume Double/Int is handled
+            if registry_item:
+                # Extract the actual OPC UA node object
+                target_node = registry_item["node"]
+
+                # C. Apply the value dynamically
+                # We check the current type of the tag so we don't crash (e.g. writing float to int)
                 current_variant = target_node.get_value()
                 
                 # Cast to the correct type (Int or Float) based on current value
@@ -455,10 +472,16 @@ class MachineSimulator:
             else:
                 print(f"[{self.name}] ERROR: LLM suggested unknown tag '{target_name}'")
 
-            # 4. Clear the mailbox (Hide button)
+            # D. RESET EVERYTHING (Clear the Mailbox)
+            # 1. Turn off the main notification flag for advisor (Hides general alerts)
             self.adv_available.set_value(ua.Variant(False, ua.VariantType.Boolean))
+
+            # 2. Reset the Accept Command back to False (Ready for next click)
             self.adv_accept.set_value(ua.Variant(False, ua.VariantType.Boolean))
-        
+
+            # 3. Reset the Target ID to 0 (This turns the specific button back to Blue/Normal)
+            self.adv_target_id.set_value(ua.Variant(0, ua.VariantType.Int16))
+
 
     def _update_axes_and_web(self, dt: float) -> None:
         """
@@ -870,26 +893,25 @@ class MachineSimulator:
             "QrCodeTag": int(self.qrcode.get_value()),
             "AnomalyLabel": self.current_anomaly_label,
         }
-    
+    #TODO: Implement LLM interaction
     def _fetch_suggestion_from_llm(self, trigger_context: dict):
         """
         Sends a specific context to the LLM and parses a JSON response.
         """
         
-        # 1. Construct a prompt that enforces JSON output
-        # We list the available tags so the LLM picks a valid one.
+        # 1. Construct a prompt
         available_tags = list(self.tag_registry.keys())
         
         prompt = (
-            f"System Report: {trigger_context['context']} \n"
-            f"Optimization Goal: {trigger_context['goal']} \n"
+            f"System Context: {trigger_context['context']} \n"
+            f"Goal: {trigger_context['goal']} \n"
             f"Available Control Tags: {available_tags} \n\n"
-            "TASK: Return a JSON object with the following keys:\n"
-            "- 'target_tag': The exact name of the tag to change from the list.\n"
-            "- 'suggested_value': The numeric value to set.\n"
-            "- 'reason': A short string explaining why.\n\n"
-            "RESPONSE FORMAT EXAMPLE:\n"
-            '{"target_tag": "WaitOffset", "suggested_value": 4.2, "reason": "Optimizing registration alignment."}'
+            "CRITICAL INSTRUCTIONS:\n"
+            "1. Do NOT call any tools (like explain_anomaly). Use 'answer' mode only.\n"
+            "2. Your answer text must contain ONLY a valid JSON object representing the change.\n"
+            "3. Do not include markdown formatting (like ```json).\n\n"
+            "REQUIRED OUTPUT JSON FORMAT:\n"
+            '{"target_tag": "TagName", "suggested_value": 123.45, "reason": "Brief reason"}'
         )
 
         payload = json.dumps({
@@ -902,7 +924,7 @@ class MachineSimulator:
         req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'})
 
         try:
-            with urllib.request.urlopen(req, timeout=5) as response:
+            with urllib.request.urlopen(req, timeout=60) as response:
                 if response.status == 200:
                     data = json.loads(response.read().decode('utf-8'))
                     llm_text = data.get("text", "") or str(data)
@@ -916,21 +938,37 @@ class MachineSimulator:
                         try:
                             suggestion = json.loads(json_match.group())
                             
-                            tag = suggestion.get("target_tag")
+                            tag_name = suggestion.get("target_tag")
                             val = suggestion.get("suggested_value")
                             reason = suggestion.get("reason", "AI Optimization")
 
-                            # 3. VALIDATE AND POST TO OPC UA
-                            if tag in self.tag_registry and val is not None:
-                                self.adv_target.set_value(ua.Variant(tag, ua.VariantType.String))
+                            # 3. LOOKUP & VALIDATE
+                            # Look up the tag in our registry to get the Node and the ID
+                            registry_item = self.tag_registry.get(tag_name)
+
+                            if registry_item and val is not None:
+                                # A. Send the String Name (for popup text)
+                                self.adv_target.set_value(ua.Variant(tag_name, ua.VariantType.String))
+
+                                # B. Send the Numeric Value
                                 self.adv_val.set_value(ua.Variant(float(val), ua.VariantType.Double))
+
+                                # C. Send the Reason Message
+
                                 self.adv_msg.set_value(ua.Variant(reason, ua.VariantType.String))
                                 
-                                # Show button on HMI
+                                # D. Send the ID (to highlight the button)
+                                tag_id = registry_item["id"]
+                                self.adv_target_id.set_value(ua.Variant(tag_id, ua.VariantType.Int16))
+
+                                # E. Trigger the HMI Alert
                                 self.adv_available.set_value(ua.Variant(True, ua.VariantType.Boolean))
-                                print(f"[{self.name}] LLM Suggestion: Set {tag} to {val}")
+
+                                print(f"[{self.name}] LLM Suggestion: Set {tag_name} (ID:{tag_id}) to {val}")
+                                print (f"[{self.name}] Reason: {reason}")
+                                print (f"[{self.name}] Full LLM Text: {llm_text}")
                             else:
-                                print(f"[{self.name}] Invalid tag suggested: {tag}")
+                                print(f"[{self.name}] LLM suggested unknown or invalid tag: {tag_name}")
                                 
                         except json.JSONDecodeError:
                             print(f"[{self.name}] Failed to parse LLM JSON.")
