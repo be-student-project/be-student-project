@@ -1177,10 +1177,7 @@ async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
-    response_preview = content.replace("\n", " ")
-    if len(response_preview) > 400:
-        response_preview = response_preview[:400] + "..."
-    log.info("advisor.response.raw preview=%s", response_preview)
+    log.info("advisor.response.raw content=%s", content)
 
     obj: Optional[Dict[str, Any]] = None
     try:
@@ -1220,7 +1217,8 @@ async def agent_solve(body: AgentRequest):
     code_label = "200"
 
     log.info(
-        "agent.solve.request endpoint=/agent/solve prompt=%s",
+        "agent.solve.request endpoint=/agent/solve prompt_length=%d prompt=%s",
+        len(body.prompt) if body.prompt else 0,
         body.prompt,
     )
 
@@ -1358,6 +1356,12 @@ async def advisor_suggest(body: AdvisorRequest):
     """
     t0 = time.perf_counter()
     code_label = "200"
+
+    log.info(
+        "advisor.suggest.request endpoint=/advisor/suggest equipment_id=%s anomaly_type=%s",
+        body.equipment_id,
+        body.anomaly_type,
+    )
 
     try:
         result_obj = await _advisor_suggest_one(body)
