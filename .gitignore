@@ -421,6 +421,6 @@ FodyWeavers.xsd
 .idea
 
 # Ignore specific models, keep directory structure for convenience
-/insight/models/*
+/insight/models/lstm_ae.pt
 .fake
 /mcp-server/models/Qwen3-8B-Q4_K_M.gguf
