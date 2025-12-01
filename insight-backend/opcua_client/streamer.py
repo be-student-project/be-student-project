@@ -20,6 +20,8 @@ SUB_INTERVAL_MS = int(float(os.getenv("OPCUA_SUB_INTERVAL", "500")))
 OPCUA_MODE = os.getenv("OPCUA_MODE", "auto").lower()
 RESOLVE_BACKOFF_SEC = float(os.getenv("OPCUA_RESOLVE_BACKOFF_SEC", "2.0"))
 
+ANOMALY_WRITE_BACK = os.getenv("INSIGHT_WRITE_BACK", "on").lower() in ("on", "true", "1")
+
 
 class _Handler:
     """
@@ -38,7 +40,7 @@ class _Handler:
 
 def _parse_endpoint(url: str) -> Tuple[str, int]:
     """
-    Parse OPC UA endpoint URL into host and port.
+    Parse an OPC UA endpoint URL into host and port.
     """
     u = urlparse(url)
     host = u.hostname or ""
@@ -69,7 +71,7 @@ class Streamer:
 
       Objects/
         Machines/
-          Machine1/
+          MachineN/
             Production/...
             Axes/...
             Winding/...
@@ -77,19 +79,32 @@ class Streamer:
             Recipe/...
             Alarms/...
             System/...
+            Anomalies/...
 
-    Leaf Variable nodes are filtered by the model's feature names; an optional
-    OPCUA_FEATURE_MAP can remap browse names to model feature names for other
-    plants or schemas.
+    Leaf Variable nodes used as inputs are filtered by the model's feature
+    names; an optional OPCUA_FEATURE_MAP can remap browse names to model
+    feature names for other plants or schemas.
+
+    When a full window is available and the model is ready, an anomaly score
+    is produced and broadcast to local subscribers, and, if configured,
+    written back into each machine's Anomalies/* nodes over OPC UA.
     """
 
     def __init__(self, engine):
+        """
+        Initialize streamer with an anomaly engine instance.
+
+        The engine must expose:
+          • features: List[str]
+          • score_stream_sample(equipment_id: str, sample: Dict[str, float]) -> Dict
+        """
         self._engine = engine
         self._callbacks: List[Callable[[dict], Awaitable[None]]] = []
         self._task: asyncio.Task | None = None
         self._stop = asyncio.Event()
         self._node_to_meta: Dict[str, Tuple[str, str]] = {}
         self._latest: Dict[str, Dict[str, float]] = {}
+        self._anom_nodes: Dict[str, Dict[str, Any]] = {}
 
     def subscribe(self, cb: Callable[[dict], Awaitable[None]]):
         """
@@ -146,9 +161,209 @@ class Streamer:
                     stack.append(child)
         return variables
 
+    def _find_child_by_name(self, parent: ua.Node, name: str) -> ua.Node:
+        """
+        Find a direct child node of parent by its BrowseName.Name, ignoring
+        namespace index differences.
+        """
+        for child in parent.get_children():
+            try:
+                bname = child.get_browse_name().Name
+            except Exception:
+                continue
+            if bname == name:
+                return child
+        raise KeyError(name)
+
+    def _init_anomaly_nodes(self, machines_folder) -> None:
+        """
+        Discover Anomalies/* nodes for each configured equipment and store
+        them for later write-back.
+        """
+        self._anom_nodes.clear()
+        for eq in OPCUA_EQUIPMENT:
+            try:
+                equip = machines_folder.get_child([f"{OPCUA_NS_INDEX}:{eq}"])
+            except Exception:
+                logger.warning(
+                    "Equipment %s not found in Machines folder; ML anomaly write-back disabled",
+                    eq,
+                )
+                continue
+
+            try:
+                anomalies = self._find_child_by_name(equip, "Anomalies")
+                nodes = {
+                    "Active": self._find_child_by_name(anomalies, "Active"),
+                    "Type": self._find_child_by_name(anomalies, "Type"),
+                    "AffectedTag": self._find_child_by_name(anomalies, "AffectedTag"),
+                    "Severity": self._find_child_by_name(anomalies, "Severity"),
+                    "Description": self._find_child_by_name(anomalies, "Description"),
+                    "ErrorCode": self._find_child_by_name(anomalies, "ErrorCode"),
+                }
+                self._anom_nodes[eq] = nodes
+                logger.info("Discovered Anomalies nodes for %s", eq)
+            except Exception:
+                logger.warning(
+                    "Equipment %s has no Anomalies folder; ML anomaly write-back disabled for this equipment",
+                    eq,
+                )
+
+    def _classify_scenario(self, per_feature: Dict[str, float]) -> Tuple[str, str]:
+        """
+        Infer a coarse scenario label and affected tag from per-feature MSE.
+
+        Returns (scenario_type, affected_tag_name).
+        """
+        if not per_feature:
+            return "generic_anomaly", ""
+
+        top_feat = max(per_feature, key=per_feature.get)
+
+        if top_feat in ("DiffBetwLanes", "Web1", "Web2"):
+            return "lane_drift", "DiffBetwLanes"
+        if top_feat == "MissingRegMarks":
+            return "registration_issue", "MissingRegMarks"
+        if top_feat == "Web1":
+            return "sensor_stuck", "Web1"
+        if top_feat == "IonizationStatus":
+            return "ion_fault", "IonizationStatus"
+        if top_feat in ("OnRollPosMMs", "ChuckSpeedMMs"):
+            return "winder_slip", "ChuckSpeedMMs"
+
+        return "generic_anomaly", top_feat
+
+    def _scenario_meta(self, scenario: str, affected_tag: str) -> Dict[str, Any]:
+        """
+        Map a scenario label into metadata compatible with the existing
+        Anomalies/* OPC UA pins.
+        """
+        base = {
+            "lane_drift": {
+                "severity": 2,
+                "description": "Lane drift detected - web lanes diverging (ML)",
+                "error_code": 101,
+                "affected_tag": "DiffBetwLanes",
+            },
+            "registration_issue": {
+                "severity": 2,
+                "description": "Registration issue detected - missing marks (ML)",
+                "error_code": 102,
+                "affected_tag": "MissingRegMarks",
+            },
+            "sensor_stuck": {
+                "severity": 3,
+                "description": "Sensor anomaly detected - possible encoder issue (ML)",
+                "error_code": 103,
+                "affected_tag": "Web1",
+            },
+            "ion_fault": {
+                "severity": 3,
+                "description": "Ionization anomaly detected (ML)",
+                "error_code": 201,
+                "affected_tag": "IonizationStatus",
+            },
+            "winder_slip": {
+                "severity": 3,
+                "description": "Winder slip / tension anomaly detected (ML)",
+                "error_code": 301,
+                "affected_tag": "ChuckSpeedMMs",
+            },
+        }
+
+        if scenario in base:
+            meta = dict(base[scenario])
+        else:
+            meta = {
+                "severity": 1,
+                "description": "Generic anomaly detected by ML model",
+                "error_code": 999,
+                "affected_tag": affected_tag or "",
+            }
+
+        meta["type"] = scenario
+        return meta
+
+    def _build_clear_payload(self) -> Dict[str, Any]:
+        """
+        Build an anomaly-clearing payload for Anomalies/* nodes.
+        """
+        return {
+            "Active": False,
+            "Type": "",
+            "AffectedTag": "",
+            "Severity": 0,
+            "Description": "",
+            "ErrorCode": 0,
+        }
+
+    def _build_anomaly_payload(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Build an anomaly payload from a model result.
+        """
+        per_feature = result.get("per_feature", {})
+        scenario, affected_tag = self._classify_scenario(per_feature)
+        meta = self._scenario_meta(scenario, affected_tag)
+        return {
+            "Active": True,
+            "Type": meta["type"],
+            "AffectedTag": meta["affected_tag"],
+            "Severity": int(meta["severity"]),
+            "Description": meta["description"],
+            "ErrorCode": int(meta["error_code"]),
+        }
+
+    def _write_anomaly_to_opc(
+        self,
+        equipment_id: str,
+        anomaly: bool,
+        result: Dict[str, Any],
+    ) -> None:
+        """
+        Write anomaly state into OPC UA Anomalies/* nodes for a given equipment.
+        """
+        if not ANOMALY_WRITE_BACK:
+            return
+
+        nodes = self._anom_nodes.get(equipment_id)
+        if not nodes:
+            return
+
+        payload = (
+            self._build_anomaly_payload(result)
+            if anomaly
+            else self._build_clear_payload()
+        )
+
+        try:
+            nodes["Active"].set_value(
+                ua.Variant(bool(payload["Active"]), ua.VariantType.Boolean)
+            )
+            nodes["Type"].set_value(
+                ua.Variant(str(payload["Type"]), ua.VariantType.String)
+            )
+            nodes["AffectedTag"].set_value(
+                ua.Variant(str(payload["AffectedTag"]), ua.VariantType.String)
+            )
+            nodes["Severity"].set_value(
+                ua.Variant(int(payload["Severity"]), ua.VariantType.Int16)
+            )
+            nodes["Description"].set_value(
+                ua.Variant(str(payload["Description"]), ua.VariantType.String)
+            )
+            nodes["ErrorCode"].set_value(
+                ua.Variant(int(payload["ErrorCode"]), ua.VariantType.Int16)
+            )
+        except Exception:
+            logger.exception(
+                "Failed to write anomaly state to OPC UA for equipment %s",
+                equipment_id,
+            )
+
     async def run(self):
         """
-        Main streaming loop; manages connection, subscription and scoring.
+        Main streaming loop; manages connection, subscription, scoring and
+        optional write-back into the OPC UA simulator.
         """
         if OPCUA_MODE == "off":
             logger.info("OPC UA streamer disabled (OPCUA_MODE=off)")
@@ -194,7 +409,8 @@ class Streamer:
                 )
 
                 self._node_to_meta.clear()
-                nodes: List[Any] = []
+                self._latest = {eq: {} for eq in OPCUA_EQUIPMENT}
+                self._anom_nodes.clear()
 
                 root = client.get_root_node()
                 machines_folder = root.get_child(
@@ -203,10 +419,15 @@ class Streamer:
 
                 expected_features = list(self._engine.features)
                 feature_map: Dict[str, str] = OPCUA_FEATURE_MAP or {}
-                self._latest = {eq: {} for eq in OPCUA_EQUIPMENT}
 
+                self._init_anomaly_nodes(machines_folder)
+
+                nodes: List[Any] = []
                 for eq in OPCUA_EQUIPMENT:
-                    equip = machines_folder.get_child([f"{OPCUA_NS_INDEX}:{eq}"])
+                    try:
+                        equip = machines_folder.get_child([f"{OPCUA_NS_INDEX}:{eq}"])
+                    except Exception:
+                        continue
                     var_nodes = self._collect_machine_variables(equip)
                     for var_node in var_nodes:
                         try:
@@ -221,10 +442,14 @@ class Streamer:
 
                 if not nodes:
                     logger.warning(
-                        "No OPC UA variables matched model features %s", expected_features
+                        "No OPC UA variables matched model features %s",
+                        expected_features,
                     )
                 else:
-                    handles = await asyncio.to_thread(sub.subscribe_data_change, nodes)
+                    handles = await asyncio.to_thread(
+                        sub.subscribe_data_change,
+                        nodes,
+                    )
                     logger.info(
                         "Subscribed to %d nodes across %d machines",
                         len(nodes),
@@ -249,11 +474,21 @@ class Streamer:
                     if all(f in self._latest[eq] for f in expected_features):
                         result = self._engine.score_stream_sample(eq, self._latest[eq])
                         if result.get("ready"):
+                            anomaly_flag = bool(result["anomaly"])
+
+                            if ANOMALY_WRITE_BACK:
+                                await asyncio.to_thread(
+                                    self._write_anomaly_to_opc,
+                                    eq,
+                                    anomaly_flag,
+                                    result,
+                                )
+
                             ev = {
                                 "type": "score",
                                 "ts": time.time(),
                                 "equipment_id": eq,
-                                "anomaly": result["anomaly"],
+                                "anomaly": anomaly_flag,
                                 "score": result["score"],
                                 "threshold": result["threshold"],
                                 "per_feature": result["per_feature"],

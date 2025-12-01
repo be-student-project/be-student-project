@@ -5,9 +5,6 @@ import time
 import logging
 from enum import Enum
 from typing import List, Optional
-import json
-import urllib.request
-import urllib.error
 
 from opcua import ua
 
@@ -39,6 +36,15 @@ class MachineSimulator:
       - N is the machine index (Machine1, Machine2, ...)
       - Group is one of: Production, Axes, Winding, Sensors, Recipe, Alarms, System
       - TagName is the short tag name as used in the documentation.
+
+    The simulator also exposes two additional groups:
+
+      - Anomalies: ground-truth information about currently active anomaly
+        scenarios (type, affected tag, severity, description, error code).
+      - Advisor: a generic mailbox that can be written by external services
+        (such as an LSTM-based anomaly advisor) to propose parameter changes.
+        When the operator accepts a suggestion via Advisor.AcceptCommand, the
+        simulator applies the change to the underlying process tag.
     """
 
     def __init__(self, machine_node, ns_idx: int, name: str = "Machine1"):
@@ -183,7 +189,6 @@ class MachineSimulator:
             system, "System", "QrCodeTag", 0, ua.VariantType.Int16
         )
 
-        # --- 8. NEW: ANOMALIES GROUP (Anomaly Tracking) ---
         anomalies = machine_node.add_object(ns_idx, "Anomalies")
 
         self.anom_active = add_var(
@@ -205,55 +210,68 @@ class MachineSimulator:
             anomalies, "Anomalies", "ErrorCode", 0, ua.VariantType.Int16
         )
 
-        # --- 9. NEW: ADVISOR GROUP (Generic Mailbox) ---
         advisor = machine_node.add_object(ns_idx, "Advisor")
 
-        # HMI reads this to know if a suggestion button should be shown
-        self.adv_available = advisor.add_variable(ns_idx, "SuggestionAvailable", ua.Variant(False, ua.VariantType.Boolean))
+        self.adv_available = advisor.add_variable(
+            ns_idx,
+            "SuggestionAvailable",
+            ua.Variant(False, ua.VariantType.Boolean),
+        )
         self.adv_available.set_writable()
 
-        # The generic name of the tag to change (e.g. "WaitOffset" or "AxisMaster")
-        self.adv_target = advisor.add_variable(ns_idx, "TargetTag", ua.Variant("", ua.VariantType.String))
+        self.adv_target = advisor.add_variable(
+            ns_idx,
+            "TargetTag",
+            ua.Variant("", ua.VariantType.String),
+        )
         self.adv_target.set_writable()
 
-        # The numeric ID of the target tag (to highlight the correct button)
-        self.adv_target_id = advisor.add_variable(ns_idx, "TargetID", ua.Variant(0, ua.VariantType.Int16))
+        self.adv_target_id = advisor.add_variable(
+            ns_idx,
+            "TargetID",
+            ua.Variant(0, ua.VariantType.Int16),
+        )
         self.adv_target_id.set_writable()
 
-        # The numeric value to apply (kommer nog inte att användas)
-        self.adv_val = advisor.add_variable(ns_idx, "SuggestedValue", ua.Variant(0.0, ua.VariantType.Double))
+        self.adv_val = advisor.add_variable(
+            ns_idx,
+            "SuggestedValue",
+            ua.Variant(0.0, ua.VariantType.Double),
+        )
         self.adv_val.set_writable()
 
-        # A human readable reason for the HMI popup
-        self.adv_msg = advisor.add_variable(ns_idx, "SuggestionMessage", ua.Variant("", ua.VariantType.String))
+        self.adv_msg = advisor.add_variable(
+            ns_idx,
+            "SuggestionMessage",
+            ua.Variant("", ua.VariantType.String),
+        )
         self.adv_msg.set_writable()
 
-        # HMI writes True here when operator clicks 'Accept'
-        self.adv_accept = advisor.add_variable(ns_idx, "AcceptCommand", ua.Variant(False, ua.VariantType.Boolean))
+        self.adv_accept = advisor.add_variable(
+            ns_idx,
+            "AcceptCommand",
+            ua.Variant(False, ua.VariantType.Boolean),
+        )
         self.adv_accept.set_writable()
 
-        # --- 9. NEW: TAG REGISTRY (The Map) ---
-        # This maps the STRING names to the actual OPC UA objects
         self.tag_registry = {
-            "WaitOffset": {"node": self.wait_offset, "id":10},
-            "TapeLength": {"node": self.tape_length, "id":20},
-            "AxisMaster": {"node": self.axis_master, "id":30},
-            "SpeedOffset": {"node": self.speed_offset, "id":40},
-            "SparkSensitivity": {"node": self.spark_sens, "id":50},
-            "PrepareTapeMs": {"node": self.prepare_tape_ms, "id":60},
-            "Dual_mode": {"node": self.dual_mode, "id":70},
-            "LayOn": {"node": self.lay_on, "id":80},
-            "OnRollPosMM": {"node": self.on_roll_pos_mm, "id":90},
-            "OnRollPosMMs": {"node": self.on_roll_speed_mms, "id":100},
-            "ChuckSpeedRPM": {"node": self.chuck_speed_rpm, "id":110},
-            "ChuckSpeedMMs": {"node": self.chuck_speed_mms, "id":120},
-            "PrepareTapeMs": {"node": self.prepare_tape_ms, "id":130}
+            "WaitOffset": {"node": self.wait_offset, "id": 10},
+            "TapeLength": {"node": self.tape_length, "id": 20},
+            "AxisMaster": {"node": self.axis_master, "id": 30},
+            "SpeedOffset": {"node": self.speed_offset, "id": 40},
+            "SparkSensitivity": {"node": self.spark_sens, "id": 50},
+            "PrepareTapeMs": {"node": self.prepare_tape_ms, "id": 60},
+            "Dual_mode": {"node": self.dual_mode, "id": 70},
+            "LayOn": {"node": self.lay_on, "id": 80},
+            "OnRollPosMM": {"node": self.on_roll_pos_mm, "id": 90},
+            "OnRollPosMMs": {"node": self.on_roll_speed_mms, "id": 100},
+            "ChuckSpeedRPM": {"node": self.chuck_speed_rpm, "id": 110},
+            "ChuckSpeedMMs": {"node": self.chuck_speed_mms, "id": 120},
+            "PrepareTapeMs2": {"node": self.prepare_tape_ms, "id": 130},
         }
-
 
         self.state = ProductionState.STOPPED
         self.master_speed_pct = 0.0
-        self.last_llm_check_time = 0.0  # Timer for LLM throttling
 
         self.mm_per_sec_at_100pct = 1000.0
         self.bag_length_mm = 1000.0
@@ -275,14 +293,17 @@ class MachineSimulator:
 
         self._active_scenario: Optional[str] = None
         self._scenario_time_left: float = 0.0
-        self.scenario_base_rate_per_hour = 0.5
+        #self.scenario_base_rate_per_hour = 0.5
+        self.scenario_base_rate_per_hour = 6
         self.scenario_prob_per_sec = self.scenario_base_rate_per_hour / 3600.0
         self.scenario_durations = {
-            "lane_drift": (180.0, 360.0),
-            "registration_issue": (120.0, 240.0),
+            #"lane_drift": (180.0, 360.0),
+            "lane_drift": (100.0, 200.0),
+            "registration_issue": (100.0, 200.0),
             "sensor_stuck": (90.0, 180.0),
             "ion_fault": (60.0, 120.0),
-            "winder_slip": (90.0, 180.0),
+            #"winder_slip": (90.0, 180.0),
+            "winder_slip": (60.0, 120.0),
         }
         self.scenario_weights = {
             "lane_drift": 4,
@@ -415,7 +436,8 @@ class MachineSimulator:
         """
         Perform a single simulation step of duration dt at logical simulation
         time sim_time_s. Updates all process variables, applies active anomaly
-        scenarios and writes back into OPC UA nodes.
+        scenarios and writes back into OPC UA nodes. Also applies any advisor
+        suggestion that has been accepted by the operator.
         """
         running_cmd = self._read_control_values()
 
@@ -439,71 +461,54 @@ class MachineSimulator:
         if self.roll_count % 5 == 0:
             self.qrcode.set_value(
                 ua.Variant(100 + self.roll_count, ua.VariantType.Int16)
-        )
-            
-        # ---------------------------------------------------------
-        # 1. TRIGGER: Generic Optimization Scanner
-        # ---------------------------------------------------------
-        # Check every 10 seconds (throttled) if we are running and no suggestion is currently active
-        if (
-            self.state == ProductionState.RUNNING 
-            and not self.adv_available.get_value()
-            and (sim_time_s - self.last_llm_check_time > 10.0)
-        ):
-            self.last_llm_check_time = sim_time_s
-            
-            # Run the scanner
-            trigger_found = self._scan_for_optimizations()
-            
-            if trigger_found:
-                print(f"[{self.name}] Optimization trigger found: {trigger_found['issue']}")
-                # Ask LLM for a solution to this specific issue
-                self._fetch_suggestion_from_llm(trigger_found)
+            )
 
-            
-        # ---------------------------------------------------------
-        # GENERIC ACCEPT LOGIC
-        # ---------------------------------------------------------
-        if self.adv_accept.get_value() == True:
-            # A. Read the generic mailbox data sent by the LLM
-            target_name = self.adv_target.get_value()  # e.g., "WaitOffset"
-            new_val = self.adv_val.get_value()         # e.g., 3.5
-            
-            # B. Look up the tag in your new registry
-            # Recall: self.tag_registry now looks like: {"WaitOffset": {"node": self.wait_offset, "id": 10}, ...}
-            registry_item = self.tag_registry.get(target_name)
-            
-            if registry_item:
-                # Extract the actual OPC UA node object
-                target_node = registry_item["node"]
+        self._apply_advisor_accept_if_needed()
 
-                # C. Apply the value dynamically
-                # We check the current type of the tag so we don't crash (e.g. writing float to int)
-                current_variant = target_node.get_value()
-                
-                # Cast to the correct type (Int or Float) based on current value
-                if isinstance(current_variant, int):
-                    target_node.set_value(ua.Variant(int(new_val), ua.VariantType.Int16))
-                else:
-                    target_node.set_value(ua.Variant(float(new_val), ua.VariantType.Double))
-                
-                print(f"[{self.name}] GENERIC APPLY: Set {target_name} to {new_val}")
-                
-                # Update message for HMI
-                self.adv_msg.set_value(ua.Variant(f"Applied {target_name} = {new_val}", ua.VariantType.String))
+    def _apply_advisor_accept_if_needed(self) -> None:
+        """
+        If the operator has accepted an advisor suggestion via Advisor.AcceptCommand,
+        apply the proposed value to the mapped process tag and clear the advisor
+        mailbox variables.
+        """
+        try:
+            accepted = bool(self.adv_accept.get_value())
+        except Exception:
+            accepted = False
+
+        if not accepted:
+            return
+
+        target_name = self.adv_target.get_value() or ""
+        registry_item = self.tag_registry.get(target_name)
+        new_val = self.adv_val.get_value()
+
+        if registry_item is None:
+            logger.warning(
+                "[%s] Advisor accept for unknown tag '%s'", self.name, target_name
+            )
+        else:
+            target_node = registry_item["node"]
+            current_value = target_node.get_value()
+
+            if isinstance(current_value, bool):
+                cast_val = bool(new_val)
+                vtype = ua.VariantType.Boolean
+            elif isinstance(current_value, int):
+                cast_val = int(new_val)
+                vtype = ua.VariantType.Int16
             else:
-                print(f"[{self.name}] ERROR: LLM suggested unknown tag '{target_name}'")
+                cast_val = float(new_val)
+                vtype = ua.VariantType.Double
 
-            # D. RESET EVERYTHING (Clear the Mailbox)
-            # 1. Turn off the main notification flag for advisor (Hides general alerts)
-            self.adv_available.set_value(ua.Variant(False, ua.VariantType.Boolean))
+            target_node.set_value(ua.Variant(cast_val, vtype))
+            msg = f"Applied {target_name} = {cast_val}"
+            self.adv_msg.set_value(ua.Variant(msg, ua.VariantType.String))
+            logger.info("[%s] Advisor applied %s=%s", self.name, target_name, cast_val)
 
-            # 2. Reset the Accept Command back to False (Ready for next click)
-            self.adv_accept.set_value(ua.Variant(False, ua.VariantType.Boolean))
-
-            # 3. Reset the Target ID to 0 (This turns the specific button back to Blue/Normal)
-            self.adv_target_id.set_value(ua.Variant(0, ua.VariantType.Int16))
-
+        self.adv_available.set_value(ua.Variant(False, ua.VariantType.Boolean))
+        self.adv_accept.set_value(ua.Variant(False, ua.VariantType.Boolean))
+        self.adv_target_id.set_value(ua.Variant(0, ua.VariantType.Int16))
 
     def _update_axes_and_web(self, dt: float) -> None:
         """
@@ -685,7 +690,6 @@ class MachineSimulator:
         """
         if self._active_scenario is None:
             self.current_anomaly_label = "normal"
-            # Clear anomaly tags when no scenario is active
             self.anom_active.set_value(ua.Variant(False, ua.VariantType.Boolean))
             self.anom_type.set_value(ua.Variant("", ua.VariantType.String))
             self.anom_affected_tag.set_value(ua.Variant("", ua.VariantType.String))
@@ -703,7 +707,6 @@ class MachineSimulator:
                 self._scenario_time_left = random.uniform(dur_min, dur_max)
                 self.current_anomaly_label = scenario_type
 
-                # Set anomaly tags based on scenario type
                 self._update_anomaly_tags(scenario_type)
 
                 logger.info(
@@ -861,7 +864,6 @@ class MachineSimulator:
             self._active_scenario = None
             if self.state != ProductionState.ERROR:
                 self.current_anomaly_label = "normal"
-            # Clear anomaly tags
             self.anom_active.set_value(ua.Variant(False, ua.VariantType.Boolean))
             self.anom_type.set_value(ua.Variant("", ua.VariantType.String))
             self.anom_affected_tag.set_value(ua.Variant("", ua.VariantType.String))
@@ -877,44 +879,52 @@ class MachineSimulator:
         anomaly_config = {
             "lane_drift": {
                 "affected_tag": "DiffBetwLanes",
-                "severity": 2,  # Medium severity
+                "severity": 2,
                 "description": "Lane drift detected - Web lanes diverging",
-                "error_code": 101
+                "error_code": 101,
             },
             "registration_issue": {
                 "affected_tag": "MissingRegMarks",
-                "severity": 2,  # Medium severity
+                "severity": 2,
                 "description": "Registration marks missing - Quality issue",
-                "error_code": 102
+                "error_code": 102,
             },
             "sensor_stuck": {
                 "affected_tag": "Web1",
-                "severity": 3,  # High severity
+                "severity": 3,
                 "description": "Sensor malfunction - Web1 encoder stuck",
-                "error_code": 103
+                "error_code": 103,
             },
             "ion_fault": {
                 "affected_tag": "IonizationStatus",
-                "severity": 3,  # High severity
+                "severity": 3,
                 "description": "Ionization system fault - Static control failure",
-                "error_code": 201
+                "error_code": 201,
             },
             "winder_slip": {
                 "affected_tag": "ChuckSpeedMMs",
-                "severity": 3,  # High severity
+                "severity": 3,
                 "description": "Winder slip detected - Tension loss",
-                "error_code": 301
-            }
+                "error_code": 301,
+            },
         }
 
         config = anomaly_config.get(scenario_type, {})
         if config:
             self.anom_active.set_value(ua.Variant(True, ua.VariantType.Boolean))
             self.anom_type.set_value(ua.Variant(scenario_type, ua.VariantType.String))
-            self.anom_affected_tag.set_value(ua.Variant(config["affected_tag"], ua.VariantType.String))
-            self.anom_severity.set_value(ua.Variant(config["severity"], ua.VariantType.Int16))
-            self.anom_description.set_value(ua.Variant(config["description"], ua.VariantType.String))
-            self.anom_error_code.set_value(ua.Variant(config["error_code"], ua.VariantType.Int16))
+            self.anom_affected_tag.set_value(
+                ua.Variant(config["affected_tag"], ua.VariantType.String)
+            )
+            self.anom_severity.set_value(
+                ua.Variant(config["severity"], ua.VariantType.Int16)
+            )
+            self.anom_description.set_value(
+                ua.Variant(config["description"], ua.VariantType.String)
+            )
+            self.anom_error_code.set_value(
+                ua.Variant(config["error_code"], ua.VariantType.Int16)
+            )
 
     def _update_alarms_flags(self) -> None:
         """
@@ -981,125 +991,6 @@ class MachineSimulator:
             "QrCodeTag": int(self.qrcode.get_value()),
             "AnomalyLabel": self.current_anomaly_label,
         }
-    #TODO: Implement LLM interaction
-    def _fetch_suggestion_from_llm(self, trigger_context: dict):
-        """
-        Sends a specific context to the LLM and parses a JSON response.
-        """
-        
-        # 1. Construct a prompt
-        available_tags = list(self.tag_registry.keys())
-        
-        prompt = (
-            f"System Context: {trigger_context['context']} \n"
-            f"Goal: {trigger_context['goal']} \n"
-            f"Available Control Tags: {available_tags} \n\n"
-            "CRITICAL INSTRUCTIONS:\n"
-            "1. Do NOT call any tools (like explain_anomaly). Use 'answer' mode only.\n"
-            "2. Your answer text must contain ONLY a valid JSON object representing the change.\n"
-            "3. Do not include markdown formatting (like ```json).\n\n"
-            "REQUIRED OUTPUT JSON FORMAT:\n"
-            '{"target_tag": "TagName", "suggested_value": 123.45, "reason": "Brief reason"}'
-        )
-
-        payload = json.dumps({
-            "prompt": prompt,
-            "max_steps": 1
-        }).encode('utf-8')
-
-        url = "http://mcp:8090/agent/solve" 
-        
-        req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'})
-
-        try:
-            with urllib.request.urlopen(req, timeout=60) as response:
-                if response.status == 200:
-                    data = json.loads(response.read().decode('utf-8'))
-                    llm_text = data.get("text", "") or str(data)
-                    
-                    # 2. Extract JSON from LLM response (LLMs sometimes add text around JSON)
-                    # This regex finds the first {...} block
-                    import re
-                    json_match = re.search(r"\{.*\}", llm_text, re.DOTALL)
-                    
-                    if json_match:
-                        try:
-                            suggestion = json.loads(json_match.group())
-                            
-                            tag_name = suggestion.get("target_tag")
-                            val = suggestion.get("suggested_value")
-                            reason = suggestion.get("reason", "AI Optimization")
-
-                            # 3. LOOKUP & VALIDATE
-                            # Look up the tag in our registry to get the Node and the ID
-                            registry_item = self.tag_registry.get(tag_name)
-
-                            if registry_item and val is not None:
-                                # A. Send the String Name (for popup text)
-                                self.adv_target.set_value(ua.Variant(tag_name, ua.VariantType.String))
-
-                                # B. Send the Numeric Value
-                                self.adv_val.set_value(ua.Variant(float(val), ua.VariantType.Double))
-
-                                # C. Send the Reason Message
-
-                                self.adv_msg.set_value(ua.Variant(reason, ua.VariantType.String))
-                                
-                                # D. Send the ID (to highlight the button)
-                                tag_id = registry_item["id"]
-                                self.adv_target_id.set_value(ua.Variant(tag_id, ua.VariantType.Int16))
-
-                                # E. Trigger the HMI Alert
-                                self.adv_available.set_value(ua.Variant(True, ua.VariantType.Boolean))
-
-                                print(f"[{self.name}] LLM Suggestion: Set {tag_name} (ID:{tag_id}) to {val}")
-                                print (f"[{self.name}] Reason: {reason}")
-                                print (f"[{self.name}] Full LLM Text: {llm_text}")
-                            else:
-                                print(f"[{self.name}] LLM suggested unknown or invalid tag: {tag_name}")
-                                
-                        except json.JSONDecodeError:
-                            print(f"[{self.name}] Failed to parse LLM JSON.")
-                    else:
-                        print(f"[{self.name}] No JSON found in LLM response.")
-
-        except Exception as e:
-            print(f"[{self.name}] LLM connection error: {e}")
-
-    
-    def _scan_for_optimizations(self) -> Optional[dict]:
-        """
-        Checks various machine conditions to see if an AI suggestion is needed.
-        Returns a dict with context if an issue is found, or None.
-        """
-        
-        # --- SCENARIO 1: WaitOffset is unconfigured ---
-        if self.wait_offset.get_value() == 0.0:
-            return {
-                "issue": "WaitOffset is zero",
-                "context": f"Current Offset is 0.0 mm. Speed is {self.master_speed_pct:.1f}%.",
-                "goal": "Suggest a valid WaitOffset (approx 3.5 to 5.0) to improve registration."
-            }
-
-        # --- SCENARIO 2: Speed is too low (Productivity) ---
-        # If we are running, no errors, but speed is < 60%
-        if self.master_speed_pct > 0 and self.master_speed_pct < 60.0:
-            return {
-                "issue": "Production speed is suboptimal",
-                "context": f"Machine is stable but running at only {self.master_speed_pct:.1f}% speed.",
-                "goal": "Suggest increasing 'AxisMaster' (Speed) to 85% or higher to improve throughput."
-            }
-
-        # --- SCENARIO 3: Tape Length Efficiency ---
-        # Example: If tape length is exactly 100 (default), maybe we can optimize it
-        if self.tape_length.get_value() == 100.0:
-             return {
-                "issue": "Standard tape length usage",
-                "context": "TapeLength is at default 100mm.",
-                "goal": "Suggest reducing 'TapeLength' to 98.5mm to save material costs."
-            }
-
-        return None
 
     def status_snapshot_str(self, sim_time_s: float) -> str:
         """

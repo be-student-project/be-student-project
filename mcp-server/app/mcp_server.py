@@ -17,9 +17,16 @@ Agent endpoints:
 - POST /agent/solve
 - POST /agent/solve/stream  (SSE)
 
-This module also configures structured logging for agent related activity.
-Agent requests, tool invocations, answers, and errors are logged both to
-container stdout and, when enabled, to a bind-mounted log file on the host.
+Advisor endpoint:
+- POST /advisor/suggest
+
+This module also configures structured logging for agent and advisor activity.
+Requests, tool invocations, answers, and errors are logged both to container
+stdout and, when enabled, to a bind-mounted log file on the host.
+
+On startup, the agent can optionally perform a lightweight warmup sequence.
+The warmup loads the local LLM and performs a minimal completion so that the
+first external request is served without long initialization delays.
 """
 
 from __future__ import annotations
@@ -80,6 +87,8 @@ AG_SCHEMA_MAX = int(os.getenv("AGENT_SCHEMA_MAX", "200"))
 AGENT_LOGGING_ENABLED = os.getenv("AGENT_LOGGING_ENABLED", "true").lower() == "true"
 AGENT_LOG_PATH = os.getenv("AGENT_LOG_PATH", "/logs/agent.log")
 
+AGENT_WARMUP_ENABLED = os.getenv("AGENT_WARMUP_ENABLED", "true").lower() == "true"
+
 if AGENT_LOGGING_ENABLED:
     try:
         log_dir = os.path.dirname(AGENT_LOG_PATH)
@@ -109,9 +118,16 @@ async def lifespan(app: FastAPI):
     Lifespan context manager for startup and shutdown events.
 
     Initializes database access and ensures the read-only LLM DB user exists
-    before serving requests.
+    before serving requests. When warmup is enabled, the agent model is loaded
+    and a minimal completion is executed so that the first external prompt can
+    be answered without incurring long initialization latency.
     """
     dbm.ensure_llm_user_with_retry(timeout=180.0, interval=2.0)
+    if AGENT_WARMUP_ENABLED:
+        try:
+            await _agent_warmup()
+        except Exception as e:
+            log.error("agent.warmup.unhandled_error message=%s", str(e), exc_info=True)
     yield
 
 
@@ -309,6 +325,13 @@ async def mcp_endpoint(
                 status_code=400,
             )
 
+        # Log the incoming MCP request
+        log.info(
+            "mcp.request method=%s params=%s",
+            method,
+            json.dumps(_redact_args(payload.get("params") or {}), separators=(",", ":")),
+        )
+
         if method == "initialize":
             result = {
                 "capabilities": {"tools": {"listChanged": False}},
@@ -429,7 +452,7 @@ async def mcp_endpoint(
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
-AGENT - DATA MODELS
+AGENT & ADVISOR - DATA MODELS
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
@@ -447,9 +470,25 @@ class AgentRequest(BaseModel):
     max_steps: Optional[int] = None
 
 
+class AdvisorRequest(BaseModel):
+    """
+    Structured anomaly payload for the advisor profile.
+
+    The advisor receives anomaly metadata and feature scores from an upstream
+    detector and must return a small, safe set of parameter suggestions.
+    """
+
+    equipment_id: str
+    anomaly_type: str
+    score: float
+    threshold: float
+    per_feature: Dict[str, float]
+    recent: Optional[Dict[str, float]] = None
+
+
 """
 ═══════════════════════════════════════════════════════════════════════════════
-AGENT - HELPER FUNCTIONS
+AGENT & ADVISOR - SHARED LLM HELPERS
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
@@ -471,6 +510,8 @@ def _get_agent_profile():
 
 _ag_llm = None
 _ag_lock = asyncio.Lock()
+_AG_MAX_CONCURRENT = int(os.getenv("AGENT_MAX_CONCURRENT", "1"))
+_ag_semaphore = asyncio.Semaphore(_AG_MAX_CONCURRENT)
 
 _JSON_ANY_RE = re.compile(r"\{.*\}", re.S)
 
@@ -509,6 +550,42 @@ async def _ag_llm_ensure():
 
         _ag_llm = await asyncio.to_thread(_load)
         return _ag_llm
+
+
+async def _agent_warmup():
+    """
+    Perform an optional warmup of the agent model during application startup.
+
+    The warmup ensures that the local LLM is loaded into memory and performs
+    a minimal completion so that subsequent external requests do not incur the
+    full initialization latency. Failures are logged but do not prevent the
+    application from starting.
+    """
+    t0 = time.perf_counter()
+    log.info("agent.warmup.start")
+    llm = await _ag_llm_ensure()
+    profile = _get_agent_profile()
+
+    try:
+        await asyncio.to_thread(
+            llm.create_chat_completion,
+            messages=[
+                {"role": "system", "content": "You are a warmup assistant."},
+                {"role": "user", "content": "Reply with OK."},
+            ],
+            temperature=0.0,
+            top_p=1.0,
+            max_tokens=min(profile.max_tokens, 8),
+        )
+        dur = time.perf_counter() - t0
+        log.info("agent.warmup.success duration=%.2fs", dur)
+    except Exception as e:
+        dur = time.perf_counter() - t0
+        log.warning(
+            "agent.warmup.inference_failed duration=%.2fs message=%s",
+            dur,
+            str(e),
+        )
 
 
 def _tools_manifest_for_prompt() -> List[Dict[str, Any]]:
@@ -594,7 +671,9 @@ def _make_agent_user_text(prompt: str) -> str:
     return prompt.strip()
 
 
-def _format_tool_result_as_text(tool_name: str, result: Dict[str, Any], args: Dict[str, Any]) -> str:
+def _format_tool_result_as_text(
+    tool_name: str, result: Dict[str, Any], args: Dict[str, Any]
+) -> str:
     """
     Convert a tool execution result into human-readable text for the UI.
 
@@ -645,6 +724,7 @@ def _format_tool_result_as_text(tool_name: str, result: Dict[str, Any], args: Di
             time_context = f" up to {end}"
 
         lines = [f"Here are the readings for sensor {sensor_id}{time_context}:"]
+
         lines.append(f"Total readings: {len(readings)}")
         lines.append("")
 
@@ -829,6 +909,13 @@ def _extract_json(text: str) -> Optional[Dict[str, Any]]:
     return json.loads(m.group(0))
 
 
+"""
+═══════════════════════════════════════════════════════════════════════════════
+AGENT - CORE LOGIC
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
+
 async def _agent_one_step(prompt: str) -> Dict[str, Any]:
     """
     Run a single propose-execute step and return the execution result.
@@ -842,23 +929,18 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
     usr_text = _make_agent_user_text(prompt)
     schema = _agent_response_schema()
 
-    preview = usr_text.replace("\n", " ")
-    if len(preview) > 300:
-        preview = preview[:300] + "..."
     log.info(
-        "agent.request prompt_preview=%s prompt_length=%d",
-        preview,
-        len(usr_text),
+        "agent.request prompt=%s",
+        usr_text,
     )
 
-    raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
+    async with _ag_semaphore:
+        raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
+
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
 
     if AGENT_LOGGING_ENABLED or AG_LOG_RAW:
-        response_preview = content.replace("\n", " ")
-        if len(response_preview) > 400:
-            response_preview = response_preview[:400] + "..."
-        log.info("agent.response.raw preview=%s", response_preview)
+        log.info("agent.response.raw content=%s", content)
 
     obj: Optional[Dict[str, Any]] = None
     try:
@@ -875,10 +957,7 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
         text = obj.get("text", "")
         if not text:
             raise ValueError("answer type requires non-empty text field")
-        answer_preview = text.replace("\n", " ")
-        if len(answer_preview) > 400:
-            answer_preview = answer_preview[:400] + "..."
-        log.info("agent.answer text_preview=%s", answer_preview)
+        log.info("agent.answer text=%s", text)
         result = {
             "content": [{"type": "text", "text": text}],
             "isError": False,
@@ -940,6 +1019,190 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
+ADVISOR - CORE LOGIC
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
+
+def _advisor_severity(score: float, threshold: float) -> str:
+    """
+    Classify anomaly severity from score and threshold ratio.
+    """
+    if threshold <= 0:
+        return "unknown"
+    if score < threshold:
+        return "none"
+    ratio = score / threshold
+    if ratio < 1.15:
+        return "low"
+    if ratio < 1.35:
+        return "moderate"
+    if ratio < 1.75:
+        return "high"
+    return "critical"
+
+
+def _advisor_response_schema() -> Dict[str, Any]:
+    """
+    JSON schema for the advisor suggestion structured output.
+
+    The advisor must return a single object describing one or more parameter
+    adjustments for the PLC/HMI layer.
+    """
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "equipment_id": {"type": "string"},
+            "anomaly_type": {"type": "string"},
+            "severity": {"type": "string"},
+            "suggestions": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "properties": {
+                        "target_tag": {"type": "string"},
+                        "mode": {
+                            "type": "string",
+                            "enum": ["relative", "absolute"],
+                        },
+                        "adjustment": {"type": "number"},
+                        "reason": {"type": "string"},
+                    },
+                    "required": ["target_tag", "mode", "adjustment", "reason"],
+                },
+            },
+        },
+        "required": ["equipment_id", "anomaly_type", "severity", "suggestions"],
+    }
+
+
+def _advisor_system_text() -> str:
+    """
+    Build system instructions for the advisor profile.
+
+    The advisor is focused on anomaly handling and parameter suggestions for
+    converting and winding equipment rather than generic Q&A.
+    """
+    return (
+        "You are an industrial automation expert for web handling, converting, and winding machines.\n"
+        "You receive structured anomaly information from an online detector and must suggest small,\n"
+        "safe parameter adjustments or checks that a PLC/HMI advisory function can apply.\n\n"
+        "OUTPUT FORMAT (very important):\n"
+        "Respond ONLY with a single JSON object, no markdown and no extra commentary, with this schema:\n"
+        "{\n"
+        '  \"equipment_id\": \"<same equipment id as input>\",\n'
+        '  \"anomaly_type\": \"<same anomaly_type as input>\",\n'
+        '  \"severity\": \"none|low|moderate|high|critical|unknown\",\n'
+        "  \"suggestions\": [\n"
+        "    {\n"
+        '      \"target_tag\": \"<short logical tag or parameter name to adjust>\",\n'
+        '      \"mode\": \"relative\" | \"absolute\",\n'
+        '      \"adjustment\": <number>,\n'
+        '      \"reason\": \"<one or two sentences of operator-facing justification>\"\n'
+        "    }\n"
+        "  ]\n"
+        "}\n\n"
+        "GUIDELINES:\n"
+        "- The user message will include 'Severity bucket: <value>'. Copy that into the 'severity' field.\n"
+        "- Prefer mode=\"relative\" and treat 'adjustment' as a delta from the current value.\n"
+        "- Keep adjustments conservative; avoid extreme changes.\n"
+        "- Use anomaly_type and the top contributing features to decide which parameter (target_tag) to adjust.\n"
+        "- For anomaly_type containing 'lane_drift', focus on register / lateral offset and line speed.\n"
+        "- For anomaly_type containing 'ion', focus on ionization status or related setpoints and line speed.\n"
+        "- Always return at least one suggestion.\n"
+    )
+
+
+def _make_advisor_user_text(req: AdvisorRequest) -> str:
+    """
+    Prepare the advisor-specific user message with anomaly context.
+
+    The payload includes severity bucket, ratio, top contributing features,
+    and recent tag values as compact JSON.
+    """
+    per = {str(k): float(v) for k, v in (req.per_feature or {}).items()}
+    recent = {str(k): float(v) for k, v in (req.recent or {}).items()}
+    severity = _advisor_severity(req.score, req.threshold)
+    ratio = (req.score / req.threshold) if req.threshold > 0 else 0.0
+
+    top_items = sorted(per.items(), key=lambda kv: abs(kv[1]), reverse=True)[:5]
+    top_lines = [f"- {name}: {value:.4f}" for name, value in top_items]
+
+    return (
+        f"Equipment id: {req.equipment_id}\n"
+        f"Anomaly type: {req.anomaly_type}\n"
+        f"Anomaly score: {req.score:.6f}\n"
+        f"Detection threshold: {req.threshold:.6f}\n"
+        f"Score/threshold ratio: {ratio:.3f}\n"
+        f"Severity bucket: {severity}\n"
+        "\n"
+        "Top contributing features (name: score):\n"
+        + ("\n".join(top_lines) if top_lines else "none\n")
+        + "\n\n"
+        f"All per-feature scores (JSON): {json.dumps(per, separators=(',', ':'))}\n"
+        f"Recent tag values (JSON, may be empty): {json.dumps(recent, separators=(',', ':'))}\n"
+        "\n"
+        "Using this information, propose safe parameter adjustments as described in the system instructions."
+    )
+
+
+async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
+    """
+    Run the advisor profile once and return the structured suggestion object.
+
+    The result is a dict with equipment_id, anomaly_type, severity, and a
+    non-empty suggestions list suitable for direct consumption by the advisor
+    service in the insight-backend.
+    """
+    llm = await _ag_llm_ensure()
+    sys_text = _advisor_system_text()
+    usr_text = _make_advisor_user_text(req_model)
+    schema = _advisor_response_schema()
+
+    preview = usr_text.replace("\n", " ")
+    if len(preview) > 300:
+        preview = preview[:300] + "..."
+    log.info(
+        "advisor.request equipment_id=%s anomaly_type=%s score=%.6f threshold=%.6f",
+        req_model.equipment_id,
+        req_model.anomaly_type,
+        req_model.score,
+        req_model.threshold,
+    )
+
+    async with _ag_semaphore:
+        raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
+
+    content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
+    response_preview = content.replace("\n", " ")
+    if len(response_preview) > 400:
+        response_preview = response_preview[:400] + "..."
+    log.info("advisor.response.raw preview=%s", response_preview)
+
+    obj: Optional[Dict[str, Any]] = None
+    try:
+        obj = json.loads(content)
+    except Exception:
+        obj = _extract_json(content)
+
+    if not isinstance(obj, dict):
+        raise ValueError("advisor response contains no JSON object")
+
+    obj.setdefault("equipment_id", req_model.equipment_id)
+    obj.setdefault("anomaly_type", req_model.anomaly_type)
+
+    suggestions = obj.get("suggestions")
+    if not isinstance(suggestions, list) or not suggestions:
+        raise ValueError("advisor response did not include a non-empty 'suggestions' array")
+
+    return obj
+
+
+"""
+═══════════════════════════════════════════════════════════════════════════════
 AGENT - ENDPOINTS
 ═══════════════════════════════════════════════════════════════════════════════
 """
@@ -956,10 +1219,9 @@ async def agent_solve(body: AgentRequest):
     t0 = time.perf_counter()
     code_label = "200"
 
-    prompt_length = len(body.prompt) if body.prompt else 0
     log.info(
-        "agent.solve.request prompt_length=%d",
-        prompt_length,
+        "agent.solve.request endpoint=/agent/solve prompt=%s",
+        body.prompt,
     )
 
     if not body.prompt or not body.prompt.strip():
@@ -985,8 +1247,8 @@ async def agent_solve(body: AgentRequest):
                 "result": step["result"],
             }
             log.info(
-                "agent.solve.response type=answer text_length=%d",
-                len(text),
+                "agent.solve.response type=answer text=%s",
+                text,
             )
             return JSONResponse(response)
         else:
@@ -1005,9 +1267,9 @@ async def agent_solve(body: AgentRequest):
                 "result": result,
             }
             log.info(
-                "agent.solve.response type=tool tool=%s text_length=%d",
+                "agent.solve.response type=tool tool=%s text=%s",
                 tool_name,
-                len(text),
+                text,
             )
             return JSONResponse(response)
     except Exception as e:
@@ -1039,8 +1301,8 @@ async def agent_solve_stream(req: Request):
     max_steps = int(body.get("max_steps") or AG_MAX_STEPS)
 
     log.info(
-        "agent.stream.request prompt_length=%d max_steps=%d",
-        len(prompt),
+        "agent.stream.request endpoint=/agent/solve/stream prompt=%s max_steps=%d",
+        prompt,
         max_steps,
     )
 
@@ -1076,3 +1338,46 @@ async def agent_solve_stream(req: Request):
         "Content-Type": "text/event-stream",
     }
     return StreamingResponse(_gen(), headers=headers)
+
+
+"""
+═══════════════════════════════════════════════════════════════════════════════
+ADVISOR - ENDPOINTS
+═══════════════════════════════════════════════════════════════════════════════
+"""
+
+
+@app.post("/advisor/suggest")
+async def advisor_suggest(body: AdvisorRequest):
+    """
+    Advisor endpoint returning structured adjustment suggestions.
+
+    This endpoint shares the same local model as /agent/solve but uses a
+    narrower system profile and schema-constrained JSON output tailored
+    for anomaly handling and automation.
+    """
+    t0 = time.perf_counter()
+    code_label = "200"
+
+    try:
+        result_obj = await _advisor_suggest_one(body)
+        suggestions = result_obj.get("suggestions") or []
+        count = len(suggestions) if isinstance(suggestions, list) else 0
+        log.info(
+            "advisor.suggest.response equipment_id=%s anomaly_type=%s suggestions=%d",
+            body.equipment_id,
+            body.anomaly_type,
+            count,
+        )
+        return JSONResponse({"ok": True, "result": result_obj})
+    except Exception as e:
+        code_label = "400"
+        log.error(
+            "advisor.suggest.error message=%s",
+            str(e),
+            exc_info=True,
+        )
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+    finally:
+        LATENCY.labels("/advisor/suggest", "POST").observe(time.perf_counter() - t0)
+        REQ_COUNTER.labels("/advisor/suggest", "POST", code_label).inc()

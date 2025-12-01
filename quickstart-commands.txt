@@ -128,6 +128,12 @@ docker compose -f compose.yml run --rm --no-deps insight \
     --seq-len 60 \
     --quantile 0.995
 
+Evaluation (inside insight)
+docker compose -f compose.yml run --rm --no-deps insight \
+  python -m training.eval_hist \
+    --csv data/hist.csv \
+    --machines 1 2 3
+
 Common Port/Bind Issues
 # Show host listeners to diagnose conflicts (PowerShell)
 # netstat -ano | findstr :3306

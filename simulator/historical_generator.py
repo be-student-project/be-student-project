@@ -101,6 +101,12 @@ def main():
         default=os.getenv("HIST_LOGFILE", "sim_history.csv"),
         help="CSV file path for historical data",
     )
+    parser.add_argument(
+        "--scenario-rate-per-hour",
+        type=float,
+        default=float(os.getenv("HIST_SCENARIO_RATE_PER_HOUR", "2.0")),
+        help="Approximate anomaly scenarios per hour and machine",
+    )
 
     args = parser.parse_args()
 
@@ -110,13 +116,20 @@ def main():
     logfile = args.logfile
 
     server, machines = create_offline_server(num_machines)
+
+    scenario_rate = float(args.scenario_rate_per_hour)
+    for m in machines:
+        m.scenario_base_rate_per_hour = scenario_rate
+        m.scenario_prob_per_sec = scenario_rate / 3600.0
+
     logger = DataLogger(logfile, machines)
 
     try:
         server.start()
         print(
             f"Offline historical generation started: machines={num_machines}, "
-            f"interval={interval}, steps={steps}, logfile={logfile}"
+            f"interval={interval}, steps={steps}, logfile={logfile}, "
+            f"scenario_rate_per_hour={scenario_rate}"
         )
 
         sim_time_s = 0.0

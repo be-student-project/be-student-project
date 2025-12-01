@@ -2,6 +2,7 @@ import argparse
 import logging
 import sys
 import time
+import os
 
 from opcua import Server
 
@@ -54,6 +55,10 @@ def create_server(
         m_node = machines_folder.add_object(idx, f"Machine{i}")
         sim = MachineSimulator(m_node, idx, name=f"Machine{i}")
         machine_sims.append(sim)
+
+    if os.getenv("SIM_AUTO_RUN", "1").lower() in ("1", "true", "yes", "on"):
+        for m in machine_sims:
+            m.machine_running.set_value(True)
 
     return server, machine_sims, idx
 
