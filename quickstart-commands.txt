@@ -10,6 +10,9 @@ docker compose -f compose.yml up -d --build
 # Simulator only (OPC UA server)
 docker compose -f compose.sim.yml up -d --build opc-sim
 
+# Historical data generator (generate training data CSV)
+docker compose -f compose.gen.history.yml up -d --build
+
 Down & Reset
 # Stop core stack
 docker compose -f compose.yml down
@@ -130,7 +133,7 @@ docker compose -f compose.yml run --rm --no-deps insight \
 
 docker compose -f compose.yml run --rm --no-deps insight \
   python -m training.train \
-    --csv data/hist.csv \
+    --csv data/hist_with_anoms.csv \
     --machines 1 2 3 \
     --epochs 8 \
     --seq-len 60 \
@@ -139,11 +142,10 @@ docker compose -f compose.yml run --rm --no-deps insight \
     --layers 1 \
     --quantile 0.98
 
-
 Evaluation (inside insight)
 docker compose -f compose.yml run --rm --no-deps insight \
   python -m training.eval_hist \
-    --csv data/hist_with_anomalies.csv \
+    --csv data/hist_with_anoms.csv \
     --machines 1 2 3
 
 Common Port/Bind Issues
