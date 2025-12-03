@@ -12,16 +12,14 @@ from __future__ import annotations
 
 import os
 import time
-from datetime import datetime, timedelta
-from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import create_engine, select, text
+from scipy.io.arff import MetaData
+from sqlalchemy import create_engine, select, text, Text, Column, Table, Integer, Boolean, inspect, Double, String
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.engine import URL
 from sqlalchemy.engine.url import make_url
-
-from .entity import mock_sensors_tables
+from sqlalchemy.types import TypeEngine
 
 
 def _env(key: str, default: str) -> str:
@@ -83,40 +81,12 @@ def _auth_plugin() -> str:
     return v or "caching_sha2_password"
 
 
-# 'fault' is not an execution error, it's a type of information context
-class LogType(Enum):
-    """
-    Enum for LLM logging types used in database operations.
-    """
-    FAULT = "FAULT"
-    RESPONSE = "RESPONSE"
-
-    # probably not needed
-#    @classmethod
-#    def from_string(cls, value: str) -> 'LogType':
-#        """
-#        Convert string to LogType, raising ValueError if invalid
-#        """
-#        for log_type in cls:
-#            if log_type.value == value:
-#                return log_type
-#        raise ValueError(f"Invalid log type: {value}")
-
-
 DB_POOL_RECYCLE = int(_env("DB_POOL_RECYCLE", "3600"))
 ADMIN_URL = _build_admin_url()
 LLM_URL = _build_llm_url(ADMIN_URL)
 
 ENGINE = create_engine(ADMIN_URL, pool_pre_ping=True, pool_recycle=DB_POOL_RECYCLE)
 LLM_ENGINE = create_engine(LLM_URL, pool_pre_ping=True, pool_recycle=DB_POOL_RECYCLE)
-
-DATE_FORMAT = "%Y-%m-%d %H:%M:%S%z"
-TIMESTAMP_MIN = datetime.strptime("1970-01-02 00:00:01+00:00", DATE_FORMAT)
-TIMESTAMP_MAX = datetime.strptime("2038-01-18 03:14:07+00:00", DATE_FORMAT)
-
-sensors = mock_sensors_tables.MockSensors
-readings = mock_sensors_tables.MockSensorReadings
-
 
 def _rows(rows: Any) -> List[Dict[str, Any]]:
     """
@@ -198,28 +168,6 @@ def ensure_llm_user_with_retry(timeout: float = 180.0, interval: float = 2.0) ->
         raise last
 
 
-# TODO: need to add some form of persistence, such as a session id, from the server
-def initialize_llm_logging_table() -> None:
-    """
-    Create llm_logging table with ENUM values dynamically built from LogType enum.
-    """
-    enum_values = "'" + "', '".join([t.value for t in LogType]) + "'"
-    with ENGINE.begin() as conn:
-        conn.execute(text(
-            f"CREATE TABLE IF NOT EXISTS llm_logging ("
-            f"id INT AUTO_INCREMENT, type ENUM({enum_values}),"
-            f" message TEXT, time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(id))"))
-
-
-def insert_llm_log(log_type: LogType, msg: str) -> None:
-    """
-    Insert a log entry with the specified type and message.
-    """
-    with ENGINE.begin() as conn:
-        # raw table creation and reference is the only modular approach
-        conn.execute(text("INSERT INTO llm_logging (type, message) VALUES (:type, :msg)"), {"type": log_type.value, "msg": msg})
-
-
 def get_database_schema_tables() -> List[Dict[str, Any]]:
     """
     Introspect tables and columns visible to the read-only engine.
@@ -293,106 +241,34 @@ def ping_llm() -> Tuple[bool, str]:
         return False, str(e)
 
 
-def get_all_sensors() -> List[Dict[str, Any]]:
+SQL_NUMBER_TYPE_MAPPING : Dict[type, TypeEngine] = {
+    int: Integer,
+    float: Double,
+    bool: Boolean,
+    str: String(255) # adjust if longer strings are added to the simulation. cannot have Text for PK
+}
+
+def add_machine_table(name: str, columns_schema: Dict[str, type]) -> bool:
     """
-    Return all sensor rows using the admin engine.
+    SQLAlchemy ORM-integrated dynamic creation of tables per machine (1 machine per sensor).
+
+    BEWARE: The first key is always PK. Additionally, if a given type is unknown, it defaults to Text.
     """
-    with ENGINE.connect() as conn:
-        rows = conn.execute(select(sensors)).mappings().all()
-    return _rows(rows)
+    if inspect(ENGINE).has_table(name):
+        return False
 
+    metadata = MetaData()
+    columns = []
+    first_column = True
 
-def get_sensor(sensor_id: int) -> Dict[str, Any]:
-    """
-    Return a single sensor by id using the admin engine.
-    """
-    with ENGINE.connect() as conn:
-        row = conn.execute(select(sensors).where(sensors.id == sensor_id)).mappings().one()
-    return dict(row)
+    for k, v in columns_schema.items():
+        sql_type = SQL_NUMBER_TYPE_MAPPING.get(v, Text)
 
+        if first_column:
+            columns.append(Column(k, sql_type, primary_key=True))
+            first_column = False
+        else:
+            columns.append(Column(k, sql_type))
 
-def _parse_date(s: str) -> Optional[datetime]:
-    """
-    Parse a timestamp in DATE_FORMAT or return None.
-    """
-    try:
-        return datetime.strptime(s, DATE_FORMAT)
-    except Exception:
-        return None
-
-
-def _in_range(dt: datetime) -> bool:
-    """
-    Validate the timestamp is within supported bounds.
-    """
-    return not (dt < TIMESTAMP_MIN or dt > TIMESTAMP_MAX)
-
-
-def get_sensor_readings(sensor_id: int, start_date_str: str, end_date_str: str) -> List[Dict[str, Any]] | None:
-    """
-    Retrieve sensor readings for a sensor id within an optional time interval.
-    If inputs are missing or invalid, defaults expand to the supported range.
-    Offsets are normalized to preserve relative local offsets when applicable.
-    """
-    start = _parse_date(start_date_str)
-    end = _parse_date(end_date_str)
-    stz = start.utcoffset() if start else None
-    etz = end.utcoffset() if end else None
-    tz_out: Optional[timedelta] = None
-
-    s_bad = start is None or not _in_range(start)
-    e_bad = end is None or not _in_range(end)
-
-    if stz != etz:
-        return None
-    if s_bad and e_bad:
-        start = TIMESTAMP_MIN
-        end = TIMESTAMP_MAX
-    elif e_bad:
-        end = TIMESTAMP_MAX
-        tz_out = stz
-    elif s_bad:
-        start = TIMESTAMP_MIN
-        tz_out = etz
-    else:
-        tz_out = stz
-
-    if start > end:
-        end = TIMESTAMP_MAX
-
-    with ENGINE.connect() as conn:
-        rows = (
-            conn.execute(
-                select(readings)
-                .join_from(readings, sensors)
-                .where(sensors.id == sensor_id)
-                .where(readings.date >= start)
-                .where(readings.date <= end)
-            )
-            .mappings()
-            .all()
-        )
-
-    data = _rows(rows)
-
-    def _to_iso(dt: datetime) -> str:
-        try:
-            if dt.tzinfo is None:
-                return dt.isoformat() + "+00:00"
-            return dt.isoformat()
-        except Exception:
-            return str(dt)
-
-    if tz_out:
-        offset = tz_out - datetime.now().astimezone().utcoffset()
-        for r in data:
-            d = r.get("date")
-            if isinstance(d, datetime):
-                r["date"] = _to_iso(d + offset)
-    else:
-        for r in data:
-            d = r.get("date")
-            if isinstance(d, datetime):
-                r["date"] = _to_iso(d)
-
-    return data
+    Table(name, metadata, *columns).metadata.create_all(ENGINE)
+    return True
