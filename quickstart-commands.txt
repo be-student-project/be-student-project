@@ -122,16 +122,28 @@ docker compose -f compose.yml run --rm insight \
 Updated training command
 docker compose -f compose.yml run --rm --no-deps insight \
   python -m training.train \
-    --csv data/hist.csv \
+    --csv data/hist_with_anomalies.csv \
     --machines 1 2 3 \
     --epochs 8 \
     --seq-len 60 \
     --quantile 0.995
 
+docker compose -f compose.yml run --rm --no-deps insight \
+  python -m training.train \
+    --csv data/hist.csv \
+    --machines 1 2 3 \
+    --epochs 8 \
+    --seq-len 60 \
+    --hidden 32 \
+    --latent 8 \
+    --layers 1 \
+    --quantile 0.98
+
+
 Evaluation (inside insight)
 docker compose -f compose.yml run --rm --no-deps insight \
   python -m training.eval_hist \
-    --csv data/hist.csv \
+    --csv data/hist_with_anomalies.csv \
     --machines 1 2 3
 
 Common Port/Bind Issues
