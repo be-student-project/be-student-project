@@ -1,8 +1,8 @@
 services:
   mcp:
     build:
-      context: ./mcp-server/app
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: mcp-server/app/Dockerfile
       target: base
     container_name: mcp_server
     environment:

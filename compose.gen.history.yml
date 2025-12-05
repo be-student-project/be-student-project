@@ -1,8 +1,8 @@
 services:
   history-gen:
     build:
-      context: ./simulator
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: simulator/Dockerfile
     container_name: opc_history_gen
 
     environment:

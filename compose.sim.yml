@@ -2,8 +2,8 @@ services:
   opc-sim:
     env_file: "sim.env"
     build:
-      context: ./simulator
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: simulator/Dockerfile
     environment:
       EQUIP: ${EQUIP:-3}
       INTERVAL: ${INTERVAL:-1.0}

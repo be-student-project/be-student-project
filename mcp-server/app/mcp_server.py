@@ -53,6 +53,8 @@ import database.database_manager as dbm
 from mcp_tools import TOOLS, validate_args
 from config.load_perf import load_performance_profile
 
+from recorder import start_background_recorder, stop_background_recorder
+
 """
 ═══════════════════════════════════════════════════════════════════════════════
 CONFIGURATION
@@ -123,12 +125,19 @@ async def lifespan(app: FastAPI):
     be answered without incurring long initialization latency.
     """
     dbm.ensure_llm_user_with_retry(timeout=180.0, interval=2.0)
+    try:
+        start_background_recorder()
+        log.info("recorder.started")
+    except Exception as e:
+        log.error("recorder.start_failed error=%s", str(e))
+
     if AGENT_WARMUP_ENABLED:
         try:
             await _agent_warmup()
         except Exception as e:
             log.error("agent.warmup.unhandled_error message=%s", str(e), exc_info=True)
     yield
+    stop_background_recorder()
 
 
 app = FastAPI(lifespan=lifespan)

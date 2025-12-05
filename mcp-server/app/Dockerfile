@@ -18,11 +18,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN adduser --uid 10001 --disabled-password --gecos "" app
 
-COPY requirements.txt /requirements.txt
+COPY mcp-server/app/requirements.txt /requirements.txt
 RUN pip install --no-cache-dir -r /requirements.txt && rm -f /requirements.txt
 
 WORKDIR /app
-COPY . /app
+COPY mcp-server/app/ /app/
+COPY shared/machine_config.json /app/
 
 USER 10001:10001
 ENV MPLCONFIGDIR=/tmp

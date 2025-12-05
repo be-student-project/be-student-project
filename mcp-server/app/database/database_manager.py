@@ -13,8 +13,9 @@ from __future__ import annotations
 import os
 import time
 from typing import Any, Dict, List, Optional, Tuple
+from datetime import datetime
 
-from sqlalchemy import create_engine, insert, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData
+from sqlalchemy import create_engine, insert, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData, DateTime
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.engine import URL
 from sqlalchemy.engine.url import make_url
@@ -266,29 +267,33 @@ SQL_NUMBER_TYPE_MAPPING : Dict[type, TypeEngine] = {
     int: Integer,
     float: Double,
     bool: Boolean,
-    str: TruncatingString(255)
+    str: TruncatingString(255),
+    datetime: DateTime(timezone=True)
 }
 
 def _build_table(row_schema: Dict[str, type]) -> List[Column]:
     """
     Build the row schema for a table.
 
-    BEWARE: The first key is always PK. Additionally, if a given type is unknown, it defaults to Text.
+    The table is built with:
+    1. 'id' (Integer, Primary Key, Auto Increment) as the first column.
+    2. Columns defined in row_schema (mapped to SQL types).
+    3. 'created_at' (DateTime) as the last column, with a default of the current timestamp.
     """
-    columns = []
-    first_column = True
+    columns = [Column("id", Integer, primary_key=True, autoincrement=True)]
+
     for k, v in row_schema.items():
-        sql_type = SQL_NUMBER_TYPE_MAPPING.get(v, Text)
-        if first_column:
-            columns.append(Column(k, sql_type, primary_key=True))
-            first_column = False
-        else:
-            columns.append(Column(k, sql_type))
+        columns.append(Column(k, SQL_NUMBER_TYPE_MAPPING.get(v, Text)))
+
+    columns.append(Column("created_at", DateTime, server_default=func.now()))
     return columns
 
 def add_machine_table(name: str, row_schema: Dict[str, type]) -> Tuple[bool, str]:
     """
     SQLAlchemy ORM-integrated dynamic creation of tables per machine (1 machine per sensor).
+
+    If the schema is changed anytime after creation, the tables have to be manually dropped for future row
+    insertions to work.
     """
     if inspect(ENGINE).has_table(name):
         return False, str("Table " + name + " already exists")
@@ -307,7 +312,7 @@ def add_machine_table_row(table_name: str, row_schema: Dict[str, type], batched_
     Adds rows to a dynamically created table. Must include the machine name which was used for the table name alongside
     a dictionary which exactly matches the original schema in ordering, labeling, and types.
 
-    Needs to rebuild the table the same as in add_machine_table to properly reflect TruncatingString type.
+    Needs to rebuild the table the same as in add_machine_table to properly reflect the TruncatingString type.
     """
     table = Table(table_name, MetaData(), *_build_table(row_schema))
     try:

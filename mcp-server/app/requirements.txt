@@ -8,3 +8,4 @@ python-dotenv==1.2.1
 jsonschema==4.25.1
 mysqlclient==2.2.7
 llama-cpp-python>=0.3.6,<0.4
+opcua==0.98.13
