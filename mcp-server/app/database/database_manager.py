@@ -14,12 +14,11 @@ import os
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from scipy.io.arff import MetaData
-from sqlalchemy import create_engine, select, text, Text, Column, Table, Integer, Boolean, inspect, Double, String
+from sqlalchemy import create_engine, select, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.engine import URL
 from sqlalchemy.engine.url import make_url
-from sqlalchemy.types import TypeEngine
+from sqlalchemy.types import TypeEngine, TypeDecorator
 
 
 def _env(key: str, default: str) -> str:
@@ -168,30 +167,6 @@ def ensure_llm_user_with_retry(timeout: float = 180.0, interval: float = 2.0) ->
         raise last
 
 
-def get_database_schema_tables() -> List[Dict[str, Any]]:
-    """
-    Introspect tables and columns visible to the read-only engine.
-    Returns a flat list of dicts with schema, table, column, type, nullable, default.
-    """
-    insp = sa_inspect(LLM_ENGINE)
-    out: List[Dict[str, Any]] = []
-    schemas = [os.getenv("DB_SCHEMA")] if os.getenv("DB_SCHEMA") else [None]
-    for schema in schemas:
-        for t in insp.get_table_names(schema=schema):
-            for col in insp.get_columns(t, schema=schema):
-                out.append(
-                    {
-                        "schema": schema or "",
-                        "table": t,
-                        "column": col.get("name"),
-                        "type": str(col.get("type")),
-                        "nullable": bool(col.get("nullable")),
-                        "default": col.get("default"),
-                    }
-                )
-    return out
-
-
 def _inject_max_exec_hint(query: str, ms: int) -> str:
     """
     Inject a MAX_EXECUTION_TIME optimizer hint into a SELECT statement.
@@ -216,17 +191,7 @@ def _reject_dangerous_sql(q: str) -> None:
         raise ValueError("Query contains forbidden constructs")
 
 
-def llm_select_query(query: str, max_ms: int = 5000) -> List[Dict[str, Any]]:
-    """
-    Execute a bounded, read-only SELECT query through the LLM engine.
-    A MAX_EXECUTION_TIME hint is injected to help avoid long-running scans.
-    """
-    q = query or ""
-    _reject_dangerous_sql(q)
-    hinted = _inject_max_exec_hint(q, max_ms)
-    with LLM_ENGINE.connect() as conn:
-        rows = conn.execute(text(hinted)).mappings().all()
-    return _rows(rows)
+
 
 
 def ping_llm() -> Tuple[bool, str]:
@@ -240,12 +205,71 @@ def ping_llm() -> Tuple[bool, str]:
     except Exception as e:
         return False, str(e)
 
+"""
+---------- LLM QUERY SECTION ----------
+"""
+
+def get_database_schema_tables() -> List[Dict[str, Any]]:
+    """
+    Introspect tables and columns visible to the read-only engine.
+    Returns a flat list of dicts with schema, table, column, type, nullable, default.
+    """
+    insp = sa_inspect(LLM_ENGINE)
+    out: List[Dict[str, Any]] = []
+    schemas = [os.getenv("DB_SCHEMA")] if os.getenv("DB_SCHEMA") else [None]
+    for schema in schemas:
+        for t in insp.get_table_names(schema=schema):
+            for col in insp.get_columns(t, schema=schema):
+                out.append(
+                    {
+                        "schema": schema or "",
+                        "table": t,
+                        "column": col.get("name"),
+                        "type": str(col.get("type")),
+                        "nullable": bool(col.get("nullable")),
+                        "default": col.get("default"),
+                    }
+                )
+    return out
+
+def llm_select_query(query: str, max_ms: int = 5000) -> List[Dict[str, Any]]:
+    """
+    Execute a bounded, read-only SELECT query through the LLM engine.
+    A MAX_EXECUTION_TIME hint is injected to help avoid long-running scans.
+    """
+    q = query or ""
+    _reject_dangerous_sql(q)
+    hinted = _inject_max_exec_hint(q, max_ms)
+    with LLM_ENGINE.connect() as conn:
+        rows = conn.execute(text(hinted)).mappings().all()
+    return _rows(rows)
+
+"""
+---------- TABLE CREATION SECTION ----------
+"""
+
+class TruncatingString(TypeDecorator):
+    """
+    A custom type that automatically truncates data to the specified length
+    before inserting into the database to prevent 'Data too long' errors.
+    """
+    impl = String
+    cache_ok = True
+
+    def __init__(self, length=255, **kwargs):
+        self.length = length
+        super().__init__(length, **kwargs)
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and len(value) > self.length:
+            return value[:self.length]  # Cut it off!
+        return value
 
 SQL_NUMBER_TYPE_MAPPING : Dict[type, TypeEngine] = {
     int: Integer,
     float: Double,
     bool: Boolean,
-    str: String(255) # adjust if longer strings are added to the simulation. cannot have Text for PK
+    str: TruncatingString(255)
 }
 
 def add_machine_table(name: str, columns_schema: Dict[str, type]) -> bool:
