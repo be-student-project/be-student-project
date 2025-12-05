@@ -26,15 +26,19 @@ class ProductionState(Enum):
 class MachineSimulator:
     """
     Simulates a converting/rewinding machine and exposes its process variables
-    as OPC UA nodes mounted under a given MachineN object.
+    as OPC UA nodes mounted under a given machine object.
 
     All variables are created with deterministic string NodeIds of the form:
 
-        MachineN.<Group>.<TagName>
+        <MachineName>.<Group>.<TagName>
 
     where:
-      - N is the machine index (Machine1, Machine2, ...)
-      - Group is one of: Production, Axes, Winding, Sensors, Recipe, Alarms, System
+      - MachineName is the logical machine name, typically "Machine1",
+        "Machine2", and so on. The same name should be used both when
+        creating the OPC UA object in the server and when constructing
+        the MachineSimulator instance.
+      - Group is one of: Production, Axes, Winding, Sensors, Recipe, Alarms,
+        System, Anomalies, Advisor.
       - TagName is the short tag name as used in the documentation.
 
     The simulator also exposes two additional groups:
@@ -42,12 +46,22 @@ class MachineSimulator:
       - Anomalies: ground-truth information about currently active anomaly
         scenarios (type, affected tag, severity, description, error code).
       - Advisor: a generic mailbox that can be written by external services
-        (such as an LSTM-based anomaly advisor) to propose parameter changes.
-        When the operator accepts a suggestion via Advisor.AcceptCommand, the
-        simulator applies the change to the underlying process tag.
+        (such as an LSTM-based anomaly advisor) to propose parameter changes
+        and provide structured operator guidance. When the operator accepts a
+        suggestion via Advisor.AcceptCommand, the simulator applies the change
+        to the underlying process tag.
     """
 
     def __init__(self, machine_node, ns_idx: int, name: str = "Machine1"):
+        """
+        Initialize all OPC UA nodes for a single machine instance.
+
+        The machine_node parameter is the already created OPC UA object that
+        represents this machine in the address space. Typical usage is that
+        the server creates objects named "Machine1", "Machine2", and so on,
+        and passes both the object and the matching name into this constructor
+        so that browse names and NodeIds stay aligned.
+        """
         self.name = name
         self.ns_idx = ns_idx
         self.machine_node = machine_node
@@ -212,47 +226,49 @@ class MachineSimulator:
 
         advisor = machine_node.add_object(ns_idx, "Advisor")
 
-        self.adv_available = advisor.add_variable(
-            ns_idx,
-            "SuggestionAvailable",
-            ua.Variant(False, ua.VariantType.Boolean),
+        self.adv_available = add_var(
+            advisor, "Advisor", "SuggestionAvailable", False, ua.VariantType.Boolean
         )
-        self.adv_available.set_writable()
+        self.adv_target = add_var(
+            advisor, "Advisor", "TargetTag", "", ua.VariantType.String
+        )
+        self.adv_target_id = add_var(
+            advisor, "Advisor", "TargetID", 0, ua.VariantType.Int16
+        )
+        self.adv_val = add_var(
+            advisor, "Advisor", "SuggestedValue", 0.0, ua.VariantType.Double
+        )
+        self.adv_msg = add_var(
+            advisor, "Advisor", "SuggestionMessage", "", ua.VariantType.String
+        )
+        self.adv_accept = add_var(
+            advisor, "Advisor", "AcceptCommand", False, ua.VariantType.Boolean
+        )
 
-        self.adv_target = advisor.add_variable(
-            ns_idx,
-            "TargetTag",
-            ua.Variant("", ua.VariantType.String),
+        self.adv_title = add_var(
+            advisor, "Advisor", "SuggestionTitle", "", ua.VariantType.String
         )
-        self.adv_target.set_writable()
-
-        self.adv_target_id = advisor.add_variable(
-            ns_idx,
-            "TargetID",
-            ua.Variant(0, ua.VariantType.Int16),
+        self.adv_summary = add_var(
+            advisor, "Advisor", "SuggestionSummary", "", ua.VariantType.String
         )
-        self.adv_target_id.set_writable()
-
-        self.adv_val = advisor.add_variable(
-            ns_idx,
-            "SuggestedValue",
-            ua.Variant(0.0, ua.VariantType.Double),
+        self.adv_severity = add_var(
+            advisor, "Advisor", "SuggestionSeverity", "", ua.VariantType.String
         )
-        self.adv_val.set_writable()
-
-        self.adv_msg = advisor.add_variable(
-            ns_idx,
-            "SuggestionMessage",
-            ua.Variant("", ua.VariantType.String),
+        self.adv_action_count = add_var(
+            advisor, "Advisor", "SuggestionActionCount", 0, ua.VariantType.Int16
         )
-        self.adv_msg.set_writable()
-
-        self.adv_accept = advisor.add_variable(
-            ns_idx,
-            "AcceptCommand",
-            ua.Variant(False, ua.VariantType.Boolean),
+        self.adv_action1 = add_var(
+            advisor, "Advisor", "SuggestionAction1", "", ua.VariantType.String
         )
-        self.adv_accept.set_writable()
+        self.adv_action2 = add_var(
+            advisor, "Advisor", "SuggestionAction2", "", ua.VariantType.String
+        )
+        self.adv_action3 = add_var(
+            advisor, "Advisor", "SuggestionAction3", "", ua.VariantType.String
+        )
+        self.adv_last_updated = add_var(
+            advisor, "Advisor", "SuggestionLastUpdated", "", ua.VariantType.String
+        )
 
         self.tag_registry = {
             "WaitOffset": {"node": self.wait_offset, "id": 10},
@@ -290,7 +306,7 @@ class MachineSimulator:
         self.missing_marks_threshold = 80
 
         self.current_anomaly_label: str = "normal"
-
+        #keep these comments and doubles, I frequently swap between them for realistic intervals and increased frequency for testing
         self._active_scenario: Optional[str] = None
         self._scenario_time_left: float = 0.0
         #self.scenario_base_rate_per_hour = 0.5
@@ -316,6 +332,8 @@ class MachineSimulator:
         self.error_reason: Optional[str] = None
         self._last_running_cmd: Optional[bool] = None
         self._last_state: Optional[ProductionState] = None
+
+
 
     def _read_control_values(self) -> bool:
         """
