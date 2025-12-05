@@ -14,7 +14,7 @@ import os
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import create_engine, select, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData
+from sqlalchemy import create_engine, insert, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.engine import URL
 from sqlalchemy.engine.url import make_url
@@ -191,9 +191,6 @@ def _reject_dangerous_sql(q: str) -> None:
         raise ValueError("Query contains forbidden constructs")
 
 
-
-
-
 def ping_llm() -> Tuple[bool, str]:
     """
     Health probe for the read-only engine.
@@ -245,7 +242,7 @@ def llm_select_query(query: str, max_ms: int = 5000) -> List[Dict[str, Any]]:
     return _rows(rows)
 
 """
----------- TABLE CREATION SECTION ----------
+---------- DYNAMIC MACHINE TABLE SECTION ----------
 """
 
 class TruncatingString(TypeDecorator):
@@ -262,7 +259,7 @@ class TruncatingString(TypeDecorator):
 
     def process_bind_param(self, value, dialect):
         if value is not None and len(value) > self.length:
-            return value[:self.length]  # Cut it off!
+            return value[:self.length]
         return value
 
 SQL_NUMBER_TYPE_MAPPING : Dict[type, TypeEngine] = {
@@ -272,27 +269,50 @@ SQL_NUMBER_TYPE_MAPPING : Dict[type, TypeEngine] = {
     str: TruncatingString(255)
 }
 
-def add_machine_table(name: str, columns_schema: Dict[str, type]) -> bool:
+def _build_table(row_schema: Dict[str, type]) -> List[Column]:
     """
-    SQLAlchemy ORM-integrated dynamic creation of tables per machine (1 machine per sensor).
+    Build the row schema for a table.
 
     BEWARE: The first key is always PK. Additionally, if a given type is unknown, it defaults to Text.
     """
-    if inspect(ENGINE).has_table(name):
-        return False
-
-    metadata = MetaData()
     columns = []
     first_column = True
-
-    for k, v in columns_schema.items():
+    for k, v in row_schema.items():
         sql_type = SQL_NUMBER_TYPE_MAPPING.get(v, Text)
-
         if first_column:
             columns.append(Column(k, sql_type, primary_key=True))
             first_column = False
         else:
             columns.append(Column(k, sql_type))
+    return columns
 
-    Table(name, metadata, *columns).metadata.create_all(ENGINE)
-    return True
+def add_machine_table(name: str, row_schema: Dict[str, type]) -> Tuple[bool, str]:
+    """
+    SQLAlchemy ORM-integrated dynamic creation of tables per machine (1 machine per sensor).
+    """
+    if inspect(ENGINE).has_table(name):
+        return False, str("Table " + name + " already exists")
+
+    columns = _build_table(row_schema)
+    metadata = MetaData()
+    try:
+        Table(name, metadata, *columns).metadata.create_all(ENGINE)
+        return True, str("Table " + name + " created")
+    except Exception as e:
+        return False, str(e)
+
+
+def add_machine_table_row(table_name: str, row_schema: Dict[str, type], batched_row_data: List[Dict[str, Any]]) -> Tuple[bool, str]:
+    """
+    Adds rows to a dynamically created table. Must include the machine name which was used for the table name alongside
+    a dictionary which exactly matches the original schema in ordering, labeling, and types.
+
+    Needs to rebuild the table the same as in add_machine_table to properly reflect TruncatingString type.
+    """
+    table = Table(table_name, MetaData(), *_build_table(row_schema))
+    try:
+        with ENGINE.begin() as conn:
+            conn.execute(insert(table), batched_row_data)
+        return True, str(str(len(batched_row_data)) + " row(s) added to " + table_name)
+    except Exception as e:
+        return False, str(e)
