@@ -15,6 +15,9 @@ MACHINES = os.getenv("OPCUA_EQUIPMENT", "Machine1,Machine2,Machine3").split(",")
 NAMESPACE_URI = "http://beijer/sim"
 CONFIG_FILE = os.path.join(os.path.dirname(__file__), "machine_config.json")
 
+BATCH_SIZE = int(os.getenv("DB_BATCH_SIZE", "10"))
+FLUSH_INTERVAL = float(os.getenv("DB_FLUSH_INTERVAL", "5.0"))
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
@@ -23,17 +26,24 @@ log = logging.getLogger("recorder")
 
 
 class MachineRecorder:
-    def __init__(self):
+    def __init__(self) -> None:
         self._stop_event = threading.Event()
         self._thread = None
         self.schema: Dict[str, Any] = {"timestamp": datetime}
         self.tag_map: List[Dict[str, Any]] = []
         self._load_config()
 
-    def _load_config(self):
+        self.buffers: Dict[str, List[Dict[str, Any]]] = {m: [] for m in MACHINES}
+        self.last_flush: Dict[str, float] = {m: time.time() for m in MACHINES}
+
+    def _load_config(self) -> None:
         """
         Load schema and tag mapping from shared JSON.
         """
+        if not os.path.exists(CONFIG_FILE):
+            log.error(f"Config file not found at {CONFIG_FILE}")
+            return
+
         try:
             with open(CONFIG_FILE, "r") as f:
                 config_list = json.load(f)
@@ -62,15 +72,32 @@ class MachineRecorder:
             log.error(f"Failed to load machine config: {e}")
             raise
 
-    def get_node(self, client, ns_idx, machine_name, group, tag):
+    def get_node(self, client, ns_idx, machine_name, group, tag) -> Dict[str, Any]:
         node_id_str = f"ns={ns_idx};s={machine_name}.{group}.{tag}"
         return client.get_node(node_id_str)
 
-    def _run(self):
+    def _flush_buffer(self, machine: str) -> None:
+        """
+        Write accumulated rows for a specific machine to the database.
+        """
+        rows = self.buffers[machine]
+        if not rows:
+            return
+
+        ok, msg = add_machine_table_row(machine, self.schema, rows)
+        if ok:
+            log.info(f"Flushed {len(rows)} rows for {machine}")
+        else:
+            log.error(f"Failed to flush {machine}: {msg}")
+
+        self.buffers[machine].clear()
+        self.last_flush[machine] = time.time()
+
+    def _run(self) -> None:
         """
         Main recording loop running in a separate thread.
         """
-        log.info(f"Recorder started. Target: {OPC_URL}")
+        log.info(f"Recorder started. Target: {OPC_URL} | Batch Size: {BATCH_SIZE} | Flush Interval: {FLUSH_INTERVAL}s")
 
         while not self._stop_event.is_set():
             client = Client(OPC_URL)
@@ -78,27 +105,27 @@ class MachineRecorder:
                 client.connect()
                 ns_idx = client.get_namespace_index(NAMESPACE_URI)
 
+
                 machine_nodes = {}
                 for m in MACHINES:
+                    add_machine_table(m, self.schema)
+
                     nodes = []
                     for item in self.tag_map:
                         try:
                             node_obj = self.get_node(client, ns_idx, m, item["group"], item["node"])
                             nodes.append({**item, "obj": node_obj})
                         except Exception as e:
-                            log.error(f"Failed to resolve {m}.{item['node']}: {e}")
-
+                            log.warning(f"Failed to resolve {m}.{item['node']}: {e}")
                     machine_nodes[m] = nodes
-                    add_machine_table(m, self.schema)
 
                 log.info("Connected to OPC UA. Starting data collection...")
 
                 while not self._stop_event.is_set():
-                    start_time = time.time()
+                    loop_start = time.time()
 
                     for m in MACHINES:
                         row = {"timestamp": datetime.now(timezone.utc)}
-
                         for item in machine_nodes[m]:
                             col = item["col"]
                             try:
@@ -107,13 +134,23 @@ class MachineRecorder:
                             except Exception:
                                 row[col] = None
 
-                        add_machine_table_row(m, self.schema, [row])
+                        self.buffers[m].append(row)
 
-                    elapsed = time.time() - start_time
+                        time_since_flush = time.time() - self.last_flush[m]
+                        if len(self.buffers[m]) >= BATCH_SIZE or time_since_flush >= FLUSH_INTERVAL:
+                            self._flush_buffer(m)
+
+                    elapsed = time.time() - loop_start
                     time.sleep(max(0.1, POLL_INTERVAL - elapsed))
 
             except Exception as e:
-                log.error(f"Recorder connection error: {e}")
+                log.error(f"Recorder connection error: {e}. Retrying in 5s...")
+
+                # Attempt to flush any pending data before reconnecting
+                for m in MACHINES:
+                    if self.buffers[m]:
+                        self._flush_buffer(m)
+
                 if not self._stop_event.is_set():
                     time.sleep(5)
             finally:
@@ -123,13 +160,13 @@ class MachineRecorder:
                     pass
         log.info("Recorder thread stopped.")
 
-    def start(self):
+    def start(self) -> None:
         if self._thread is None or not self._thread.is_alive():
             self._stop_event.clear()
             self._thread = threading.Thread(target=self._run, daemon=True, name="RecorderThread")
             self._thread.start()
 
-    def stop(self):
+    def stop(self) -> None:
         self._stop_event.set()
         if self._thread:
             self._thread.join(timeout=2.0)
@@ -138,9 +175,9 @@ class MachineRecorder:
 _recorder = MachineRecorder()
 
 
-def start_background_recorder():
+def start_background_recorder() -> None:
     _recorder.start()
 
 
-def stop_background_recorder():
+def stop_background_recorder() -> None:
     _recorder.stop()

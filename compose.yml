@@ -27,6 +27,10 @@ services:
       AGENT_LOGGING_ENABLED: ${AGENT_LOGGING_ENABLED:-true}
       AGENT_LOG_PATH: ${AGENT_LOG_PATH:-/logs/agent.log}
 
+      OPCUA_ENDPOINT: ${OPCUA_ENDPOINT:-opc.tcp://opc-sim:4840}
+      OPCUA_EQUIPMENT: ${OPCUA_EQUIPMENT:-Machine1,Machine2,Machine3}
+      OPCUA_POLL_INTERVAL: ${OPCUA_POLL_INTERVAL:-1.0}
+
     volumes:
       - ./mcp-server/app:/app
       - ./mcp-server/models:/models:ro
