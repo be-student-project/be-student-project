@@ -11,12 +11,14 @@ from database.database_manager import add_machine_table, add_machine_table_row
 
 OPC_URL = os.getenv("OPCUA_ENDPOINT", "opc.tcp://opc-sim:4840")
 POLL_INTERVAL = float(os.getenv("OPCUA_POLL_INTERVAL", "1.0"))
-MACHINES = os.getenv("OPCUA_EQUIPMENT", "Machine1,Machine2,Machine3").split(",")
+BASE_NAME = os.getenv("OPCUA_EQUIPMENT_NAME", "Machine")
+TRY_COUNT = int(os.getenv("OPCUA_EQUIPMENT_COUNT", "3"))
+MACHINES = [f"{BASE_NAME}{i}" for i in range(1, TRY_COUNT + 1)]
 NAMESPACE_URI = "http://beijer/sim"
 CONFIG_FILE = os.path.join(os.path.dirname(__file__), "machine_config.json")
 
 BATCH_SIZE = int(os.getenv("DB_BATCH_SIZE", "10"))
-FLUSH_INTERVAL = float(os.getenv("DB_FLUSH_INTERVAL", "5.0"))
+FLUSH_INTERVAL = float(os.getenv("DB_FLUSH_INTERVAL", "10.0"))
 
 logging.basicConfig(
     level=logging.INFO,
@@ -29,7 +31,7 @@ class MachineRecorder:
     def __init__(self) -> None:
         self._stop_event = threading.Event()
         self._thread = None
-        self.schema: Dict[str, Any] = {"timestamp": datetime}
+        self.schema: Dict[str, Any] = {"created_at": datetime}
         self.tag_map: List[Dict[str, Any]] = []
         self._load_config()
 
@@ -105,7 +107,6 @@ class MachineRecorder:
                 client.connect()
                 ns_idx = client.get_namespace_index(NAMESPACE_URI)
 
-
                 machine_nodes = {}
                 for m in MACHINES:
                     add_machine_table(m, self.schema)
@@ -125,7 +126,7 @@ class MachineRecorder:
                     loop_start = time.time()
 
                     for m in MACHINES:
-                        row = {"timestamp": datetime.now(timezone.utc)}
+                        row = {"created_at": datetime.now(timezone.utc)}
                         for item in machine_nodes[m]:
                             col = item["col"]
                             try:
@@ -146,7 +147,6 @@ class MachineRecorder:
             except Exception as e:
                 log.error(f"Recorder connection error: {e}. Retrying in 5s...")
 
-                # Attempt to flush any pending data before reconnecting
                 for m in MACHINES:
                     if self.buffers[m]:
                         self._flush_buffer(m)

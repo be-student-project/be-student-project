@@ -5,8 +5,10 @@ services:
       dockerfile: simulator/Dockerfile
     container_name: opc_history_gen
 
+    env_file:
+      - sim.env
+
     environment:
-      HIST_EQUIP: ${HIST_EQUIP:-3}
       HIST_INTERVAL: ${HIST_INTERVAL:-1.0}
       HIST_STEPS: ${HIST_STEPS:-86400}
       HIST_LOGFILE: /data/hist_with_anoms.csv

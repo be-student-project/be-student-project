@@ -5,19 +5,14 @@ services:
       dockerfile: mcp-server/app/Dockerfile
       target: base
     container_name: mcp_server
+    env_file:
+      - .env
+      - sim.env
     environment:
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
 
       PROFILE: auto
 
-      DB_HOST: ${MCP_DB_HOST:-db}
-      DB_PORT: ${MCP_DB_PORT:-3306}
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PSW: ${DB_PSW}
-      DB_DRV: ${DB_DRV}
-      DB_LLM_USER: ${DB_LLM_USER}
-      DB_LLM_PSW: ${DB_LLM_PSW}
       DB_LLM_AUTH_PLUGIN: ${DB_LLM_AUTH_PLUGIN:-caching_sha2_password}
 
       MCP_TRACE: "1"
@@ -27,14 +22,11 @@ services:
       AGENT_LOGGING_ENABLED: ${AGENT_LOGGING_ENABLED:-true}
       AGENT_LOG_PATH: ${AGENT_LOG_PATH:-/logs/agent.log}
 
-      OPCUA_ENDPOINT: ${OPCUA_ENDPOINT:-opc.tcp://opc-sim:4840}
-      OPCUA_EQUIPMENT: ${OPCUA_EQUIPMENT:-Machine1,Machine2,Machine3}
-      OPCUA_POLL_INTERVAL: ${OPCUA_POLL_INTERVAL:-1.0}
-
     volumes:
       - ./mcp-server/app:/app
       - ./mcp-server/models:/models:ro
       - ./logs/mcp:/logs
+      - ./shared/machine_config.json:/app/machine_config.json
     ports:
       - "8090:8090"
     depends_on:
@@ -63,11 +55,9 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PSW}
       MYSQL_DATABASE: ${DB_NAME}
-      DB_LLM_USER: ${DB_LLM_USER}
-      DB_LLM_PSW: ${DB_LLM_PSW}
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro
+      #- ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro # currently no scripts are used at initialization
     ports:
       - "${DB_BIND_PORT:-8082}:3306"
     healthcheck:
@@ -91,15 +81,12 @@ services:
     build:
       context: ./insight-backend
       dockerfile: Dockerfile
+    env_file:
+      - sim.env
     environment:
       EXPLAIN_PROVIDER: ${EXPLAIN_PROVIDER:-mcp}
       MCP_BASE_URL: ${MCP_BASE_URL:-http://mcp:8090}
       MCP_MODEL: ${MCP_MODEL:-/models/Qwen3-8B-Q4_K_M.gguf}
-
-      OPCUA_ENDPOINT: ${OPCUA_ENDPOINT:-opc.tcp://opc-sim:4840/freeopcua/server/}
-      OPCUA_NS_INDEX: ${OPCUA_NS_INDEX:-2}
-      OPCUA_EQUIPMENT: ${OPCUA_EQUIPMENT:-Machine1,Machine2,Machine3}
-      OPCUA_POLL_INTERVAL: ${OPCUA_POLL_INTERVAL:-1.0}
 
       MODEL_FEATURES: ${MODEL_FEATURES:-MachineRunning,AxisMaster,BagCount,Web1,Web2,DiffBetwLanes,AxisInfeedNip,AxisSeparationNip,AxisWindingBelt,OnRollPosMM,OnRollPosMMs,ChuckSpeedRPM,ChuckSpeedMMs,MissingRegMarks,IonizationStatus,AlarmsActive,AlarmsUnacknowledged}
 

@@ -15,7 +15,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 from datetime import datetime
 
-from sqlalchemy import create_engine, insert, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData, DateTime
+from sqlalchemy import create_engine, insert, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData, DateTime, func
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.engine import URL
 from sqlalchemy.engine.url import make_url
@@ -277,15 +277,14 @@ def _build_table(row_schema: Dict[str, type]) -> List[Column]:
 
     The table is built with:
     1. 'id' (Integer, Primary Key, Auto Increment) as the first column.
-    2. Columns defined in row_schema (mapped to SQL types).
-    3. 'created_at' (DateTime) as the last column, with a default of the current timestamp.
+    2. 'created_at' (DateTime) as the second, taken from recorder.py when the row was initially received.
+    3. Columns defined in row_schema (mapped to SQL types).
     """
     columns = [Column("id", Integer, primary_key=True, autoincrement=True)]
 
     for k, v in row_schema.items():
         columns.append(Column(k, SQL_NUMBER_TYPE_MAPPING.get(v, Text)))
 
-    columns.append(Column("created_at", DateTime, server_default=func.now()))
     return columns
 
 def add_machine_table(name: str, row_schema: Dict[str, type]) -> Tuple[bool, str]:

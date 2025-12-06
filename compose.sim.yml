@@ -5,12 +5,10 @@ services:
       context: .
       dockerfile: simulator/Dockerfile
     environment:
-      EQUIP: ${EQUIP:-3}
-      INTERVAL: ${INTERVAL:-1.0}
       SIM_AUTO_RUN: ${SIM_AUTO_RUN:-true}
     ports:
       - "4840:4840"
-    command: ["python","main.py","--equip","${EQUIP:-3}","--interval","${INTERVAL:-1.0}"]
+    command: ["python","main.py"]
     networks: [iotmesh]
 
 networks:

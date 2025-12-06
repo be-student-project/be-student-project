@@ -71,6 +71,9 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
 
+# reduce log spam from opcua
+logging.getLogger("opcua").setLevel(logging.WARNING)
+
 log = logging.getLogger("mcp.agent")
 
 TRACE_ENABLED = os.getenv("MCP_TRACE", "1") != "0"
