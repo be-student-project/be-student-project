@@ -106,8 +106,14 @@ services:
       ADVISOR_SCORE_MARGIN: "0.05"
       INSIGHT_ADVISOR_TIMEOUT_SEC: "600"
       ADVISOR_COOLDOWN_SEC: "120"
-      ADVISOR_CONTROL_TAGS: "WaitOffset,TapeLength,AxisMaster,SpeedOffset,SparkSensitivity,PrepareTapeMs,Dual_mode,LayOn,OnRollPosMM,OnRollPosMMs,ChuckSpeedRPM,ChuckSpeedMMs"
-      ADVISOR_AGENT_URL: "http://mcp:8090/agent/solve"
+
+      INSIGHT_ADVISOR_URL: "http://mcp:8090/advisor/suggest"
+
+      DB_HOST: ${MCP_DB_HOST:-db}
+      DB_PORT: ${MCP_DB_PORT:-3306}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PSW: ${DB_PSW}
 
     volumes:
       - ./insight-backend/models:/app/models
