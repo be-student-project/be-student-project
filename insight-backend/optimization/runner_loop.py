@@ -40,6 +40,14 @@ from .suggestions import (
     TAG_REGISTRY,
 )
 
+# Import Bayesian optimizer (optional dependency)
+try:
+    from .bayesian import BayesianOptimizer, BayesianOptimizerConfig, SKOPT_AVAILABLE
+except ImportError:
+    SKOPT_AVAILABLE = False
+    BayesianOptimizer = None  # type: ignore
+    BayesianOptimizerConfig = None  # type: ignore
+
 logger = logging.getLogger("insight.optimization.runner_loop")
 
 # Environment configuration
@@ -47,9 +55,10 @@ OPTIMIZATION_ENABLED = os.getenv("OPTIMIZATION_ENABLED", "on").lower() in ("on",
 OPTIMIZATION_INTERVAL_SEC = float(os.getenv("OPTIMIZATION_INTERVAL_SEC", "60.0"))
 OPTIMIZATION_EPISODE_DURATION_SEC = float(os.getenv("OPTIMIZATION_EPISODE_DURATION_SEC", "30.0"))
 OPTIMIZATION_WARMUP_SEC = float(os.getenv("OPTIMIZATION_WARMUP_SEC", "5.0"))
-OPTIMIZATION_MODE = os.getenv("OPTIMIZATION_MODE", "explore")  # explore, exploit, balanced
+OPTIMIZATION_MODE = os.getenv("OPTIMIZATION_MODE", "bayesian")  # bayesian, explore, exploit, balanced
 OPTIMIZATION_WRITE_SUGGESTIONS = os.getenv("OPTIMIZATION_WRITE_SUGGESTIONS", "on").lower() in ("on", "true", "1")
 OPTIMIZATION_COOLDOWN_SEC = float(os.getenv("OPTIMIZATION_COOLDOWN_SEC", "120.0"))
+OPTIMIZATION_STATE_PATH = os.getenv("OPTIMIZATION_STATE_PATH", "/tmp/bayesian_optimizer_state.pkl")
 
 
 def _parse_endpoint(url: str) -> tuple[str, int]:
@@ -154,6 +163,26 @@ class OptimizationRunner:
             "AxisSeparationNip": (30.0, 80.0),
             "AxisWindingBelt": (30.0, 80.0),
         }
+        
+        # Initialize Bayesian optimizer if available
+        self._bayesian_optimizer: Optional[Any] = None
+        if SKOPT_AVAILABLE and BayesianOptimizer is not None and OPTIMIZATION_MODE == "bayesian":
+            try:
+                config = BayesianOptimizerConfig(  # type: ignore[misc]
+                    acq_func="EI",  # Expected Improvement
+                    n_initial_points=5,  # Random samples before using GP
+                    state_path=OPTIMIZATION_STATE_PATH,
+                )
+                self._bayesian_optimizer = BayesianOptimizer(self._bounds, config)  # type: ignore[misc]
+                logger.info("Bayesian optimizer initialized with %d parameters", len(self._bounds))
+            except Exception as e:
+                logger.warning("Failed to initialize Bayesian optimizer: %s. Falling back to random.", e)
+                self._bayesian_optimizer = None
+        elif OPTIMIZATION_MODE == "bayesian" and not SKOPT_AVAILABLE:
+            logger.warning(
+                "Bayesian optimization requested but scikit-optimize not installed. "
+                "Install with: pip install scikit-optimize"
+            )
 
     @property
     def state(self) -> OptimizationState:
@@ -359,8 +388,19 @@ class OptimizationRunner:
             logger.error("Episode failed: %s", e)
             return
 
-        # Record result
+        # Record result in state
         self._state.add_episode(result)
+
+        # Update Bayesian optimizer with observation
+        if self._bayesian_optimizer is not None:
+            self._bayesian_optimizer.tell_episode(result)
+            
+            # Periodically save state
+            if self._state.episodes_run % 5 == 0:
+                try:
+                    self._bayesian_optimizer.save_state()
+                except Exception as e:
+                    logger.debug("Failed to save optimizer state: %s", e)
 
         logger.info(
             "Episode %d complete: reward=%.3f, throughput=%.1f/min, anomaly=%.3f",
@@ -369,6 +409,16 @@ class OptimizationRunner:
             result.metrics.throughput_per_minute,
             result.metrics.avg_anomaly_score,
         )
+
+        # Log Bayesian optimizer info
+        if self._bayesian_optimizer is not None:
+            best_params, best_reward = self._bayesian_optimizer.get_best()
+            if best_params:
+                logger.info(
+                    "Bayesian optimizer: %d observations, best_reward=%.3f",
+                    self._bayesian_optimizer.n_observations,
+                    best_reward,
+                )
 
         # Generate and write suggestions
         if OPTIMIZATION_WRITE_SUGGESTIONS:
@@ -393,12 +443,24 @@ class OptimizationRunner:
         Generate setpoints for the next episode based on mode.
 
         Modes:
+        - bayesian: Use Gaussian Process with Expected Improvement (default)
         - explore: Random sampling within bounds
         - exploit: Small perturbations around best known
-        - balanced: Mix of both
+        - balanced: Mix of explore and exploit
         """
         mode = OPTIMIZATION_MODE.lower()
 
+        # Use Bayesian optimization if available
+        if mode == "bayesian" and self._bayesian_optimizer is not None:
+            setpoints = self._bayesian_optimizer.ask()
+            logger.debug(
+                "Bayesian optimizer suggests (obs=%d): %s",
+                self._bayesian_optimizer.n_observations,
+                setpoints,
+            )
+            return setpoints
+
+        # Fallback modes
         if self._state.best_setpoints and mode in ("exploit", "balanced"):
             # Start from best known
             base = dict(self._state.best_setpoints)

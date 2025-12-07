@@ -1,9 +1,9 @@
 """
 Optimization package for simulation-based setpoint tuning.
 
-This package provides episode data models, a reward function, and simple
-optimizers that can evaluate different machine setpoints against the
-current simulation and anomaly detection pipeline.
+This package provides episode data models, a reward function, and 
+optimizers (including Bayesian optimization) that can evaluate different 
+machine setpoints against the current simulation and anomaly detection pipeline.
 """
 
 from .models import EpisodeMetrics, EpisodeResult
@@ -21,6 +21,20 @@ from .suggestions import (
     TAG_REGISTRY,
 )
 from .runner_loop import OptimizationRunner
+
+# Bayesian optimization (optional, requires scikit-optimize)
+try:
+    from .bayesian import (
+        BayesianOptimizer,
+        BayesianOptimizerConfig,
+        create_optimizer as create_bayesian_optimizer,
+        SKOPT_AVAILABLE,
+    )
+except ImportError:
+    BayesianOptimizer = None  # type: ignore
+    BayesianOptimizerConfig = None  # type: ignore
+    create_bayesian_optimizer = None  # type: ignore
+    SKOPT_AVAILABLE = False
 
 __all__ = [
     # Data models
@@ -49,4 +63,9 @@ __all__ = [
     "generate_suggestions_llm",
     "format_suggestions_for_hmi",
     "TAG_REGISTRY",
+    # Bayesian optimization
+    "BayesianOptimizer",
+    "BayesianOptimizerConfig",
+    "create_bayesian_optimizer",
+    "SKOPT_AVAILABLE",
 ]
