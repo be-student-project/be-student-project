@@ -9,10 +9,12 @@ and stability metrics, and converting them into a scalar reward.
 from __future__ import annotations
 
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Dict, Callable, Optional, Any
 
 from .models import EpisodeMetrics, EpisodeResult
+from .reward import compute_reward as compute_reward_v2
 
 
 @dataclass
@@ -24,35 +26,26 @@ class RewardConfig:
     ----------
     throughput_weight :
         Positive weight applied to normalized throughput.
-    energy_weight :
-        Negative weight applied to normalized energy per unit. Higher
-        energy_per_unit reduces the reward.
+    anomaly_weight :
+        Negative weight applied to normalized anomaly score.
     scrap_weight :
-        Negative weight applied to scrap rate. Higher scrap_rate reduces
-        the reward.
-    anomaly_mean_weight :
-        Negative weight applied to normalized anomaly_score_mean.
-    anomaly_violation_weight :
-        Negative weight applied to anomaly_violation_fraction, penalizing
-        episodes where the anomaly score spends more time above the
-        anomaly threshold.
+        Negative weight applied to scrap rate.
+    alarm_weight :
+        Negative weight applied to alarm fraction.
+    change_penalty_weight :
+        Negative weight applied to setpoint change penalty.
     throughput_target :
-        Reference throughput used to normalize throughput values. This
-        can be based on current average performance or nameplate capacity.
-    energy_target :
-        Reference energy per unit used to normalize energy_per_unit.
+        Reference throughput used to normalize throughput values.
     anomaly_ref :
-        Reference anomaly score used for normalization. Typically a
-        value near the anomaly threshold used by the detector.
+        Reference anomaly score used for normalization.
     """
 
     throughput_weight: float = 1.0
-    energy_weight: float = 0.3
+    anomaly_weight: float = 1.0
     scrap_weight: float = 2.0
-    anomaly_mean_weight: float = 1.0
-    anomaly_violation_weight: float = 1.0
-    throughput_target: float = 1.0
-    energy_target: float = 1.0
+    alarm_weight: float = 1.5
+    change_penalty_weight: float = 0.5
+    throughput_target: float = 100.0
     anomaly_ref: float = 1.0
 
 
@@ -69,15 +62,10 @@ def _safe_div(num: float, den: float) -> float:
 
 def compute_reward(metrics: EpisodeMetrics, cfg: RewardConfig) -> float:
     """
-    Compute a scalar reward from episode metrics.
+    Compute a scalar reward from episode metrics using RewardConfig.
 
-    The reward is constructed as a weighted sum of normalized terms that
-    reflect production throughput, energy efficiency, scrap, and anomaly
-    behavior. Positive contributions come from throughput; negative
-    contributions come from energy usage, scrap, and anomaly signals.
-
-    The exact weights and reference values should be tuned to the
-    current machine and business objectives.
+    This is a legacy interface. For new code, prefer using
+    reward.compute_reward() with explicit parameters.
 
     Parameters
     ----------
@@ -92,16 +80,15 @@ def compute_reward(metrics: EpisodeMetrics, cfg: RewardConfig) -> float:
         Scalar reward value where larger values indicate better overall
         performance.
     """
-    throughput_term = _safe_div(metrics.throughput, cfg.throughput_target)
-    energy_term = _safe_div(metrics.energy_per_unit, cfg.energy_target)
-    anomaly_mean_term = _safe_div(metrics.anomaly_score_mean, cfg.anomaly_ref)
+    throughput_term = _safe_div(metrics.throughput_per_minute, cfg.throughput_target)
+    anomaly_term = _safe_div(metrics.avg_anomaly_score, cfg.anomaly_ref)
 
     reward = 0.0
     reward += cfg.throughput_weight * throughput_term
-    reward -= cfg.energy_weight * energy_term
-    reward -= cfg.scrap_weight * metrics.scrap_rate
-    reward -= cfg.anomaly_mean_weight * anomaly_mean_term
-    reward -= cfg.anomaly_violation_weight * metrics.anomaly_violation_fraction
+    reward -= cfg.anomaly_weight * anomaly_term
+    reward -= cfg.scrap_weight * metrics.scrap_fraction
+    reward -= cfg.alarm_weight * metrics.alarm_fraction
+    reward -= cfg.change_penalty_weight * metrics.setpoint_change_penalty
     return reward
 
 
@@ -117,13 +104,13 @@ def default_measurement_backend(
     simulator or live system, waiting for the configured duration, and
     returning aggregated metrics computed over that interval.
 
-    The implementation must be provided by the caller based on the
-    available simulator API or database queries. This stub raises
-    NotImplementedError to highlight the integration point.
+    For a real implementation, use backend.OpcuaEpisodeBackend or
+    the async run_episode.run_episode() function instead.
     """
     raise NotImplementedError(
         "default_measurement_backend must be replaced with an implementation "
-        "that talks to the simulator or database to compute EpisodeMetrics."
+        "that talks to the simulator or database to compute EpisodeMetrics. "
+        "Consider using backend.OpcuaEpisodeBackend or run_episode.run_episode()."
     )
 
 
@@ -144,6 +131,9 @@ def run_episode(
     setpoints, wait for episode_duration_s seconds, query relevant
     telemetry and anomaly scores, and return an EpisodeMetrics
     instance summarizing the behavior.
+
+    For async execution with OPC UA integration, consider using
+    run_episode.run_episode() instead.
 
     Parameters
     ----------
@@ -171,6 +161,7 @@ def run_episode(
         EpisodeResult containing the input setpoints, collected
         metrics, and final reward.
     """
+    episode_id = str(uuid.uuid4())[:8]
     start_wall = time.time()
     metrics = measurement_backend(setpoints, episode_duration_s, context)
     elapsed = time.time() - start_wall
@@ -181,4 +172,10 @@ def run_episode(
         metrics.extra = {}
     metrics.extra.setdefault("episode_wall_seconds", elapsed)
 
-    return EpisodeResult(setpoints=setpoints, metrics=metrics, reward=reward)
+    return EpisodeResult(
+        episode_id=episode_id,
+        setpoints=setpoints,
+        metrics=metrics,
+        reward=reward,
+        raw_trace=None,
+    )

@@ -1,0 +1,609 @@
+"""
+Measurement backend for optimization episodes.
+
+Provides integration with the OPC UA simulator and anomaly detection engine
+to apply setpoints, collect telemetry, and compute episode metrics.
+
+Uses the same OPC UA patterns as the Streamer and Advisor components for
+consistency with the rest of the codebase.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import socket
+import time
+import uuid
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
+
+from opcua import Client, ua
+
+try:
+    from config import (
+        OPCUA_ENDPOINT,
+        OPCUA_NS_INDEX,
+        OPCUA_EQUIPMENT,
+        FEATURES,
+    )
+except ImportError:
+    # Fallback for standalone usage
+    OPCUA_ENDPOINT = os.getenv("OPCUA_ENDPOINT", "opc.tcp://localhost:4840")
+    OPCUA_NS_INDEX = int(os.getenv("OPCUA_NS_INDEX", "2"))
+    OPCUA_EQUIPMENT = ["Machine1"]
+    FEATURES = []
+
+from .models import EpisodeMetrics, EpisodeResult
+from .reward import compute_reward
+
+logger = logging.getLogger("insight.optimization.backend")
+
+
+# Default baseline setpoints for the simulator
+DEFAULT_BASELINE_SETPOINTS: Dict[str, float] = {
+    "ChuckSpeedRPM": 100.0,
+    "AxisInfeedNip": 50.0,
+    "AxisSeparationNip": 50.0,
+    "AxisWindingBelt": 50.0,
+    "Web1": 100.0,
+    "Web2": 100.0,
+}
+
+# Default safety limits for setpoints
+DEFAULT_SAFETY_LIMITS: Dict[str, Dict[str, float]] = {
+    "ChuckSpeedRPM": {"min": 50.0, "max": 200.0},
+    "AxisInfeedNip": {"min": 20.0, "max": 100.0},
+    "AxisSeparationNip": {"min": 20.0, "max": 100.0},
+    "AxisWindingBelt": {"min": 20.0, "max": 100.0},
+    "Web1": {"min": 50.0, "max": 150.0},
+    "Web2": {"min": 50.0, "max": 150.0},
+}
+
+# Mapping from setpoint names to their OPC UA group
+# Format: tag_name -> (group, variant_type)
+TAG_GROUP_MAP: Dict[str, tuple[str, Any]] = {
+    # Winding group
+    "ChuckSpeedRPM": ("Winding", ua.VariantType.Double),
+    "OnRollPosMM": ("Winding", ua.VariantType.Double),
+    # Axes group
+    "AxisInfeedNip": ("Axes", ua.VariantType.Double),
+    "AxisInfeedNipLeft": ("Axes", ua.VariantType.Double),
+    "AxisInfeedNipRight": ("Axes", ua.VariantType.Double),
+    "AxisSeparationNip": ("Axes", ua.VariantType.Double),
+    "AxisWindingBelt": ("Axes", ua.VariantType.Double),
+    "AxisWindingBeltLeft": ("Axes", ua.VariantType.Double),
+    "AxisWindingBeltRight": ("Axes", ua.VariantType.Double),
+    # Sensors group
+    "Web1": ("Sensors", ua.VariantType.Int32),
+    "Web2": ("Sensors", ua.VariantType.Int32),
+    "DiffBetwLanes": ("Sensors", ua.VariantType.Int16),
+    # Recipe group
+    "TapeLength": ("Recipe", ua.VariantType.Double),
+    "WaitOffset": ("Recipe", ua.VariantType.Double),
+    "PrepareTapeMs": ("Recipe", ua.VariantType.Double),
+    # Production group
+    "SpeedOffset": ("Production", ua.VariantType.Double),
+}
+
+# Tags to read for telemetry (tag_name -> group)
+TELEMETRY_TAGS: Dict[str, str] = {
+    # Production
+    "MachineRunning": "Production",
+    "BagCount": "Production",
+    "AxisMaster": "Production",
+    "MasterProdPhaseError": "Production",
+    # Axes
+    "AxisInfeedNip": "Axes",
+    "AxisInfeedNipLeft": "Axes",
+    "AxisInfeedNipRight": "Axes",
+    "AxisSeparationNip": "Axes",
+    "AxisWindingBelt": "Axes",
+    # Winding
+    "ChuckSpeedRPM": "Winding",
+    "OnRollPosMM": "Winding",
+    "OnRollPosMMs": "Winding",
+    "ChuckSpeedMMs": "Winding",
+    # Sensors
+    "Web1": "Sensors",
+    "Web2": "Sensors",
+    "DiffBetwLanes": "Sensors",
+    "MissingRegMarks": "Sensors",
+    "IonizationStatus": "Sensors",
+    "GuideBelts": "Sensors",
+    # Alarms
+    "AlarmsActive": "Alarms",
+    "AlarmsUnacknowledged": "Alarms",
+}
+
+
+def _parse_endpoint(url: str) -> Tuple[str, int]:
+    """Parse an OPC UA endpoint URL into host and port."""
+    u = urlparse(url)
+    host = u.hostname or ""
+    port = u.port or 4840
+    return host, port
+
+
+def _host_resolves(host: str, port: int) -> bool:
+    """Check whether a host:port is DNS-resolvable."""
+    try:
+        socket.getaddrinfo(host, port)
+        return True
+    except OSError:
+        return False
+
+
+class OpcuaEpisodeBackend:
+    """
+    Backend for running optimization episodes against an OPC UA simulator.
+
+    Connects to the simulator, applies setpoints, collects telemetry during
+    the episode window, and computes aggregated metrics including anomaly
+    scores from the provided engine.
+
+    Uses browse path traversal consistent with Streamer and Advisor:
+        Objects/Machines/MachineN/<Group>/<TagName>
+    """
+
+    def __init__(
+        self,
+        endpoint: Optional[str] = None,
+        engine: Any = None,
+        equipment_id: Optional[str] = None,
+        ns_index: Optional[int] = None,
+        baseline_setpoints: Optional[Dict[str, float]] = None,
+        safety_limits: Optional[Dict[str, Dict[str, float]]] = None,
+    ):
+        """
+        Initialize the backend.
+
+        Parameters
+        ----------
+        endpoint :
+            OPC UA server endpoint URL. Defaults to OPCUA_ENDPOINT from config.
+        engine :
+            Anomaly detection engine with score_batch() method, or None.
+        equipment_id :
+            Equipment identifier in the simulator. Defaults to first in OPCUA_EQUIPMENT.
+        ns_index :
+            OPC UA namespace index. Defaults to OPCUA_NS_INDEX from config.
+        baseline_setpoints :
+            Reference setpoints for computing change penalties.
+        safety_limits :
+            Per-variable min/max bounds for clipping setpoints.
+        """
+        self.endpoint = endpoint or OPCUA_ENDPOINT
+        self.engine = engine
+        self.equipment_id = equipment_id or (OPCUA_EQUIPMENT[0] if OPCUA_EQUIPMENT else "Machine1")
+        self.ns_index = ns_index if ns_index is not None else OPCUA_NS_INDEX
+        self.baseline_setpoints = baseline_setpoints or DEFAULT_BASELINE_SETPOINTS
+        self.safety_limits = safety_limits or DEFAULT_SAFETY_LIMITS
+        self._client: Optional[Client] = None
+        self._connected = False
+        # Cache for discovered nodes: (group, tag_name) -> node
+        self._node_cache: Dict[Tuple[str, str], Any] = {}
+        self._machines_folder: Optional[Any] = None
+        self._equipment_node: Optional[Any] = None
+
+    def is_endpoint_available(self) -> bool:
+        """Check if the OPC UA endpoint is DNS-resolvable."""
+        host, port = _parse_endpoint(self.endpoint)
+        return _host_resolves(host, port)
+
+    def wait_for_endpoint(self, timeout_s: float = 60.0, poll_interval_s: float = 2.0) -> bool:
+        """
+        Wait for the OPC UA endpoint to become available.
+
+        Parameters
+        ----------
+        timeout_s :
+            Maximum time to wait in seconds.
+        poll_interval_s :
+            Interval between availability checks.
+
+        Returns
+        -------
+        bool
+            True if endpoint became available, False if timeout.
+        """
+        start = time.monotonic()
+        host, port = _parse_endpoint(self.endpoint)
+
+        while time.monotonic() - start < timeout_s:
+            if _host_resolves(host, port):
+                logger.info("OPC UA endpoint available: %s", self.endpoint)
+                return True
+            logger.debug("Waiting for OPC UA endpoint: %s", self.endpoint)
+            time.sleep(poll_interval_s)
+
+        logger.warning("Timeout waiting for OPC UA endpoint: %s", self.endpoint)
+        return False
+
+    def connect(self, wait_for_available: bool = True) -> None:
+        """
+        Connect to the OPC UA server and discover nodes.
+
+        Parameters
+        ----------
+        wait_for_available :
+            If True, wait for the endpoint to become DNS-resolvable before
+            attempting to connect (like Advisor behavior).
+        """
+        if self._connected:
+            return
+
+        if wait_for_available and not self.is_endpoint_available():
+            if not self.wait_for_endpoint():
+                raise ConnectionError(f"OPC UA endpoint not available: {self.endpoint}")
+
+        self._client = Client(self.endpoint)
+        try:
+            self._client.connect()
+            self._connected = True
+            logger.info("Connected to OPC UA server: %s", self.endpoint)
+            # Discover and cache the equipment node
+            self._discover_nodes()
+        except Exception as e:
+            logger.error("Failed to connect to OPC UA server: %s", e)
+            raise
+
+    def _discover_nodes(self) -> None:
+        """Discover Machines folder and equipment node using browse path."""
+        if not self._client:
+            return
+
+        try:
+            root = self._client.get_root_node()
+            self._machines_folder = root.get_child(
+                ["0:Objects", f"{self.ns_index}:Machines"]
+            )
+            self._equipment_node = self._machines_folder.get_child(
+                [f"{self.ns_index}:{self.equipment_id}"]
+            )
+            logger.info("Discovered equipment node: %s", self.equipment_id)
+        except Exception as e:
+            logger.warning("Failed to discover equipment node: %s", e)
+            self._machines_folder = None
+            self._equipment_node = None
+
+    def disconnect(self) -> None:
+        """Disconnect from the OPC UA server."""
+        if self._client and self._connected:
+            try:
+                self._client.disconnect()
+            except Exception:
+                pass
+            self._connected = False
+            self._node_cache.clear()
+            self._machines_folder = None
+            self._equipment_node = None
+            logger.info("Disconnected from OPC UA server")
+
+    def _clip_setpoints(self, setpoints: Dict[str, float]) -> Dict[str, float]:
+        """Clip setpoints to safety limits."""
+        clipped = {}
+        for name, value in setpoints.items():
+            if name in self.safety_limits:
+                limits = self.safety_limits[name]
+                value = max(limits["min"], min(limits["max"], value))
+            clipped[name] = value
+        return clipped
+
+    def _find_child_by_name(self, parent: Any, name: str) -> Any:
+        """
+        Find a direct child node of parent by its BrowseName.Name.
+        Same pattern as Streamer and Advisor.
+        """
+        for child in parent.get_children():
+            try:
+                bname = child.get_browse_name().Name
+            except Exception:
+                continue
+            if bname == name:
+                return child
+        raise KeyError(f"Child node not found: {name}")
+
+    def _get_node(self, group: str, tag_name: str) -> Any:
+        """
+        Get an OPC UA node by group and tag name using browse path traversal.
+
+        Uses caching for performance. Falls back to string NodeIds if browse
+        path fails.
+        """
+        cache_key = (group, tag_name)
+        if cache_key in self._node_cache:
+            return self._node_cache[cache_key]
+
+        if not self._client:
+            raise RuntimeError("Not connected to OPC UA server")
+
+        node = None
+
+        # Try browse path first (consistent with Streamer/Advisor)
+        if self._equipment_node is not None:
+            try:
+                group_node = self._find_child_by_name(self._equipment_node, group)
+                node = self._find_child_by_name(group_node, tag_name)
+            except Exception:
+                pass
+
+        # Fallback to string NodeId (for compatibility)
+        if node is None:
+            try:
+                node_id_str = f"{self.equipment_id}.{group}.{tag_name}"
+                node_id = ua.NodeId(node_id_str, self.ns_index)
+                node = self._client.get_node(node_id)
+                # Verify node exists
+                node.get_value()
+            except Exception as e:
+                logger.debug("Node not found: %s.%s - %s", group, tag_name, e)
+                raise
+
+        self._node_cache[cache_key] = node
+        return node
+
+    def _write_setpoints(self, setpoints: Dict[str, float]) -> None:
+        """Write setpoints to OPC UA nodes."""
+        if not self._client:
+            raise RuntimeError("Not connected to OPC UA server")
+
+        for name, value in setpoints.items():
+            if name not in TAG_GROUP_MAP:
+                logger.warning("Unknown setpoint tag: %s", name)
+                continue
+
+            group, vtype = TAG_GROUP_MAP[name]
+            try:
+                node = self._get_node(group, name)
+                # Convert value to appropriate type
+                if vtype in (ua.VariantType.Int16, ua.VariantType.Int32):
+                    typed_value = int(value)
+                else:
+                    typed_value = float(value)
+                node.set_value(ua.Variant(typed_value, vtype))
+                logger.debug("Set %s.%s = %s", group, name, typed_value)
+            except Exception as e:
+                logger.warning("Failed to write setpoint %s: %s", name, e)
+
+    def _read_telemetry(self) -> Dict[str, float]:
+        """Read current telemetry values from the simulator."""
+        if not self._client:
+            raise RuntimeError("Not connected to OPC UA server")
+
+        values: Dict[str, float] = {}
+
+        for tag_name, group in TELEMETRY_TAGS.items():
+            try:
+                node = self._get_node(group, tag_name)
+                val = node.get_value()
+                if isinstance(val, (int, float)):
+                    values[tag_name] = float(val)
+                elif isinstance(val, bool):
+                    values[tag_name] = 1.0 if val else 0.0
+            except Exception as e:
+                logger.debug("Failed to read %s.%s: %s", group, tag_name, e)
+                continue
+
+        return values
+
+    def _compute_change_penalty(self, setpoints: Dict[str, float]) -> float:
+        """Compute penalty for deviation from baseline setpoints."""
+        penalty = 0.0
+        for name, baseline in self.baseline_setpoints.items():
+            if name in setpoints:
+                # Normalize by the baseline value to make penalty scale-invariant
+                if baseline != 0:
+                    penalty += abs(setpoints[name] - baseline) / abs(baseline)
+                else:
+                    penalty += abs(setpoints[name] - baseline)
+        return penalty
+
+    def run_episode(
+        self,
+        setpoints: Dict[str, float],
+        episode_duration_s: float = 30.0,
+        sample_period_s: float = 1.0,
+        warmup_s: float = 5.0,
+        throughput_ref: float = 100.0,
+        anomaly_threshold: float = 1.0,
+    ) -> EpisodeResult:
+        """
+        Execute one optimization episode.
+
+        Parameters
+        ----------
+        setpoints :
+            Target setpoint values to apply.
+        episode_duration_s :
+            Duration of measurement window in seconds.
+        sample_period_s :
+            Sampling period for telemetry collection.
+        warmup_s :
+            Warmup time after applying setpoints before measuring.
+        throughput_ref :
+            Reference throughput for reward normalization.
+        anomaly_threshold :
+            Anomaly threshold for reward normalization.
+
+        Returns
+        -------
+        EpisodeResult
+            Aggregated episode result with metrics and reward.
+        """
+        episode_id = str(uuid.uuid4())[:8]
+        clipped_setpoints = self._clip_setpoints(setpoints)
+
+        # Connect if needed
+        self.connect()
+
+        # Apply setpoints
+        self._write_setpoints(clipped_setpoints)
+
+        # Wait for warmup
+        time.sleep(warmup_s)
+
+        # Collect samples
+        samples: List[Dict[str, float]] = []
+        start_time = time.monotonic()
+        initial_bag_count: Optional[float] = None
+
+        while time.monotonic() - start_time < episode_duration_s:
+            telemetry = self._read_telemetry()
+            if telemetry:
+                samples.append(telemetry)
+                if initial_bag_count is None:
+                    initial_bag_count = telemetry.get("BagCount", 0.0)
+            time.sleep(sample_period_s)
+
+        # Compute metrics
+        if not samples:
+            # No data collected - return worst case metrics
+            metrics = EpisodeMetrics(
+                throughput_per_minute=0.0,
+                avg_anomaly_score=float("inf"),
+                max_anomaly_score=float("inf"),
+                alarm_fraction=1.0,
+                scrap_fraction=1.0,
+                setpoint_change_penalty=self._compute_change_penalty(clipped_setpoints),
+            )
+            return EpisodeResult(
+                episode_id=episode_id,
+                setpoints=clipped_setpoints,
+                metrics=metrics,
+                reward=-float("inf"),
+                raw_trace=samples,
+            )
+
+        # Throughput: bags produced per minute
+        final_bag_count = samples[-1].get("BagCount", 0.0)
+        bags_produced = final_bag_count - (initial_bag_count or 0.0)
+        duration_minutes = episode_duration_s / 60.0
+        throughput_per_minute = bags_produced / duration_minutes if duration_minutes > 0 else 0.0
+
+        # Anomaly scores from engine
+        anomaly_scores: List[float] = []
+        if self.engine is not None:
+            try:
+                # Filter samples to only include features the engine expects
+                engine_features = set(self.engine.features)
+                filtered_samples = []
+                for s in samples:
+                    filtered = {k: v for k, v in s.items() if k in engine_features}
+                    # Fill missing features with 0
+                    for f in engine_features:
+                        if f not in filtered:
+                            filtered[f] = 0.0
+                    filtered_samples.append(filtered)
+
+                result = self.engine.score_batch(filtered_samples)
+                anomaly_scores = [result.get("score", 0.0)]
+            except Exception as e:
+                logger.warning("Anomaly scoring failed: %s", e)
+
+        avg_anomaly = sum(anomaly_scores) / len(anomaly_scores) if anomaly_scores else 0.0
+        max_anomaly = max(anomaly_scores) if anomaly_scores else 0.0
+
+        # Alarm fraction
+        alarm_samples = [s.get("AlarmsActive", 0) for s in samples]
+        alarm_fraction = sum(1 for a in alarm_samples if a > 0) / len(samples)
+
+        # Scrap fraction (estimated from high anomaly scores)
+        scrap_fraction = sum(1 for s in anomaly_scores if s > anomaly_threshold) / max(len(anomaly_scores), 1)
+
+        metrics = EpisodeMetrics(
+            throughput_per_minute=throughput_per_minute,
+            avg_anomaly_score=avg_anomaly,
+            max_anomaly_score=max_anomaly,
+            alarm_fraction=alarm_fraction,
+            scrap_fraction=scrap_fraction,
+            setpoint_change_penalty=self._compute_change_penalty(clipped_setpoints),
+            extra={
+                "bags_produced": bags_produced,
+                "sample_count": len(samples),
+            },
+        )
+
+        # Compute reward
+        reward = compute_reward(
+            metrics=metrics,
+            throughput_ref=throughput_ref,
+            anomaly_threshold=anomaly_threshold,
+            baseline_setpoints=self.baseline_setpoints,
+            setpoints=clipped_setpoints,
+        )
+
+        return EpisodeResult(
+            episode_id=episode_id,
+            setpoints=clipped_setpoints,
+            metrics=metrics,
+            reward=reward,
+            raw_trace=samples,
+        )
+
+
+class MockEpisodeBackend:
+    """
+    Mock backend for testing optimization without a real simulator.
+
+    Generates synthetic metrics based on setpoint values for development
+    and unit testing.
+    """
+
+    def __init__(
+        self,
+        baseline_setpoints: Optional[Dict[str, float]] = None,
+    ):
+        self.baseline_setpoints = baseline_setpoints or DEFAULT_BASELINE_SETPOINTS
+
+    def run_episode(
+        self,
+        setpoints: Dict[str, float],
+        episode_duration_s: float = 30.0,
+        sample_period_s: float = 1.0,
+        warmup_s: float = 5.0,
+        throughput_ref: float = 100.0,
+        anomaly_threshold: float = 1.0,
+    ) -> EpisodeResult:
+        """Generate synthetic episode result for testing."""
+        import random
+
+        episode_id = str(uuid.uuid4())[:8]
+
+        # Simulate throughput based on ChuckSpeedRPM
+        speed = setpoints.get("ChuckSpeedRPM", 100.0)
+        base_throughput = speed * 0.8 + random.gauss(0, 5)
+
+        # Simulate anomaly score - higher deviation = higher anomaly
+        change_penalty = 0.0
+        for name, baseline in self.baseline_setpoints.items():
+            if name in setpoints and baseline != 0:
+                change_penalty += abs(setpoints[name] - baseline) / abs(baseline)
+
+        avg_anomaly = 0.1 + change_penalty * 0.2 + random.gauss(0, 0.05)
+        avg_anomaly = max(0, avg_anomaly)
+
+        metrics = EpisodeMetrics(
+            throughput_per_minute=max(0, base_throughput),
+            avg_anomaly_score=avg_anomaly,
+            max_anomaly_score=avg_anomaly * 1.5,
+            alarm_fraction=0.05 if avg_anomaly > 0.5 else 0.0,
+            scrap_fraction=0.02 if avg_anomaly > 0.8 else 0.0,
+            setpoint_change_penalty=change_penalty,
+        )
+
+        reward = compute_reward(
+            metrics=metrics,
+            throughput_ref=throughput_ref,
+            anomaly_threshold=anomaly_threshold,
+            baseline_setpoints=self.baseline_setpoints,
+            setpoints=setpoints,
+        )
+
+        return EpisodeResult(
+            episode_id=episode_id,
+            setpoints=setpoints,
+            metrics=metrics,
+            reward=reward,
+            raw_trace=None,
+        )

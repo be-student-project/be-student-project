@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-from opcua import Client, ua
+from opcua import Client, ua, Node
 
 from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX, OPCUA_EQUIPMENT
 
@@ -114,7 +114,7 @@ class AnomalyAdvisor:
 
         self._states: Dict[str, EquipmentState] = {}
         self._client: Optional[Client] = None
-        self._equipment_nodes: Dict[str, Dict[str, Dict[str, ua.Node]]] = {}
+        self._equipment_nodes: Dict[str, Dict[str, Dict[str, Node]]] = {}
         self._ready: bool = False
         self._opc_lock: asyncio.Lock = asyncio.Lock()
 
@@ -256,7 +256,7 @@ class AnomalyAdvisor:
 
             self._ready = False
 
-    def _find_child_by_name(self, parent: ua.Node, name: str) -> ua.Node:
+    def _find_child_by_name(self, parent: Node, name: str) -> Node:
         """
         Find a direct child node of parent by its BrowseName.Name, ignoring
         namespace index differences.
@@ -297,8 +297,8 @@ class AnomalyAdvisor:
                 )
                 continue
 
-            anomalies_nodes: Dict[str, ua.Node] = {}
-            advisor_nodes: Dict[str, ua.Node] = {}
+            anomalies_nodes: Dict[str, Node] = {}
+            advisor_nodes: Dict[str, Node] = {}
 
             try:
                 anomalies = self._find_child_by_name(machine, "Anomalies")
@@ -444,20 +444,20 @@ class AnomalyAdvisor:
 
             try:
                 if anomaly_nodes:
-                    anomaly_nodes.get("active").set_value(ua.Variant(False, ua.VariantType.Boolean))
-                    anomaly_nodes.get("type").set_value(ua.Variant("", ua.VariantType.String))
-                    anomaly_nodes.get("affected_tag").set_value(ua.Variant("", ua.VariantType.String))
-                    anomaly_nodes.get("severity").set_value(ua.Variant(0, ua.VariantType.Int16))
-                    anomaly_nodes.get("description").set_value(ua.Variant("", ua.VariantType.String))
-                    anomaly_nodes.get("error_code").set_value(ua.Variant(0, ua.VariantType.Int16))
+                    anomaly_nodes["active"].set_value(ua.Variant(False, ua.VariantType.Boolean))
+                    anomaly_nodes["type"].set_value(ua.Variant("", ua.VariantType.String))
+                    anomaly_nodes["affected_tag"].set_value(ua.Variant("", ua.VariantType.String))
+                    anomaly_nodes["severity"].set_value(ua.Variant(0, ua.VariantType.Int16))
+                    anomaly_nodes["description"].set_value(ua.Variant("", ua.VariantType.String))
+                    anomaly_nodes["error_code"].set_value(ua.Variant(0, ua.VariantType.Int16))
 
                 if advisor_nodes:
-                    advisor_nodes.get("available").set_value(ua.Variant(False, ua.VariantType.Boolean))
-                    advisor_nodes.get("target_tag").set_value(ua.Variant("", ua.VariantType.String))
-                    advisor_nodes.get("target_id").set_value(ua.Variant(0, ua.VariantType.Int16))
-                    advisor_nodes.get("value").set_value(ua.Variant(0.0, ua.VariantType.Double))
-                    advisor_nodes.get("message").set_value(ua.Variant("", ua.VariantType.String))
-                    advisor_nodes.get("accept").set_value(ua.Variant(False, ua.VariantType.Boolean))
+                    advisor_nodes["available"].set_value(ua.Variant(False, ua.VariantType.Boolean))
+                    advisor_nodes["target_tag"].set_value(ua.Variant("", ua.VariantType.String))
+                    advisor_nodes["target_id"].set_value(ua.Variant(0, ua.VariantType.Int16))
+                    advisor_nodes["value"].set_value(ua.Variant(0.0, ua.VariantType.Double))
+                    advisor_nodes["message"].set_value(ua.Variant("", ua.VariantType.String))
+                    advisor_nodes["accept"].set_value(ua.Variant(False, ua.VariantType.Boolean))
 
                 logger.info("Cleared anomaly and advisor state for %s", equipment_id)
             except Exception as exc:
@@ -666,8 +666,8 @@ class AnomalyAdvisor:
 
                 if advisor_nodes:
                     if actionable:
-                        target_tag = str(actionable.get("target_tag"))
-                        value = float(actionable.get("value"))
+                        target_tag = str(actionable.get("target_tag") or "")
+                        value = float(actionable.get("value") or 0.0)
                         title = str(actionable.get("title") or "Advisor suggestion")
                         short_text = str(actionable.get("short_text") or "").strip()
                         actions = actionable.get("actions") or []

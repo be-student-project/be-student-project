@@ -9,7 +9,7 @@ from typing import List, Dict, Optional, AsyncIterator
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel, Field
 from prometheus_client import Counter, Gauge, Histogram, CONTENT_TYPE_LATEST, generate_latest
 
@@ -18,6 +18,7 @@ from inference.engine import AnomalyEngine
 from explanation.mcp_client import generate_explanation_async, stream_explanation_sse
 from opcua_client.streamer import Streamer
 from explanation.advisor import AnomalyAdvisor
+from optimization.runner_loop import OptimizationRunner
 
 
 app = FastAPI(
@@ -37,6 +38,7 @@ app.add_middleware(
 ENGINE = AnomalyEngine()
 STREAMER = Streamer(ENGINE)
 ADVISOR = AnomalyAdvisor()
+OPTIMIZER = OptimizationRunner(engine=ENGINE)
 
 logger = logging.getLogger("insight.api")
 
@@ -88,7 +90,7 @@ class ExplainStreamRequest(ExplainRequest):
 @app.on_event("startup")
 async def _startup() -> None:
     """
-    Start OPC UA streamer, anomaly advisor, and subscribe local pub/sub.
+    Start OPC UA streamer, anomaly advisor, optimization runner, and subscribe local pub/sub.
     """
     STREAMER.subscribe(_broadcast_event)
     STREAMER.subscribe(ADVISOR.handle_event)
@@ -99,6 +101,11 @@ async def _startup() -> None:
         logger.exception("Advisor failed to start; continuing without write-back: %s", exc)
 
     try:
+        await OPTIMIZER.start()
+    except Exception as exc:
+        logger.exception("Optimization runner failed to start; continuing without optimization: %s", exc)
+
+    try:
         await STREAMER.start()
     except Exception as exc:
         logger.exception("OPC UA streamer failed to start; continuing without streaming: %s", exc)
@@ -107,10 +114,11 @@ async def _startup() -> None:
 @app.on_event("shutdown")
 async def _shutdown() -> None:
     """
-    Stop OPC UA streamer and anomaly advisor on shutdown.
+    Stop OPC UA streamer, anomaly advisor, and optimization runner on shutdown.
     """
     await STREAMER.stop()
     await ADVISOR.stop()
+    await OPTIMIZER.stop()
 
 
 _sse_subscribers: set[asyncio.Queue[str]] = set()
@@ -155,13 +163,21 @@ def status() -> Dict[str, object]:
     }
 
 
+@app.get("/optimization/status")
+def optimization_status() -> Dict[str, object]:
+    """
+    Optimization runner status and metrics.
+    """
+    return OPTIMIZER.get_status()
+
+
 @app.get("/metrics")
-def metrics() -> StreamingResponse:
+def metrics() -> Response:
     """
     Prometheus metrics exposition endpoint.
     """
-    return StreamingResponse(
-        generate_latest(),
+    return Response(
+        content=generate_latest(),
         media_type=CONTENT_TYPE_LATEST,
     )
 
