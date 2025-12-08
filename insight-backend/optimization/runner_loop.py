@@ -42,11 +42,17 @@ from .suggestions import (
 
 # Import Bayesian optimizer (optional dependency)
 try:
-    from .bayesian import BayesianOptimizer, BayesianOptimizerConfig, SKOPT_AVAILABLE
+    from .bayesian import (
+        BayesianOptimizer,
+        BayesianOptimizerConfig,
+        infer_bounds_from_safety_limits,
+        SKOPT_AVAILABLE,
+    )
 except ImportError:
     SKOPT_AVAILABLE = False
     BayesianOptimizer = None  # type: ignore
     BayesianOptimizerConfig = None  # type: ignore
+    infer_bounds_from_safety_limits = None  # type: ignore
 
 logger = logging.getLogger("insight.optimization.runner_loop")
 
@@ -156,25 +162,44 @@ class OptimizationRunner:
         self._stop_event = asyncio.Event()
         self._ready = False
         
-        # Setpoint bounds for exploration
-        self._bounds = {
-            "ChuckSpeedRPM": (70.0, 150.0),
-            "AxisInfeedNip": (30.0, 80.0),
-            "AxisSeparationNip": (30.0, 80.0),
-            "AxisWindingBelt": (30.0, 80.0),
-        }
+        # Infer optimization bounds from safety limits (with 10% margin)
+        # These will adapt over time as the system learns
+        if SKOPT_AVAILABLE and infer_bounds_from_safety_limits is not None:
+            self._bounds = infer_bounds_from_safety_limits(
+                DEFAULT_SAFETY_LIMITS,
+                margin_factor=0.9,  # Start with 10% margin from safety limits
+            )
+            logger.info("Inferred initial optimization bounds from safety limits: %s", self._bounds)
+        else:
+            # Fallback to basic bounds if Bayesian not available
+            self._bounds = {
+                "ChuckSpeedRPM": (70.0, 150.0),
+                "AxisInfeedNip": (30.0, 80.0),
+                "AxisSeparationNip": (30.0, 80.0),
+                "AxisWindingBelt": (30.0, 80.0),
+            }
         
         # Initialize Bayesian optimizer if available
         self._bayesian_optimizer: Optional[Any] = None
         if SKOPT_AVAILABLE and BayesianOptimizer is not None and OPTIMIZATION_MODE == "bayesian":
             try:
-                config = BayesianOptimizerConfig(  # type: ignore[misc]
+                # Create adaptive optimizer that learns from episodes
+                from .bayesian import create_optimizer
+                self._bayesian_optimizer = create_optimizer(
+                    parameter_bounds=self._bounds,
                     acq_func="EI",  # Expected Improvement
                     n_initial_points=5,  # Random samples before using GP
                     state_path=OPTIMIZATION_STATE_PATH,
+                    adaptive_bounds=True,  # Learn optimal bounds from data
+                    adaptive_acq_params=True,  # Adapt exploration/exploitation
+                    adaptive_reward_weights=True,  # Learn optimal objective weights
+                    bounds_expansion_factor=1.15,  # 15% expansion around good regions
                 )
-                self._bayesian_optimizer = BayesianOptimizer(self._bounds, config)  # type: ignore[misc]
-                logger.info("Bayesian optimizer initialized with %d parameters", len(self._bounds))
+                logger.info(
+                    "Adaptive Bayesian optimizer initialized with %d parameters",
+                    len(self._bounds)
+                )
+                logger.info("Adaptive features: bounds=True, acq_params=True, reward_weights=True")
             except Exception as e:
                 logger.warning("Failed to initialize Bayesian optimizer: %s. Falling back to random.", e)
                 self._bayesian_optimizer = None

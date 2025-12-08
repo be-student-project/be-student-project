@@ -26,18 +26,10 @@ except ImportError:
     Optimizer = None
     Real = None
 
-from .models import EpisodeResult
+from .models import EpisodeResult, EpisodeMetrics
+from . import adaptive_methods
 
 logger = logging.getLogger("insight.optimization.bayesian")
-
-
-# Default parameter bounds for the packaging line
-DEFAULT_PARAMETER_BOUNDS: Dict[str, Tuple[float, float]] = {
-    "Recipe.LineSpeed": (80.0, 120.0),
-    "Recipe.Tension": (30.0, 60.0),
-    "Recipe.Temperature": (160.0, 200.0),
-    "Recipe.Pressure": (2.5, 4.5),
-}
 
 
 @dataclass
@@ -66,6 +58,18 @@ class BayesianOptimizerConfig:
     
     # Path to save/load optimizer state
     state_path: Optional[str] = None
+    
+    # Adaptive bounds expansion factor (e.g., 1.2 = 20% wider than observed range)
+    bounds_expansion_factor: float = 1.15
+    
+    # Minimum observations before adapting bounds
+    min_obs_for_adaptation: int = 10
+    
+    # Enable adaptive acquisition function parameters
+    adaptive_acq_params: bool = True
+    
+    # Enable adaptive reward weight tuning
+    adaptive_reward_weights: bool = True
 
 
 class BayesianOptimizer:
@@ -132,14 +136,31 @@ class BayesianOptimizer:
         
         # Track history
         self._observations: List[Tuple[Dict[str, float], float]] = []
+        self._episode_history: List[EpisodeResult] = []
         self._best_params: Optional[Dict[str, float]] = None
         self._best_reward: float = float("-inf")
         
+        # Adaptive bounds tracking
+        self._initial_bounds = dict(parameter_bounds)
+        self._adaptive_bounds = dict(parameter_bounds)
+        
+        # Adaptive reward weights (default balanced configuration)
+        self._reward_weights = {
+            "throughput": 1.0,
+            "anomaly": 2.0,
+            "alarm": 2.0,
+            "scrap": 1.5,
+            "change": 0.25,
+        }
+        
         logger.info(
-            "Initialized Bayesian optimizer with %d parameters: %s",
+            "Initialized adaptive Bayesian optimizer with %d parameters: %s",
             len(self.parameter_names),
             self.parameter_names,
         )
+        logger.info("Initial bounds: %s", self._initial_bounds)
+        logger.info("Adaptive features enabled: bounds=%s, acq_params=%s, reward_weights=%s",
+                   True, self.config.adaptive_acq_params, self.config.adaptive_reward_weights)
     
     def _create_gp(self) -> Any:
         """Create a Gaussian Process regressor with Matern kernel."""
@@ -211,16 +232,46 @@ class BayesianOptimizer:
     def tell_episode(self, result: EpisodeResult) -> None:
         """
         Report an EpisodeResult from the optimization backend.
+        Triggers adaptive learning mechanisms.
         
         Args:
             result: The episode result containing setpoints and reward
         """
+        # Store full episode for adaptive learning
+        self._episode_history.append(result)
+        
         # Filter setpoints to only include optimizable parameters
         params = {
             k: v for k, v in result.setpoints.items()
             if k in self.parameter_names
         }
         self.tell(params, result.reward)
+        
+        # Trigger adaptive mechanisms after sufficient observations
+        if len(self._episode_history) >= self.config.min_obs_for_adaptation:
+            # Adapt bounds
+            self._adaptive_bounds = adaptive_methods.adapt_bounds(
+                self._observations,
+                self.parameter_names,
+                self._initial_bounds,
+                self.config.bounds_expansion_factor,
+            )
+            
+            # Adapt acquisition parameters
+            if self.config.adaptive_acq_params:
+                self.config.acq_func_kwargs = adaptive_methods.adapt_acquisition_params(
+                    self._observations,
+                    self._best_reward,
+                    self.config.acq_func,
+                    self.config.acq_func_kwargs,
+                )
+            
+            # Adapt reward weights
+            if self.config.adaptive_reward_weights:
+                self._reward_weights = adaptive_methods.adapt_reward_weights(
+                    self._episode_history,
+                    self._reward_weights,
+                )
     
     def get_best(self) -> Tuple[Optional[Dict[str, float]], float]:
         """
@@ -304,9 +355,50 @@ class BayesianOptimizer:
         """List of all (params, reward) observations."""
         return list(self._observations)
     
+    @property
+    def adaptive_bounds(self) -> Dict[str, Tuple[float, float]]:
+        """Current adaptive bounds learned from observations."""
+        return dict(self._adaptive_bounds)
+    
+    @property
+    def reward_weights(self) -> Dict[str, float]:
+        """Current adaptive reward weights."""
+        return dict(self._reward_weights)
+    
+    def get_learned_baseline(self) -> Optional[Dict[str, float]]:
+        """
+        Get the learned baseline configuration from historical best results.
+        
+        Returns:
+            Best setpoints found, or None if no observations yet
+        """
+        return dict(self._best_params) if self._best_params else None
+    
+    def get_safe_operating_range(self) -> Dict[str, Dict[str, float]]:
+        """
+        Get the observed safe operating range for each parameter.
+        
+        Returns:
+            Dict mapping param names to statistics
+        """
+        return adaptive_methods.get_safe_operating_range(
+            self._observations,
+            self.parameter_names,
+            self._adaptive_bounds,
+        )
+    
+    def get_metric_statistics(self) -> Dict[str, Any]:
+        """
+        Get statistics about observed metrics across all episodes.
+        
+        Returns:
+            Dict with aggregated metric statistics
+        """
+        return adaptive_methods.get_metric_statistics(self._episode_history)
+    
     def save_state(self, path: Optional[str] = None) -> None:
         """
-        Save optimizer state to disk.
+        Save optimizer state to disk including adaptive learning state.
         
         Args:
             path: File path (uses config.state_path if not provided)
@@ -319,9 +411,13 @@ class BayesianOptimizer:
         state = {
             "optimizer": self._optimizer,
             "observations": self._observations,
+            "episode_history": self._episode_history,
             "best_params": self._best_params,
             "best_reward": self._best_reward,
             "parameter_bounds": self.parameter_bounds,
+            "initial_bounds": self._initial_bounds,
+            "adaptive_bounds": self._adaptive_bounds,
+            "reward_weights": self._reward_weights,
             "config": self.config,
         }
         
@@ -329,11 +425,13 @@ class BayesianOptimizer:
         with open(save_path, "wb") as f:
             pickle.dump(state, f)
         
-        logger.info("Saved optimizer state to %s", save_path)
+        logger.info("Saved adaptive optimizer state to %s", save_path)
+        logger.debug("Saved state includes %d episodes, adaptive bounds: %s",
+                    len(self._episode_history), self._adaptive_bounds)
     
     def load_state(self, path: Optional[str] = None) -> bool:
         """
-        Load optimizer state from disk.
+        Load optimizer state from disk including adaptive learning state.
         
         Args:
             path: File path (uses config.state_path if not provided)
@@ -351,15 +449,27 @@ class BayesianOptimizer:
             
             self._optimizer = state["optimizer"]
             self._observations = state["observations"]
+            self._episode_history = state.get("episode_history", [])
             self._best_params = state["best_params"]
             self._best_reward = state["best_reward"]
             
+            # Load adaptive state if available
+            if "adaptive_bounds" in state:
+                self._adaptive_bounds = state["adaptive_bounds"]
+            if "reward_weights" in state:
+                self._reward_weights = state["reward_weights"]
+            if "initial_bounds" in state:
+                self._initial_bounds = state["initial_bounds"]
+            
             logger.info(
-                "Loaded optimizer state from %s (%d observations, best=%.4f)",
+                "Loaded adaptive optimizer state from %s (%d observations, %d episodes, best=%.4f)",
                 load_path,
                 len(self._observations),
+                len(self._episode_history),
                 self._best_reward,
             )
+            logger.info("Loaded adaptive bounds: %s", self._adaptive_bounds)
+            logger.info("Loaded reward weights: %s", self._reward_weights)
             return True
         except Exception as e:
             logger.warning("Failed to load optimizer state: %s", e)
@@ -367,16 +477,18 @@ class BayesianOptimizer:
     
     def get_convergence_info(self) -> Dict[str, Any]:
         """
-        Get information about optimization convergence.
+        Get comprehensive information about optimization convergence and learning.
         
         Returns:
-            Dict with convergence metrics
+            Dict with convergence metrics and adaptive learning status
         """
         if not self._observations:
             return {
                 "n_observations": 0,
+                "n_episodes": 0,
                 "best_reward": None,
                 "converged": False,
+                "adaptive_status": "insufficient_data",
             }
         
         rewards = [r for _, r in self._observations]
@@ -392,48 +504,89 @@ class BayesianOptimizer:
                     for r in recent
                 )
         
-        return {
+        # Determine adaptive status
+        adaptive_status = "learning"
+        if len(self._observations) < self.config.min_obs_for_adaptation:
+            adaptive_status = "initializing"
+        elif converged:
+            adaptive_status = "converged"
+        elif len(rewards) >= 50:
+            # Check if stuck
+            recent_10 = rewards[-10:]
+            if np.std(recent_10) < 0.05 * abs(np.mean(recent_10)):
+                adaptive_status = "exploring_plateau"
+        
+        info = {
             "n_observations": len(self._observations),
+            "n_episodes": len(self._episode_history),
             "best_reward": self._best_reward,
             "best_params": self._best_params,
             "mean_reward": float(np.mean(rewards)),
             "std_reward": float(np.std(rewards)),
             "reward_trend": rewards[-10:] if len(rewards) >= 10 else rewards,
             "converged": converged,
+            "adaptive_status": adaptive_status,
+            "adaptive_bounds": self._adaptive_bounds,
+            "reward_weights": self._reward_weights,
+            "acq_params": self.config.acq_func_kwargs,
         }
+        
+        # Add learned insights
+        if len(self._observations) >= self.config.min_obs_for_adaptation:
+            info["safe_operating_ranges"] = self.get_safe_operating_range()
+            info["metric_statistics"] = self.get_metric_statistics()
+        
+        return info
 
 
 def create_optimizer(
-    parameter_bounds: Optional[Dict[str, Tuple[float, float]]] = None,
+    parameter_bounds: Dict[str, Tuple[float, float]],
     acq_func: str = "EI",
     n_initial_points: int = 5,
     state_path: Optional[str] = None,
+    adaptive_bounds: bool = True,
+    adaptive_acq_params: bool = True,
+    adaptive_reward_weights: bool = True,
+    bounds_expansion_factor: float = 1.15,
 ) -> BayesianOptimizer:
     """
-    Factory function to create a Bayesian optimizer.
+    Factory function to create an adaptive Bayesian optimizer.
     
     Args:
         parameter_bounds: Dict mapping parameter names to (min, max) bounds.
-                         Uses defaults if not provided.
+                         These serve as safety limits.
         acq_func: Acquisition function ("EI", "LCB", "PI")
         n_initial_points: Number of random samples before using GP
         state_path: Optional path to save/load state
+        adaptive_bounds: Enable adaptive bounds learning
+        adaptive_acq_params: Enable adaptive acquisition parameter tuning
+        adaptive_reward_weights: Enable adaptive reward weight tuning
+        bounds_expansion_factor: How much to expand around successful regions (1.15 = 15%)
         
     Returns:
-        Configured BayesianOptimizer instance
+        Configured adaptive BayesianOptimizer instance
     """
-    bounds = parameter_bounds or DEFAULT_PARAMETER_BOUNDS
-    
     config = BayesianOptimizerConfig(
         acq_func=acq_func,
         n_initial_points=n_initial_points,
         state_path=state_path,
+        bounds_expansion_factor=bounds_expansion_factor,
+        adaptive_acq_params=adaptive_acq_params,
+        adaptive_reward_weights=adaptive_reward_weights,
     )
     
-    optimizer = BayesianOptimizer(bounds, config)
+    optimizer = BayesianOptimizer(parameter_bounds, config)
     
-    # Try to load existing state
+    # Try to load existing state (includes learned adaptations)
     if state_path:
-        optimizer.load_state()
+        loaded = optimizer.load_state()
+        if loaded:
+            logger.info("Resumed optimization with learned adaptations")
+        else:
+            logger.info("Starting new adaptive optimization")
     
     return optimizer
+
+
+# Export infer_bounds function for convenience
+infer_bounds_from_safety_limits = adaptive_methods.infer_bounds_from_safety_limits

@@ -28,13 +28,28 @@ try:
         BayesianOptimizer,
         BayesianOptimizerConfig,
         create_optimizer as create_bayesian_optimizer,
+        infer_bounds_from_safety_limits,
         SKOPT_AVAILABLE,
+    )
+    from .adaptive_methods import (
+        adapt_bounds,
+        adapt_acquisition_params,
+        adapt_reward_weights,
+        get_safe_operating_range,
+        get_metric_statistics,
     )
 except ImportError:
     BayesianOptimizer = None  # type: ignore
     BayesianOptimizerConfig = None  # type: ignore
     create_bayesian_optimizer = None  # type: ignore
+    infer_bounds_from_safety_limits = None  # type: ignore
     SKOPT_AVAILABLE = False
+    # Adaptive methods stubs
+    adapt_bounds = None  # type: ignore
+    adapt_acquisition_params = None  # type: ignore
+    adapt_reward_weights = None  # type: ignore
+    get_safe_operating_range = None  # type: ignore
+    get_metric_statistics = None  # type: ignore
 
 __all__ = [
     # Data models
@@ -67,5 +82,12 @@ __all__ = [
     "BayesianOptimizer",
     "BayesianOptimizerConfig",
     "create_bayesian_optimizer",
+    "infer_bounds_from_safety_limits",
     "SKOPT_AVAILABLE",
+    # Adaptive methods
+    "adapt_bounds",
+    "adapt_acquisition_params",
+    "adapt_reward_weights",
+    "get_safe_operating_range",
+    "get_metric_statistics",
 ]
