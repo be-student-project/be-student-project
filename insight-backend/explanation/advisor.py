@@ -953,11 +953,21 @@ class AnomalyAdvisor:
                 return None
 
             if not data.get("ok", False):
-                logger.warning(
-                    "Advisor backend returned error for %s: %s",
-                    equipment_id,
-                    data.get("error", "unknown error"),
-                )
+                reason = data.get("reason")
+                err = data.get("error", "unknown error")
+                if reason == "LLM_BUSY":
+                    logger.info(
+                        "Advisor backend reports LLM busy for %s: %s",
+                        equipment_id,
+                        err,
+                    )
+                else:
+                    logger.warning(
+                        "Advisor backend returned error for %s: %s (%s)",
+                        equipment_id,
+                        err,
+                        reason or "n/a",
+                    )
                 return None
 
             result = data.get("result")

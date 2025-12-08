@@ -88,7 +88,8 @@ class MachineRecorder:
 
         ok, msg = add_machine_table_row(machine, self.schema, rows)
         if ok:
-            log.info(f"Flushed {len(rows)} rows for {machine}")
+            #log.info(f"Flushed {len(rows)} rows for {machine}")
+            pass
         else:
             log.error(f"Failed to flush {machine}: {msg}")
 

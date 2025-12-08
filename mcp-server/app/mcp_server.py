@@ -525,6 +525,47 @@ _ag_lock = asyncio.Lock()
 _AG_MAX_CONCURRENT = int(os.getenv("AGENT_MAX_CONCURRENT", "1"))
 _ag_semaphore = asyncio.Semaphore(_AG_MAX_CONCURRENT)
 
+
+class LlmBusyError(Exception):
+    def __init__(self, kind: str, queue_pos: int) -> None:
+        self.kind = kind
+        self.queue_pos = queue_pos
+        super().__init__(f"LLM busy (kind={kind}, position={queue_pos})")
+
+
+_LL_QUEUE_LOCK = asyncio.Lock()
+_LL_ACTIVE = 0
+_LL_WAITING = 0
+
+
+@asynccontextmanager
+async def llm_slot(kind: str, allow_queue: bool) -> None:
+    """
+    Context manager for LLM concurrency control.
+
+    If allow_queue is True (e.g. advisor), the caller waits its turn.
+    If allow_queue is False (e.g. agent), the caller fails fast if busy.
+    """
+    global _LL_ACTIVE, _LL_WAITING
+    async with _LL_QUEUE_LOCK:
+        if _LL_ACTIVE >= _AG_MAX_CONCURRENT:
+            if not allow_queue:
+                pos = _LL_WAITING + 1
+                raise LlmBusyError(kind=kind, queue_pos=pos)
+            _LL_WAITING += 1
+            pos = _LL_WAITING
+
+    async with _ag_semaphore:
+        async with _LL_QUEUE_LOCK:
+            if _LL_WAITING > 0:
+                _LL_WAITING -= 1
+            _LL_ACTIVE += 1
+        try:
+            yield
+        finally:
+            async with _LL_QUEUE_LOCK:
+                _LL_ACTIVE -= 1
+
 _JSON_ANY_RE = re.compile(r"\{.*\}", re.S)
 
 
@@ -946,7 +987,7 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
         usr_text,
     )
 
-    async with _ag_semaphore:
+    async with llm_slot(kind="agent", allow_queue=False):
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
@@ -1187,7 +1228,7 @@ async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
         req_model.threshold,
     )
 
-    async with _ag_semaphore:
+    async with llm_slot(kind="advisor", allow_queue=True):
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
@@ -1284,6 +1325,22 @@ async def agent_solve(body: AgentRequest):
                 text,
             )
             return JSONResponse(response)
+    except LlmBusyError as e:
+        code_label = "200"
+        msg = (
+            "The AI is currently busy handling another request "
+            "and cannot answer right now. Please try again shortly."
+        )
+        log.warning("agent.solve.busy kind=%s position=%d", e.kind, e.queue_pos)
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": msg,
+                "reason": "LLM_BUSY",
+                "queue_position": e.queue_pos,
+            },
+            status_code=200,
+        )
     except Exception as e:
         code_label = "400"
         log.error(
@@ -1332,6 +1389,22 @@ async def agent_solve_stream(req: Request):
                 yield f"event: tool\ndata: {json.dumps(jsonable_encoder(proposal))}\n\n"
                 yield f"event: result-size\ndata: {json.dumps({'ok': True, 'size': size})}\n\n"
                 yield f"event: result\ndata: {json.dumps(jsonable_encoder(result))}\n\n"
+            except LlmBusyError as e:
+                log.warning(
+                    "agent.stream.busy kind=%s position=%d",
+                    e.kind, e.queue_pos
+                )
+                payload = {
+                    "ok": False,
+                    "reason": "LLM_BUSY",
+                    "queue_position": e.queue_pos,
+                    "message": (
+                        "The AI is currently busy (e.g. analyzing an anomaly). "
+                        "Please try again shortly."
+                    ),
+                }
+                yield f"event: error\ndata: {json.dumps(payload)}\n\n"
+                break
             except Exception as e:
                 log.error(
                     "agent.stream.error message=%s",
@@ -1388,6 +1461,21 @@ async def advisor_suggest(body: AdvisorRequest):
             count,
         )
         return JSONResponse({"ok": True, "result": result_obj})
+    except LlmBusyError as e:
+        code_label = "503"
+        log.warning(
+            "advisor.suggest.busy equipment_id=%s anomaly_type=%s position=%d",
+            body.equipment_id, body.anomaly_type, e.queue_pos,
+        )
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": "LLM is temporarily busy; advisor could not compute suggestions.",
+                "reason": "LLM_BUSY",
+                "queue_position": e.queue_pos,
+            },
+            status_code=503,
+        )
     except Exception as e:
         code_label = "400"
         log.error(
