@@ -349,7 +349,7 @@ class OptimizationRunner:
         raise KeyError(name)
 
     def _discover_advisor_nodes(self) -> None:
-        """Discover Advisor OPC UA nodes for each equipment."""
+        """Discover Optimizer OPC UA nodes for each equipment."""
         if not self._client:
             return
 
@@ -361,19 +361,47 @@ class OptimizationRunner:
         for eq_name in OPCUA_EQUIPMENT:
             try:
                 machine = machines.get_child([f"{OPCUA_NS_INDEX}:{eq_name}"])
-                advisor = self._find_child_by_name(machine, "Advisor")
+                optimizer = self._find_child_by_name(machine, "Optimizer")
                 
                 self._advisor_nodes[eq_name] = {
-                    "available": self._find_child_by_name(advisor, "SuggestionAvailable"),
-                    "target_tag": self._find_child_by_name(advisor, "TargetTag"),
-                    "target_id": self._find_child_by_name(advisor, "TargetID"),
-                    "value": self._find_child_by_name(advisor, "SuggestedValue"),
-                    "message": self._find_child_by_name(advisor, "SuggestionMessage"),
-                    "accept": self._find_child_by_name(advisor, "AcceptCommand"),
+                    "available": self._find_child_by_name(optimizer, "SuggestionAvailable"),
+                    "target_tag": self._find_child_by_name(optimizer, "TargetTag"),
+                    "target_id": self._find_child_by_name(optimizer, "TargetID"),
+                    "value": self._find_child_by_name(optimizer, "SuggestedValue"),
+                    "message": self._find_child_by_name(optimizer, "SuggestionMessage"),
+                    "confidence": self._find_child_by_name(optimizer, "Confidence"),
+                    "severity": self._find_child_by_name(optimizer, "Severity"),
+                    "episode_count": self._find_child_by_name(optimizer, "EpisodeCount"),
+                    "best_reward": self._find_child_by_name(optimizer, "BestReward"),
+                    "accept": self._find_child_by_name(optimizer, "AcceptCommand"),
                 }
-                logger.info("Discovered Advisor nodes for %s", eq_name)
+                logger.info("Discovered Optimizer nodes for %s", eq_name)
             except Exception as e:
-                logger.warning("No Advisor nodes for %s: %s", eq_name, e)
+                logger.warning("No Optimizer nodes for %s: %s", eq_name, e)
+
+    def _check_optimization_enabled_flag(self) -> bool:
+        """
+        Check if optimization is enabled via the Optimizer.OptimizationEnabled OPC UA flag.
+        
+        Returns True if enabled, False if disabled, None if flag cannot be read.
+        """
+        if not self._ready or not self._client:
+            return True  # Default to enabled if not connected yet
+        
+        equipment_id = OPCUA_EQUIPMENT[0] if OPCUA_EQUIPMENT else "Machine1"
+        
+        try:
+            root = self._client.get_root_node()
+            machines = root.get_child(["0:Objects", f"{OPCUA_NS_INDEX}:Machines"])
+            machine = machines.get_child([f"{OPCUA_NS_INDEX}:{equipment_id}"])
+            optimizer = self._find_child_by_name(machine, "Optimizer")
+            enabled_node = self._find_child_by_name(optimizer, "OptimizationEnabled")
+            
+            enabled = bool(enabled_node.get_value())
+            return enabled
+        except Exception as e:
+            logger.debug("Could not read OptimizationEnabled flag: %s", e)
+            return True  # Default to enabled on error
 
     async def _run_optimization_cycle(self) -> None:
         """Run one optimization cycle: episode + suggestions."""
@@ -381,6 +409,11 @@ class OptimizationRunner:
             return
 
         equipment_id = OPCUA_EQUIPMENT[0] if OPCUA_EQUIPMENT else "Machine1"
+        
+        # Check if optimization is enabled via OPC UA flag
+        if self._check_optimization_enabled_flag() is False:
+            logger.debug("Optimization disabled via OptimizationEnabled flag, skipping episode")
+            return
 
         # Generate setpoints for this episode
         setpoints = self._generate_setpoints()
@@ -450,6 +483,11 @@ class OptimizationRunner:
             # Check cooldown
             now = time.time()
             if now - self._state.last_suggestion_ts >= OPTIMIZATION_COOLDOWN_SEC:
+                # Get episode history from Bayesian optimizer if available
+                episode_history = None
+                if self._bayesian_optimizer is not None:
+                    episode_history = self._bayesian_optimizer._episode_history
+                
                 suggestions = generate_suggestions_local(
                     equipment_id=equipment_id,
                     current_metrics=result.metrics,
@@ -457,6 +495,7 @@ class OptimizationRunner:
                     baseline_setpoints=self._state.baseline_setpoints,
                     optimization_goal="balanced",
                     best_result=self._state.best_result,
+                    episode_history=episode_history,
                 )
                 
                 if suggestions.suggestions:
@@ -510,12 +549,16 @@ class OptimizationRunner:
         equipment_id: str,
         suggestions: OptimizationSuggestions,
     ) -> None:
-        """Write optimization suggestions to OPC UA Advisor nodes."""
+        """Write optimization suggestions to OPC UA Optimizer nodes."""
         if not self._ready or equipment_id not in self._advisor_nodes:
             return
 
         nodes = self._advisor_nodes[equipment_id]
         hmi_data = format_suggestions_for_hmi(suggestions)
+        
+        # Get primary suggestion for confidence
+        primary_suggestion = suggestions.get_primary_suggestion()
+        confidence = primary_suggestion.confidence if primary_suggestion else 0.5
 
         loop = asyncio.get_event_loop()
 
@@ -536,15 +579,36 @@ class OptimizationRunner:
                 nodes["message"].set_value(
                     ua.Variant(str(hmi_data["message"]), ua.VariantType.String)
                 )
+                nodes["confidence"].set_value(
+                    ua.Variant(float(confidence), ua.VariantType.Double)
+                )
+                nodes["severity"].set_value(
+                    ua.Variant(str(suggestions.severity), ua.VariantType.String)
+                )
+                nodes["episode_count"].set_value(
+                    ua.Variant(int(self._state.episodes_run), ua.VariantType.Int32)
+                )
+                # Best reward from Bayesian optimizer or state
+                best_reward = 0.0
+                if self._bayesian_optimizer:
+                    _, best_reward = self._bayesian_optimizer.get_best()
+                elif self._state.best_result:
+                    best_reward = self._state.best_result.reward
+                nodes["best_reward"].set_value(
+                    ua.Variant(float(best_reward), ua.VariantType.Double)
+                )
                 nodes["accept"].set_value(
                     ua.Variant(False, ua.VariantType.Boolean)
                 )
                 
                 logger.info(
-                    "Wrote optimization suggestion for %s: %s -> %.2f",
+                    "Wrote optimization suggestion for %s: %s -> %.2f (confidence=%.2f, severity=%s, episode=%d)",
                     equipment_id,
                     hmi_data["target_tag"],
                     hmi_data["value"],
+                    confidence,
+                    suggestions.severity,
+                    self._state.episodes_run,
                 )
             except Exception as e:
                 logger.error("Failed to write suggestions: %s", e)

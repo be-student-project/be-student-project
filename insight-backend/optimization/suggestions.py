@@ -23,6 +23,12 @@ except ImportError:
     FEATURES = []
 
 from .models import EpisodeResult, EpisodeMetrics
+from .adaptive_suggestions import (
+    compute_adaptive_thresholds,
+    compute_optimal_return_factor,
+    infer_severity_from_metrics,
+    get_confidence_from_history,
+)
 
 logger = logging.getLogger("insight.optimization.suggestions")
 
@@ -111,20 +117,38 @@ def _analyze_metrics_locally(
     current_setpoints: Dict[str, float],
     baseline_setpoints: Dict[str, float],
     best_result: Optional[EpisodeResult] = None,
+    episode_history: Optional[List] = None,
 ) -> List[SetpointSuggestion]:
     """
     Generate suggestions based on local heuristic analysis of metrics.
 
     This provides immediate suggestions without needing LLM calls.
+    Uses adaptive thresholds learned from episode history instead of hardcoded values.
     """
     suggestions: List[SetpointSuggestion] = []
     idx = 1
+    
+    # Compute adaptive thresholds from episode history
+    if episode_history and len(episode_history) >= 5:
+        thresholds = compute_adaptive_thresholds(episode_history)
+    else:
+        # Fallback to conservative defaults for first few episodes
+        thresholds = {
+            "high_anomaly_threshold": 0.6,
+            "low_anomaly_threshold": 0.25,
+            "high_alarm_threshold": 0.15,
+            "low_throughput_threshold": 45.0,
+            "speed_reduction_factor": 0.92,
+            "speed_increase_factor": 1.08,
+        }
 
     # High anomaly score - suggest reducing speed/aggression
-    if current_metrics.avg_anomaly_score > 0.5:
+    if current_metrics.avg_anomaly_score > thresholds["high_anomaly_threshold"]:
         if "ChuckSpeedRPM" in current_setpoints:
             current = current_setpoints["ChuckSpeedRPM"]
-            suggested = current * 0.9  # Reduce by 10%
+            reduction_pct = int((1.0 - thresholds["speed_reduction_factor"]) * 100)
+            suggested = current * thresholds["speed_reduction_factor"]
+            confidence = get_confidence_from_history("reduce_speed", "ChuckSpeedRPM", episode_history or [])
             suggestions.append(SetpointSuggestion(
                 id=f"s{idx}",
                 title="Reduce chuck speed",
@@ -134,28 +158,30 @@ def _analyze_metrics_locally(
                 suggested_value=round(suggested, 1),
                 rationale=(
                     f"Current anomaly score ({current_metrics.avg_anomaly_score:.2f}) exceeds "
-                    f"safe threshold. Reducing ChuckSpeedRPM from {current:.1f} to {suggested:.1f} "
-                    f"should reduce mechanical stress and improve stability."
+                    f"learned threshold ({thresholds['high_anomaly_threshold']:.2f}). "
+                    f"Reducing ChuckSpeedRPM from {current:.1f} to {suggested:.1f} ({reduction_pct}% reduction) "
+                    f"should reduce mechanical stress and improve stability based on historical patterns."
                 ),
                 actions=[
                     f"Reduce ChuckSpeedRPM to {suggested:.1f}",
                     "Monitor anomaly score for 30 seconds",
                     "Verify bag quality remains acceptable",
                 ],
-                confidence=0.7,
-                expected_improvement="10-20% reduction in anomaly score",
+                confidence=confidence,
+                expected_improvement=f"{reduction_pct}-{reduction_pct+10}% reduction in anomaly score",
             ))
             idx += 1
 
     # High alarm fraction - suggest checking sensors
-    if current_metrics.alarm_fraction > 0.1:
+    if current_metrics.alarm_fraction > thresholds["high_alarm_threshold"]:
         suggestions.append(SetpointSuggestion(
             id=f"s{idx}",
             title="Check alarm sources",
             short_text=f"Alarm active {current_metrics.alarm_fraction*100:.0f}% of time. Investigate root cause.",
             target_tag=None,
             rationale=(
-                f"Alarms were active {current_metrics.alarm_fraction*100:.1f}% of the episode. "
+                f"Alarms were active {current_metrics.alarm_fraction*100:.1f}% of the episode, "
+                f"exceeding learned threshold ({thresholds['high_alarm_threshold']*100:.1f}%). "
                 f"This indicates persistent issues that may require operator attention "
                 f"before setpoint optimization can be effective."
             ),
@@ -169,10 +195,13 @@ def _analyze_metrics_locally(
         idx += 1
 
     # Low throughput - suggest increasing speed if anomaly is low
-    if current_metrics.throughput_per_minute < 50 and current_metrics.avg_anomaly_score < 0.3:
+    if (current_metrics.throughput_per_minute < thresholds["low_throughput_threshold"] and 
+        current_metrics.avg_anomaly_score < thresholds["low_anomaly_threshold"]):
         if "ChuckSpeedRPM" in current_setpoints:
             current = current_setpoints["ChuckSpeedRPM"]
-            suggested = current * 1.1  # Increase by 10%
+            increase_pct = int((thresholds["speed_increase_factor"] - 1.0) * 100)
+            suggested = current * thresholds["speed_increase_factor"]
+            confidence = get_confidence_from_history("increase_speed", "ChuckSpeedRPM", episode_history or [])
             suggestions.append(SetpointSuggestion(
                 id=f"s{idx}",
                 title="Increase production speed",
@@ -181,17 +210,19 @@ def _analyze_metrics_locally(
                 current_value=current,
                 suggested_value=round(suggested, 1),
                 rationale=(
-                    f"Current throughput ({current_metrics.throughput_per_minute:.1f}/min) is low "
+                    f"Current throughput ({current_metrics.throughput_per_minute:.1f}/min) is below "
+                    f"learned threshold ({thresholds['low_throughput_threshold']:.1f}/min), "
                     f"but anomaly score ({current_metrics.avg_anomaly_score:.2f}) indicates stable "
-                    f"operation. Increasing speed should improve productivity without compromising quality."
+                    f"operation. Increasing speed by {increase_pct}% should improve productivity "
+                    f"without compromising quality based on historical patterns."
                 ),
                 actions=[
                     f"Increase ChuckSpeedRPM to {suggested:.1f}",
                     "Monitor throughput for improvement",
                     "Watch for anomaly score increase",
                 ],
-                confidence=0.6,
-                expected_improvement="10% increase in throughput",
+                confidence=confidence,
+                expected_improvement=f"{increase_pct}% increase in throughput",
             ))
             idx += 1
 
@@ -201,23 +232,29 @@ def _analyze_metrics_locally(
             current = current_setpoints[tag]
             deviation = abs(current - baseline) / abs(baseline)
             if deviation > 0.3:  # More than 30% deviation
+                return_factor = compute_optimal_return_factor(
+                    tag, current, baseline, episode_history or []
+                )
+                move_distance = (current - baseline) * (1.0 - return_factor)
+                suggested_value = baseline + move_distance
+                confidence = get_confidence_from_history("return_to_baseline", tag, episode_history or [])
                 suggestions.append(SetpointSuggestion(
                     id=f"s{idx}",
                     title=f"Review {tag} deviation",
                     short_text=f"{tag} is {deviation*100:.0f}% from baseline. Consider returning closer to nominal.",
                     target_tag=tag,
                     current_value=current,
-                    suggested_value=round(baseline + (current - baseline) * 0.5, 2),  # Move halfway back
+                    suggested_value=round(suggested_value, 2),
                     rationale=(
                         f"{tag} is currently at {current:.2f}, which is {deviation*100:.1f}% away from "
                         f"the baseline value of {baseline:.2f}. Large deviations may cause unexpected "
-                        f"behavior. Consider a gradual return toward baseline."
+                        f"behavior. Moving {int(return_factor*100)}% toward baseline based on historical success patterns."
                     ),
                     actions=[
                         f"Gradually adjust {tag} toward {baseline:.2f}",
                         "Monitor system response after each adjustment",
                     ],
-                    confidence=0.5,
+                    confidence=confidence,
                 ))
                 idx += 1
 
@@ -372,12 +409,14 @@ def generate_suggestions_local(
     baseline_setpoints: Dict[str, float],
     optimization_goal: str = "balanced",
     best_result: Optional[EpisodeResult] = None,
+    episode_history: Optional[List] = None,
 ) -> OptimizationSuggestions:
     """
     Generate optimization suggestions using local heuristics (no LLM).
 
     This provides immediate suggestions based on metric analysis and
     comparison with baseline/best known configurations.
+    Uses adaptive thresholds learned from episode history.
 
     Parameters
     ----------
@@ -393,6 +432,8 @@ def generate_suggestions_local(
         Goal type: "throughput", "anomaly_reduction", "balanced", "energy".
     best_result :
         Optional best result from optimization history.
+    episode_history :
+        List of (setpoints, reward, metrics) tuples for adaptive learning.
 
     Returns
     -------
@@ -400,18 +441,23 @@ def generate_suggestions_local(
         Structured suggestions with rationales.
     """
     suggestions = _analyze_metrics_locally(
-        current_metrics, current_setpoints, baseline_setpoints, best_result
+        current_metrics, current_setpoints, baseline_setpoints, best_result, episode_history
     )
 
-    # Determine severity based on metrics
-    if current_metrics.avg_anomaly_score > 1.0 or current_metrics.alarm_fraction > 0.3:
-        severity = "high"
-    elif current_metrics.avg_anomaly_score > 0.5 or current_metrics.alarm_fraction > 0.1:
-        severity = "medium"
-    elif current_metrics.avg_anomaly_score > 0.2:
-        severity = "low"
+    # Determine severity using adaptive thresholds
+    if episode_history and len(episode_history) >= 5:
+        thresholds = compute_adaptive_thresholds(episode_history)
+        severity = infer_severity_from_metrics(current_metrics, thresholds)
     else:
-        severity = "none"
+        # Fallback to hardcoded severity for first episodes
+        if current_metrics.avg_anomaly_score > 1.0 or current_metrics.alarm_fraction > 0.3:
+            severity = "high"
+        elif current_metrics.avg_anomaly_score > 0.5 or current_metrics.alarm_fraction > 0.1:
+            severity = "medium"
+        elif current_metrics.avg_anomaly_score > 0.2:
+            severity = "low"
+        else:
+            severity = "none"
 
     # Build summary
     summary_parts = []

@@ -38,6 +38,12 @@ try:
         get_safe_operating_range,
         get_metric_statistics,
     )
+    from .adaptive_suggestions import (
+        compute_adaptive_thresholds,
+        compute_optimal_return_factor,
+        infer_severity_from_metrics,
+        get_confidence_from_history,
+    )
 except ImportError:
     BayesianOptimizer = None  # type: ignore
     BayesianOptimizerConfig = None  # type: ignore
@@ -48,6 +54,13 @@ except ImportError:
     adapt_bounds = None  # type: ignore
     adapt_acquisition_params = None  # type: ignore
     adapt_reward_weights = None  # type: ignore
+    get_safe_operating_range = None  # type: ignore
+    get_metric_statistics = None  # type: ignore
+    # Adaptive suggestions stubs
+    compute_adaptive_thresholds = None  # type: ignore
+    compute_optimal_return_factor = None  # type: ignore
+    infer_severity_from_metrics = None  # type: ignore
+    get_confidence_from_history = None  # type: ignore
     get_safe_operating_range = None  # type: ignore
     get_metric_statistics = None  # type: ignore
 
@@ -90,4 +103,9 @@ __all__ = [
     "adapt_reward_weights",
     "get_safe_operating_range",
     "get_metric_statistics",
+    # Adaptive suggestions
+    "compute_adaptive_thresholds",
+    "compute_optimal_return_factor",
+    "infer_severity_from_metrics",
+    "get_confidence_from_history",
 ]
