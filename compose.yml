@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: mcp-server/app/Dockerfile
-      target: base
+      target: cpu
     container_name: mcp_server
     env_file:
       - .env
@@ -57,7 +57,7 @@ services:
       MYSQL_DATABASE: ${DB_NAME}
     volumes:
       - mysql-data:/var/lib/mysql
-      #- ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro # currently no scripts are used at initialization
+      - ./mcp-server/app/scripts:/docker-entrypoint-initdb.d:ro
     ports:
       - "${DB_BIND_PORT:-8082}:3306"
     healthcheck:
@@ -107,6 +107,7 @@ services:
       DB_PSW: ${DB_PSW}
 
     volumes:
+      - ./insight-backend:/app
       - ./insight-backend/models:/app/models
       - ./insight-backend/artifacts:/app/artifacts
       - ./insight-backend/data:/app/data:ro

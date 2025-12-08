@@ -7,6 +7,9 @@ Build & Up
 # Full stack: runtime + mcp + db + insight
 docker compose -f compose.yml up -d --build
 
+# GPU version of insight (if applicable)
+docker compose -f compose.yml -f compose.gpu.yml up -d --build
+
 # Simulator only (OPC UA server)
 docker compose -f compose.sim.yml up -d --build opc-sim
 
