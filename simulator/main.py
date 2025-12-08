@@ -3,6 +3,7 @@ import logging
 import sys
 import time
 import os
+from typing import List
 
 from opcua import Server
 
@@ -32,9 +33,9 @@ def configure_logging(verbosity: int = 0) -> None:
 
 
 def create_server(
+    machine_names: List[str],
     endpoint: str = "opc.tcp://0.0.0.0:4840",
     uri: str = "http://beijer/sim",
-    num_machines: int = 3,
 ):
     """
     Create and configure the OPC UA server instance with a custom namespace
@@ -50,10 +51,12 @@ def create_server(
     objects = server.get_objects_node()
     machines_folder = objects.add_folder(idx, "Machines")
 
+    logging.getLogger("simulator").info(f"Initializing {len(machine_names)} machines: {machine_names}")
+
     machine_sims = []
-    for i in range(1, num_machines + 1):
-        m_node = machines_folder.add_object(idx, f"Machine{i}")
-        sim = MachineSimulator(m_node, idx, name=f"Machine{i}")
+    for name in machine_names:
+        m_node = machines_folder.add_object(idx, name)
+        sim = MachineSimulator(m_node, idx, name=name)
         machine_sims.append(sim)
 
     if os.getenv("SIM_AUTO_RUN", "1").lower() in ("1", "true", "yes", "on"):
@@ -61,7 +64,6 @@ def create_server(
             m.machine_running.set_value(True)
 
     return server, machine_sims, idx
-
 
 def main() -> None:
     """
@@ -73,13 +75,13 @@ def main() -> None:
     parser.add_argument(
         "--equip",
         type=int,
-        default=3,
+        default=int(os.getenv("OPCUA_EQUIPMENT_COUNT", "3")),
         help="Number of machine nodes to simulate",
     )
     parser.add_argument(
         "--interval",
         type=float,
-        default=1.0,
+        default=os.getenv("OPCUA_POLL_INTERVAL", 1.0),
         help="Simulation update interval in seconds",
     )
     parser.add_argument(
@@ -106,17 +108,16 @@ def main() -> None:
     configure_logging(args.verbose)
     log = logging.getLogger("simulator")
 
+    env_name = os.getenv("OPCUA_EQUIPMENT_NAME", "Machine")
+    # generate names based on resolved count (CLI overrides Env)
+    machine_names = [f"{env_name}{i}" for i in range(1, args.equip + 1)]
+
     server, machine_sims, ns_idx = create_server(
-        endpoint=args.endpoint, num_machines=args.equip
+        endpoint=args.endpoint, machine_names=machine_names
     )
 
     server.start()
-    log.info(
-        "OPC UA simulation server started with %d machine(s) at %s (ns index=%d)",
-        len(machine_sims),
-        args.endpoint,
-        ns_idx,
-    )
+    log.info(f"Server started at {args.endpoint} with Namespace Index {ns_idx}")
 
     controller = SimulationController(
         machine_sims,

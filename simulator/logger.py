@@ -1,8 +1,13 @@
 import csv
+import json
+import os
+import logging
 from typing import Iterable
 
 from simulation import MachineSimulator
 
+CONFIG_PATH = os.path.join(os.path.dirname(__file__), "machine_config.json")
+logger = logging.getLogger("simulator.logger")
 
 class DataLogger:
     """
@@ -24,46 +29,25 @@ class DataLogger:
         """
         Initialize the CSV writer and write the header row.
         """
-        columns = [
-            "timestamp",
-            "machine",
-            "MachineRunning",
-            "MasterProdPhaseError",
-            "BagsPerRoll",
-            "BagCount",
-            "AxisMaster",
-            "ProductRegMode",
-            "DualMode",
-            "LayOn",
-            "SpeedOffset",
-            "Web1",
-            "Web2",
-            "DiffBetwLanes",
-            "AxisInfeedNipLeft",
-            "AxisInfeedNipRight",
-            "AxisInfeedNip",
-            "AxisSeparationNip",
-            "AxisWindingBeltLeft",
-            "AxisWindingBeltRight",
-            "AxisWindingBelt",
-            "OnRollPosMM",
-            "OnRollPosMMs",
-            "ChuckSpeedRPM",
-            "ChuckSpeedMMs",
-            "MissingRegMarks",
-            "IonizationStatus",
-            "SparkSensitivity",
-            "GuideBelts",
-            "TapeLength",
-            "WaitOffset",
-            "PrepareTapeMs",
-            "AlarmsActive",
-            "AlarmsUnacknowledged",
-            "SystemTagCurrentScreenId",
-            "Notification",
-            "QrCodeTag",
-            "AnomalyLabel",
-        ]
+        columns = ["timestamp", "machine"]
+
+        if os.path.exists(CONFIG_PATH):
+            try:
+                with open(CONFIG_PATH, "r") as f:
+                    config = json.load(f)
+                    # Extract the 'name' property from each config item
+                    config_tags = [item["name"] for item in config]
+                    columns.extend(config_tags)
+            except Exception as e:
+                logger.error(f"Failed to load machine_config.json for logger: {e}")
+                # Fallback or exit? For now, we proceed, but the CSV might be incomplete
+                # if get_state_snapshot returns keys we didn't define in header.
+                # Ideally, this should match simulation.py's internal config.
+        else:
+            logger.warning(f"machine_config.json not found at {CONFIG_PATH}. CSV header may be incorrect.")
+
+        # 3. Add internal simulation state fields that aren't OPC UA tags
+        columns.append("AnomalyLabel")
         self._writer = csv.DictWriter(self._file, fieldnames=columns)
         self._writer.writeheader()
 

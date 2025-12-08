@@ -72,16 +72,23 @@ def _env(key: str, default: str) -> str:
     return default if v is None or v == "" else v
 
 
-def _csv_list(s: str) -> List[str]:
+def _get_equipment_list() -> List[str]:
     """
-    Split a comma-separated string into a trimmed list.
+    Determine equipment list from NAME/COUNT variables.
+    Defaults to Machine1, Machine2, Machine3 if unset.
     """
-    return [p.strip() for p in s.split(",") if p.strip()]
+    name = os.getenv("OPCUA_EQUIPMENT_NAME", "Machine")
+    try:
+        count = int(os.getenv("OPCUA_EQUIPMENT_COUNT", "3"))
+    except ValueError:
+        count = 3
+
+    return [f"{name}{i}" for i in range(1, count + 1)]
 
 
 OPCUA_ENDPOINT: str = _env("OPCUA_ENDPOINT", "opc.tcp://opc-sim:4840/freeopcua/server/")
 OPCUA_NS_INDEX: int = int(_env("OPCUA_NS_INDEX", "2"))
-OPCUA_EQUIPMENT: List[str] = _csv_list(_env("OPCUA_EQUIPMENT", "Machine1,Machine2,Machine3"))
+OPCUA_EQUIPMENT: List[str] = _get_equipment_list()
 OPCUA_POLL_INTERVAL: float = float(_env("OPCUA_POLL_INTERVAL", "1.0"))
 OPCUA_FEATURE_MAP = json.loads(os.getenv("OPCUA_FEATURE_MAP", "{}"))
 
