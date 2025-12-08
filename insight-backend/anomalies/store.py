@@ -6,7 +6,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
-import mysql.connector
+import MySQLdb
 
 from config import DB_CONFIG
 
@@ -65,7 +65,7 @@ def _get_conn():
     """
     Open a new DB connection using DB_CONFIG.
     """
-    return mysql.connector.connect(**DB_CONFIG)
+    return MySQLdb.connect(**DB_CONFIG)
 
 
 def init_schema() -> None:
@@ -181,6 +181,37 @@ def insert_anomaly_from_event(
         flush=True,
     )
     return int(anomaly_id)
+
+
+def ensure_anomaly_for_event(
+    equipment_id: str,
+    anomaly_type: str,
+    severity_model: int,
+    affected_tag: Optional[str],
+    score: float,
+    threshold: float,
+    ratio: float,
+    description_model: str,
+    context_snapshot: Optional[Dict[str, Any]] = None,
+) -> int:
+    """
+    Ensure an anomaly row exists for the given event.
+    This is used by the advisor to persist suggestions even if the store
+    hysteresis loop hasn't triggered a new episode row yet.
+    """
+    # We simply insert a new row. The advisor logic has already checked
+    # for an existing recent row before calling this.
+    return insert_anomaly_from_event(
+        equipment_id=equipment_id,
+        anomaly_type=anomaly_type,
+        severity_model=severity_model,
+        affected_tag=affected_tag,
+        score=score,
+        threshold=threshold,
+        ratio=ratio,
+        description_model=description_model,
+        context_snapshot=context_snapshot,
+    )
 
 
 def mark_latest_cleared_for_equipment(equipment_id: str) -> None:
@@ -300,7 +331,7 @@ def get_anomaly(anomaly_id: int) -> Optional[AnomalyRecord]:
     """
     conn = _get_conn()
     try:
-        cur = conn.cursor(dictionary=True)
+        cur = conn.cursor(MySQLdb.cursors.DictCursor)
         cur.execute(sql, {"anomaly_id": anomaly_id})
         row = cur.fetchone()
         if not row:
@@ -362,7 +393,7 @@ def list_anomalies(
 
     conn = _get_conn()
     try:
-        cur = conn.cursor(dictionary=True)
+        cur = conn.cursor(MySQLdb.cursors.DictCursor)
         cur.execute(sql, params)
         rows = cur.fetchall()
         return [_row_to_record(r) for r in rows]

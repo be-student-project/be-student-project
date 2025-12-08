@@ -597,6 +597,12 @@ class AnomalyAdvisor:
         summary_lines: List[str] = []
 
         advisor_anom_type = str(advisory.get("anomaly_type") or anomaly_type)
+        
+        analysis_text = str(advisory.get("analysis") or "").strip()
+        if analysis_text:
+            summary_lines.append(analysis_text)
+            summary_lines.append("")
+
         if severity_text:
             summary_lines.append(
                 f"Advisor severity: {severity_text} for anomaly type "
@@ -646,8 +652,18 @@ class AnomalyAdvisor:
                 f"{primary.get('adjustment', '')} ({primary.get('mode', '')})"
             )
             primary_title = str(primary.get("title") or default_title)
-            primary_short = str(primary.get("short_text") or "").strip()
+            primary_short = str(primary.get("short_text") or primary.get("reason") or "").strip()
+            
             primary_actions = primary.get("actions") or []
+            if not primary_actions:
+                tag = primary.get("target_tag")
+                adj = primary.get("adjustment")
+                mode = primary.get("mode")
+                reason = primary.get("reason")
+                if tag:
+                    primary_actions.append(f"Adjust {tag} by {adj} ({mode})")
+                if reason:
+                    primary_actions.append(reason)
         else:
             primary_title = "Advisor suggestion"
             primary_short = ""

@@ -1056,6 +1056,7 @@ def _advisor_response_schema() -> Dict[str, Any]:
             "equipment_id": {"type": "string"},
             "anomaly_type": {"type": "string"},
             "severity": {"type": "string"},
+            "analysis": {"type": "string"},
             "suggestions": {
                 "type": "array",
                 "minItems": 1,
@@ -1075,7 +1076,7 @@ def _advisor_response_schema() -> Dict[str, Any]:
                 },
             },
         },
-        "required": ["equipment_id", "anomaly_type", "severity", "suggestions"],
+        "required": ["equipment_id", "anomaly_type", "severity", "analysis", "suggestions"],
     }
 
 
@@ -1096,6 +1097,7 @@ def _advisor_system_text() -> str:
         '  \"equipment_id\": \"<same equipment id as input>\",\n'
         '  \"anomaly_type\": \"<same anomaly_type as input>\",\n'
         '  \"severity\": \"none|low|moderate|high|critical|unknown\",\n'
+        '  \"analysis\": \"<2-3 sentences explaining what is happening and why>\",\n'
         "  \"suggestions\": [\n"
         "    {\n"
         '      \"target_tag\": \"<short logical tag or parameter name to adjust>\",\n'

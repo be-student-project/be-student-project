@@ -89,3 +89,13 @@ EXPLAIN_PROVIDER: str = _env("EXPLAIN_PROVIDER", "mcp")
 
 MCP_BASE_URL: str = _env("MCP_BASE_URL", "http://mcp:8090")
 MCP_MODEL: str = _env("MCP_MODEL", "/models/Qwen3-8B-Q4_K_M.gguf")
+
+
+DB_CONFIG = {
+    "host": _env("DB_HOST", "db"),
+    "port": int(_env("DB_PORT", "3306")),
+    "user": _env("DB_USER", "user"),
+    "passwd": _env("DB_PSW", "password"),
+    "db": _env("DB_NAME", "insight"),
+}
+
