@@ -6,14 +6,14 @@ import logging
 import os
 import socket
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
 from opcua import Client, ua
 
 from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX, OPCUA_EQUIPMENT
-
+from anomalies import store as anomaly_store
 
 logger = logging.getLogger("insight.advisor")
 
@@ -74,28 +74,6 @@ class AnomalyAdvisor:
     (K/L consecutive-window hysteresis), maps anomaly scores to OPC UA
     "Anomalies" nodes, and optionally obtains an LLM-based suggestion which
     is written into the "Advisor" mailbox nodes.
-
-    The smoothing rules are:
-
-      • An anomaly becomes active when K consecutive anomalous windows are
-        observed, each sufficiently above the model threshold.
-
-      • An active anomaly is cleared when L consecutive windows are
-        classified as normal.
-
-      • A per-equipment cooldown prevents repeated advisor requests in rapid
-        succession, even if anomalies recur.
-
-    The advisor assumes that the simulator exposes, for each machine:
-
-      Objects/
-        Machines/
-          MachineN/
-            Anomalies/
-              Active, Type, AffectedTag, Severity, Description, ErrorCode
-            Advisor/
-              SuggestionAvailable, TargetTag, TargetID,
-              SuggestedValue, SuggestionMessage, AcceptCommand
     """
 
     def __init__(self) -> None:
@@ -107,7 +85,9 @@ class AnomalyAdvisor:
         self.trigger_consec: int = int(os.getenv("INSIGHT_ADVISOR_K", "4"))
         self.clear_consec: int = int(os.getenv("INSIGHT_ADVISOR_L", "6"))
         self.score_margin: float = float(os.getenv("INSIGHT_ADVISOR_MARGIN", "1.05"))
-        self.cooldown_sec: float = float(os.getenv("INSIGHT_ADVISOR_COOLDOWN_SEC", "60.0"))
+        self.cooldown_sec: float = float(
+            os.getenv("INSIGHT_ADVISOR_COOLDOWN_SEC", "60.0")
+        )
         self._timeout_sec: Optional[float] = self._parse_timeout(
             os.getenv("INSIGHT_ADVISOR_TIMEOUT_SEC", "300")
         )
@@ -119,7 +99,8 @@ class AnomalyAdvisor:
         self._opc_lock: asyncio.Lock = asyncio.Lock()
 
         self._connect_task: Optional[asyncio.Task] = None
-        self._stop_event: asyncio.Event = asyncio.Event()
+        an_stop = asyncio.Event()
+        self._stop_event: asyncio.Event = an_stop
 
         self._tag_registry: Dict[str, int] = {
             "WaitOffset": 10,
@@ -144,7 +125,6 @@ class AnomalyAdvisor:
             "winder_slip_suspected": ["OnRollPosMMs", "ChuckSpeedMMs"],
         }
 
-        # New: dedicated advisor endpoint instead of /agent/solve
         self._advisor_url: str = os.getenv(
             "INSIGHT_ADVISOR_URL",
             "http://mcp:8090/advisor/suggest",
@@ -154,9 +134,6 @@ class AnomalyAdvisor:
     def _parse_timeout(raw: str) -> Optional[float]:
         """
         Parse a timeout string into a float or None for unlimited.
-
-        A value of "none" (case-insensitive) disables explicit timeouts,
-        letting the underlying socket default apply.
         """
         raw = raw.strip().lower()
         if raw in ("", "none", "off", "disable", "disabled"):
@@ -172,10 +149,6 @@ class AnomalyAdvisor:
     async def start(self) -> None:
         """
         Start a background connection loop to the OPC UA endpoint.
-
-        This returns immediately and never raises, even if the simulator
-        is not yet running. The loop will keep retrying until a connection
-        and node discovery succeed.
         """
         async with self._opc_lock:
             if self._connect_task is not None:
@@ -187,8 +160,7 @@ class AnomalyAdvisor:
 
     async def _connect_loop(self) -> None:
         """
-        Background loop that attempts OPC UA connection + node discovery
-        with a small backoff if the endpoint is not yet available.
+        Background loop that attempts OPC UA connection + node discovery.
         """
         host, port = _parse_endpoint()
         told_unresolvable = False
@@ -205,7 +177,9 @@ class AnomalyAdvisor:
                     await asyncio.sleep(ADVISOR_RESOLVE_BACKOFF_SEC)
                     continue
 
-                logger.info("Advisor: connecting to OPC UA endpoint: %s", OPCUA_ENDPOINT)
+                logger.info(
+                    "Advisor: connecting to OPC UA endpoint: %s", OPCUA_ENDPOINT
+                )
                 client = Client(OPCUA_ENDPOINT)
                 client.connect()
 
@@ -258,8 +232,7 @@ class AnomalyAdvisor:
 
     def _find_child_by_name(self, parent: ua.Node, name: str) -> ua.Node:
         """
-        Find a direct child node of parent by its BrowseName.Name, ignoring
-        namespace index differences.
+        Find a direct child node of parent by its BrowseName.Name.
         """
         for child in parent.get_children():
             try:
@@ -273,11 +246,6 @@ class AnomalyAdvisor:
     def _discover_equipment_nodes(self) -> None:
         """
         Discover Anomalies and Advisor nodes for all configured equipment.
-
-        For each equipment name in OPCUA_EQUIPMENT this method attempts to
-        locate the corresponding MachineN object and its Anomalies and
-        Advisor sub-objects. If Anomalies or Advisor is missing, that
-        capability is disabled for the specific equipment.
         """
         if self._client is None:
             raise RuntimeError("Advisor OPC UA client is not connected")
@@ -302,29 +270,77 @@ class AnomalyAdvisor:
 
             try:
                 anomalies = self._find_child_by_name(machine, "Anomalies")
-                anomalies_nodes["active"] = self._find_child_by_name(anomalies, "Active")
+                anomalies_nodes["active"] = self._find_child_by_name(
+                    anomalies, "Active"
+                )
                 anomalies_nodes["type"] = self._find_child_by_name(anomalies, "Type")
-                anomalies_nodes["affected_tag"] = self._find_child_by_name(anomalies, "AffectedTag")
-                anomalies_nodes["severity"] = self._find_child_by_name(anomalies, "Severity")
-                anomalies_nodes["description"] = self._find_child_by_name(anomalies, "Description")
-                anomalies_nodes["error_code"] = self._find_child_by_name(anomalies, "ErrorCode")
+                anomalies_nodes["affected_tag"] = self._find_child_by_name(
+                    anomalies, "AffectedTag"
+                )
+                anomalies_nodes["severity"] = self._find_child_by_name(
+                    anomalies, "Severity"
+                )
+                anomalies_nodes["description"] = self._find_child_by_name(
+                    anomalies, "Description"
+                )
+                anomalies_nodes["error_code"] = self._find_child_by_name(
+                    anomalies, "ErrorCode"
+                )
             except Exception:
                 logger.warning(
-                    "Equipment %s has no Anomalies folder; ML anomaly write-back disabled for this equipment",
+                    "Equipment %s has no Anomalies folder; ML anomaly write-back "
+                    "disabled for this equipment",
                     eq_name,
                 )
 
             try:
                 advisor = self._find_child_by_name(machine, "Advisor")
-                advisor_nodes["available"] = self._find_child_by_name(advisor, "SuggestionAvailable")
-                advisor_nodes["target_tag"] = self._find_child_by_name(advisor, "TargetTag")
-                advisor_nodes["target_id"] = self._find_child_by_name(advisor, "TargetID")
-                advisor_nodes["value"] = self._find_child_by_name(advisor, "SuggestedValue")
-                advisor_nodes["message"] = self._find_child_by_name(advisor, "SuggestionMessage")
-                advisor_nodes["accept"] = self._find_child_by_name(advisor, "AcceptCommand")
+                advisor_nodes["available"] = self._find_child_by_name(
+                    advisor, "SuggestionAvailable"
+                )
+                advisor_nodes["target_tag"] = self._find_child_by_name(
+                    advisor, "TargetTag"
+                )
+                advisor_nodes["target_id"] = self._find_child_by_name(
+                    advisor, "TargetID"
+                )
+                advisor_nodes["value"] = self._find_child_by_name(
+                    advisor, "SuggestedValue"
+                )
+                advisor_nodes["message"] = self._find_child_by_name(
+                    advisor, "SuggestionMessage"
+                )
+                advisor_nodes["accept"] = self._find_child_by_name(
+                    advisor, "AcceptCommand"
+                )
+                advisor_nodes["title"] = self._find_child_by_name(
+                    advisor, "SuggestionTitle"
+                )
+                advisor_nodes["summary"] = self._find_child_by_name(
+                    advisor, "SuggestionSummary"
+                )
+                advisor_nodes["severity_text"] = self._find_child_by_name(
+                    advisor, "SuggestionSeverity"
+                )
+                advisor_nodes["action_count"] = self._find_child_by_name(
+                    advisor, "SuggestionActionCount"
+                )
+                advisor_nodes["action1"] = self._find_child_by_name(
+                    advisor, "SuggestionAction1"
+                )
+                advisor_nodes["action2"] = self._find_child_by_name(
+                    advisor, "SuggestionAction2"
+                )
+                advisor_nodes["action3"] = self._find_child_by_name(
+                    advisor, "SuggestionAction3"
+                )
+                advisor_nodes["last_updated"] = self._find_child_by_name(
+                    advisor, "SuggestionLastUpdated"
+                )
             except Exception:
                 logger.warning(
-                    "Equipment %s has no Advisor folder; advisor suggestions disabled for this equipment",
+                    "Equipment %s has no Advisor folder; advisor suggestions "
+                    "disabled for this equipment",
                     eq_name,
                 )
 
@@ -337,19 +353,6 @@ class AnomalyAdvisor:
     async def handle_event(self, ev: Dict) -> None:
         """
         Entry point for streaming anomaly events from the OPC UA Streamer.
-
-        This coroutine implements the K/L hysteresis logic:
-
-          • For each equipment_id, maintain counters of consecutive anomalous
-            and normal windows.
-
-          • If an equipment reaches the configured anomalous window count and
-            meets score margin and cooldown requirements, mark the anomaly as
-            active, write OPC UA Anomalies tags, and request an advisor
-            suggestion from the LLM.
-
-          • If an active anomaly sees enough consecutive normal windows, clear
-            the OPC UA Anomalies tags and hide the current advisor suggestion.
         """
         if ev.get("type") != "score":
             return
@@ -365,7 +368,9 @@ class AnomalyAdvisor:
         now = float(ev.get("ts", time.time()))
         state.last_score = score
 
-        strong_anomaly = is_anom and (threshold <= 0.0 or score > threshold * self.score_margin)
+        strong_anomaly = is_anom and (
+            threshold <= 0.0 or score > threshold * self.score_margin
+        )
 
         if strong_anomaly:
             state.consec_anom += 1
@@ -389,7 +394,7 @@ class AnomalyAdvisor:
         if now - state.last_trigger_ts < self.cooldown_sec:
             return
 
-        state.active = True        #
+        state.active = True
         state.last_trigger_ts = now
 
         try:
@@ -404,13 +409,7 @@ class AnomalyAdvisor:
 
     def _guess_anomaly_type(self, per_feature: Dict[str, float]) -> str:
         """
-        Infer a coarse anomaly type label from per-feature reconstruction
-        error values.
-
-        This heuristic sums error contributions across feature groups known
-        to correlate with particular scripted anomaly scenarios and returns
-        the label whose group has the highest total error. The labels are
-        intended as hints for the HMI and advisor prompt, not ground truth.
+        Infer a coarse anomaly type label from per-feature reconstruction errors.
         """
         if not per_feature:
             return "data_anomaly"
@@ -428,11 +427,7 @@ class AnomalyAdvisor:
 
     async def _clear_equipment_anomaly(self, equipment_id: str) -> None:
         """
-        Clear OPC UA Anomalies and Advisor state for the given equipment.
-
-        This operation sets Anomalies.Active to False, resets the textual
-        fields, and hides any advisor suggestion currently visible for the
-        equipment in the HMI.
+        Clear OPC UA Anomalies state for the given equipment.
         """
         if not self._ready or equipment_id not in self._equipment_nodes:
             return
@@ -440,26 +435,31 @@ class AnomalyAdvisor:
         async with self._opc_lock:
             nodes = self._equipment_nodes.get(equipment_id, {})
             anomaly_nodes = nodes.get("anomaly", {})
-            advisor_nodes = nodes.get("advisor", {})
 
             try:
                 if anomaly_nodes:
-                    anomaly_nodes.get("active").set_value(ua.Variant(False, ua.VariantType.Boolean))
-                    anomaly_nodes.get("type").set_value(ua.Variant("", ua.VariantType.String))
-                    anomaly_nodes.get("affected_tag").set_value(ua.Variant("", ua.VariantType.String))
-                    anomaly_nodes.get("severity").set_value(ua.Variant(0, ua.VariantType.Int16))
-                    anomaly_nodes.get("description").set_value(ua.Variant("", ua.VariantType.String))
-                    anomaly_nodes.get("error_code").set_value(ua.Variant(0, ua.VariantType.Int16))
+                    anomaly_nodes.get("active").set_value(
+                        ua.Variant(False, ua.VariantType.Boolean)
+                    )
+                    anomaly_nodes.get("type").set_value(
+                        ua.Variant("", ua.VariantType.String)
+                    )
+                    anomaly_nodes.get("affected_tag").set_value(
+                        ua.Variant("", ua.VariantType.String)
+                    )
+                    anomaly_nodes.get("severity").set_value(
+                        ua.Variant(0, ua.VariantType.Int16)
+                    )
+                    anomaly_nodes.get("description").set_value(
+                        ua.Variant("", ua.VariantType.String)
+                    )
+                    anomaly_nodes.get("error_code").set_value(
+                        ua.Variant(0, ua.VariantType.Int16)
+                    )
 
-                if advisor_nodes:
-                    advisor_nodes.get("available").set_value(ua.Variant(False, ua.VariantType.Boolean))
-                    advisor_nodes.get("target_tag").set_value(ua.Variant("", ua.VariantType.String))
-                    advisor_nodes.get("target_id").set_value(ua.Variant(0, ua.VariantType.Int16))
-                    advisor_nodes.get("value").set_value(ua.Variant(0.0, ua.VariantType.Double))
-                    advisor_nodes.get("message").set_value(ua.Variant("", ua.VariantType.String))
-                    advisor_nodes.get("accept").set_value(ua.Variant(False, ua.VariantType.Boolean))
-
-                logger.info("Cleared anomaly and advisor state for %s", equipment_id)
+                logger.info(
+                    "Cleared anomaly state for %s (advisor state kept)", equipment_id
+                )
             except Exception as exc:
                 logger.exception(
                     "Failed to clear OPC UA anomaly state for %s: %s",
@@ -467,14 +467,11 @@ class AnomalyAdvisor:
                     exc,
                 )
 
-    async def _write_equipment_anomaly(self, equipment_id: str, anomaly_type: str, ev: Dict) -> None:
+    async def _write_equipment_anomaly(
+        self, equipment_id: str, anomaly_type: str, ev: Dict
+    ) -> None:
         """
         Write the current anomaly status for an equipment to OPC UA nodes.
-
-        The severity is derived heuristically from the ratio between the
-        anomaly score and the model threshold. The description is a generic
-        message that references the inferred anomaly type and the current
-        score. The advisor may later refine severity and description.
         """
         if not self._ready or equipment_id not in self._equipment_nodes:
             return
@@ -507,14 +504,27 @@ class AnomalyAdvisor:
                 return
 
             try:
-                anomaly_nodes["active"].set_value(ua.Variant(True, ua.VariantType.Boolean))
-                anomaly_nodes["type"].set_value(ua.Variant(anomaly_type, ua.VariantType.String))
-                anomaly_nodes["affected_tag"].set_value(
-                    ua.Variant(self._dominant_feature(ev.get("per_feature") or {}), ua.VariantType.String)
+                anomaly_nodes["active"].set_value(
+                    ua.Variant(True, ua.VariantType.Boolean)
                 )
-                anomaly_nodes["severity"].set_value(ua.Variant(severity, ua.VariantType.Int16))
-                anomaly_nodes["description"].set_value(ua.Variant(description, ua.VariantType.String))
-                anomaly_nodes["error_code"].set_value(ua.Variant(900 + severity, ua.VariantType.Int16))
+                anomaly_nodes["type"].set_value(
+                    ua.Variant(anomaly_type, ua.VariantType.String)
+                )
+                anomaly_nodes["affected_tag"].set_value(
+                    ua.Variant(
+                        self._dominant_feature(ev.get("per_feature") or {}),
+                        ua.VariantType.String,
+                    )
+                )
+                anomaly_nodes["severity"].set_value(
+                    ua.Variant(severity, ua.VariantType.Int16)
+                )
+                anomaly_nodes["description"].set_value(
+                    ua.Variant(description, ua.VariantType.String)
+                )
+                anomaly_nodes["error_code"].set_value(
+                    ua.Variant(900 + severity, ua.VariantType.Int16)
+                )
                 logger.info(
                     "Wrote anomaly state for %s: type=%s severity=%d score=%.3f",
                     equipment_id,
@@ -531,8 +541,7 @@ class AnomalyAdvisor:
 
     def _dominant_feature(self, per_feature: Dict[str, float]) -> str:
         """
-        Select the feature with the largest reconstruction error as a single
-        "affected tag" indicator for the Anomalies node.
+        Select the feature with the largest reconstruction error as the tag.
         """
         if not per_feature:
             return ""
@@ -558,47 +567,29 @@ class AnomalyAdvisor:
             return 2
         return 3
 
-    async def _handle_suggestion(self, equipment_id: str, anomaly_type: str, ev: Dict) -> None:
+    async def _handle_suggestion(
+        self, equipment_id: str, anomaly_type: str, ev: Dict
+    ) -> None:
         """
-        Obtain a structured advisor suggestion and write it into OPC UA.
-
-        The advisor backend is expected to return a JSON object of the form:
-
-          {
-            "equipment_id": "...",
-            "anomaly_type": "...",
-            "severity": "low|medium|high|critical|none",
-            "suggestions": [
-              {
-                "id": "s1",
-                "title": "short title",
-                "short_text": "one or two sentences",
-                "target_tag": "WaitOffset" | null,
-                "value": 12.3 | null,
-                "rationale": "free-form text",
-                "actions": ["step 1", "step 2", ...]
-              },
-              ...
-            ]
-          }
-
-        Severity is mapped onto Anomalies.Severity, and the suggestions are
-        summarized into Anomalies.Description. The first actionable suggestion
-        (with target_tag + value) is mirrored into the Advisor mailbox nodes.
+        Obtain a structured advisor suggestion and write it into OPC UA + DB.
         """
-        if not self._ready or equipment_id not in self._equipment_nodes:
+        if not self._ready:
+            logger.debug("Advisor not ready; skipping suggestion for %s", equipment_id)
             return
 
         advisory = await self._fetch_suggestion(ev, anomaly_type)
         if not advisory:
             return
 
+        logger.debug("advisory for %s: %s", equipment_id, json.dumps(advisory))
+        suggestions_raw = advisory.get("suggestions") or []
+        logger.debug("suggestions_raw for %s: %s", equipment_id, suggestions_raw)
+
         score = float(ev.get("score", 0.0))
         threshold = float(ev.get("threshold", 0.0))
         ratio = (score / threshold) if threshold > 0.0 else 1.0
 
         severity_text = str(advisory.get("severity", "") or "")
-        suggestions_raw = advisory.get("suggestions") or []
         suggestions: List[Dict[str, Any]] = (
             suggestions_raw if isinstance(suggestions_raw, list) else []
         )
@@ -606,20 +597,32 @@ class AnomalyAdvisor:
         summary_lines: List[str] = []
 
         advisor_anom_type = str(advisory.get("anomaly_type") or anomaly_type)
+        
+        analysis_text = str(advisory.get("analysis") or "").strip()
+        if analysis_text:
+            summary_lines.append(analysis_text)
+            summary_lines.append("")
+
         if severity_text:
             summary_lines.append(
-                f"Advisor severity: {severity_text} for anomaly type {advisor_anom_type} on {equipment_id}."
+                f"Advisor severity: {severity_text} for anomaly type "
+                f"{advisor_anom_type} on {equipment_id}."
             )
         else:
             summary_lines.append(
-                f"Advisor suggestions for anomaly type {advisor_anom_type} on {equipment_id}."
+                f"Advisor suggestions for anomaly type {advisor_anom_type} "
+                f"on {equipment_id}."
             )
 
         if suggestions:
             summary_lines.append("")
             summary_lines.append("Advisor suggestions:")
             for idx, s in enumerate(suggestions[:3], start=1):
-                title = str(s.get("title") or f"Suggestion {idx}")
+                title = str(
+                    s.get("title")
+                    or f"Adjust {s.get('target_tag', 'parameter')} "
+                    f"{s.get('adjustment', '')} ({s.get('mode', '')})"
+                )
                 short_text = str(s.get("short_text") or "").strip()
                 line = f"{idx}. {title}"
                 if short_text:
@@ -637,9 +640,116 @@ class AnomalyAdvisor:
 
         actionable: Optional[Dict[str, Any]] = None
         for s in suggestions:
-            if s.get("target_tag") and s.get("value") is not None:
+            if s.get("target_tag") is not None:
                 actionable = s
                 break
+
+        primary = actionable or (suggestions[0] if suggestions else None)
+
+        if primary:
+            default_title = (
+                f"Adjust {primary.get('target_tag', 'parameter')} "
+                f"{primary.get('adjustment', '')} ({primary.get('mode', '')})"
+            )
+            primary_title = str(primary.get("title") or default_title)
+            primary_short = str(primary.get("short_text") or primary.get("reason") or "").strip()
+            
+            primary_actions = primary.get("actions") or []
+            if not primary_actions:
+                tag = primary.get("target_tag")
+                adj = primary.get("adjustment")
+                mode = primary.get("mode")
+                reason = primary.get("reason")
+                if tag:
+                    primary_actions.append(f"Adjust {tag} by {adj} ({mode})")
+                if reason:
+                    primary_actions.append(reason)
+        else:
+            primary_title = "Advisor suggestion"
+            primary_short = ""
+            primary_actions = []
+
+        actions_for_fields = [str(a) for a in primary_actions[:3]]
+        action_count_val = len(actions_for_fields)
+
+        msg_parts: List[str] = [primary_title]
+        if primary_short:
+            msg_parts.append(primary_short)
+        if actions_for_fields:
+            msg_parts.append("Actions: " + "; ".join(actions_for_fields))
+        message = " — ".join(msg_parts)
+
+        now_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+
+        anomaly_row_id: Optional[int] = None
+        try:
+            anomaly_row_id = anomaly_store.ensure_anomaly_for_event(
+                equipment_id=equipment_id,
+                anomaly_type=advisor_anom_type,
+                severity_model=sev_code,
+                affected_tag=self._dominant_feature(ev.get("per_feature") or {}),
+                score=score,
+                threshold=threshold,
+                ratio=ratio,
+                description_model=(
+                    f"Model detected {advisor_anom_type.replace('_', ' ')} "
+                    f"(score={score:.3f}, threshold={threshold:.3f}, ratio={ratio:.2f})."
+                ),
+                context_snapshot=ev,
+            )
+        except Exception:
+            anomaly_row_id = None
+            logger.exception(
+                "Failed to ensure anomaly row for %s; advisor info may not be stored",
+                equipment_id,
+            )
+
+        logger.info(
+            "equipment=%s chosen anomaly_row_id=%s severity_text=%r title=%r actions=%d",
+            equipment_id,
+            anomaly_row_id,
+            severity_text,
+            primary_title,
+            len(actions_for_fields),
+        )
+        print(
+            f"[insight.advisor] equipment={equipment_id} "
+            f"chosen anomaly_row_id={anomaly_row_id} "
+            f"severity_text={severity_text!r} title={primary_title!r} "
+            f"actions={len(actions_for_fields)}"
+        )
+
+        if anomaly_row_id is not None:
+            try:
+                anomaly_store.update_anomaly_with_advisor(
+                    anomaly_id=anomaly_row_id,
+                    severity_advisor=severity_text or None,
+                    description_full=description_block or None,
+                    advisor_payload=advisory,
+                    primary_title=primary_title or None,
+                    primary_short=primary_short or None,
+                    primary_actions=actions_for_fields,
+                )
+            except Exception:
+                logger.exception(
+                    "Failed to update anomaly %s with advisor info for %s",
+                    anomaly_row_id,
+                    equipment_id,
+                )
+                print(
+                    f"[insight.advisor] ERROR updating anomaly {anomaly_row_id} "
+                    f"for {equipment_id}"
+                )
+        else:
+            logger.warning(
+                "Advisor suggestion computed for %s, but no DB row could be ensured; "
+                "advisor info not stored in DB",
+                equipment_id,
+            )
+            print(
+                f"[insight.advisor] WARNING: no DB row for {equipment_id}; "
+                f"advisor info not stored"
+            )
 
         async with self._opc_lock:
             nodes = self._equipment_nodes.get(equipment_id, {})
@@ -665,22 +775,42 @@ class AnomalyAdvisor:
                     )
 
                 if advisor_nodes:
+                    advisor_nodes.get("title").set_value(
+                        ua.Variant(primary_title, ua.VariantType.String)
+                    )
+                    advisor_nodes.get("summary").set_value(
+                        ua.Variant(primary_short, ua.VariantType.String)
+                    )
+                    advisor_nodes.get("severity_text").set_value(
+                        ua.Variant(severity_text, ua.VariantType.String)
+                    )
+                    advisor_nodes.get("action_count").set_value(
+                        ua.Variant(action_count_val, ua.VariantType.Int16)
+                    )
+
+                    for idx, action in enumerate(actions_for_fields, start=1):
+                        key = f"action{idx}"
+                        node = advisor_nodes.get(key)
+                        if node is not None:
+                            node.set_value(
+                                ua.Variant(action, ua.VariantType.String)
+                            )
+
+                    for idx in range(len(actions_for_fields) + 1, 4):
+                        key = f"action{idx}"
+                        node = advisor_nodes.get(key)
+                        if node is not None:
+                            node.set_value(
+                                ua.Variant("", ua.VariantType.String)
+                            )
+
+                    advisor_nodes.get("last_updated").set_value(
+                        ua.Variant(now_str, ua.VariantType.String)
+                    )
+
                     if actionable:
                         target_tag = str(actionable.get("target_tag"))
-                        value = float(actionable.get("value"))
-                        title = str(actionable.get("title") or "Advisor suggestion")
-                        short_text = str(actionable.get("short_text") or "").strip()
-                        actions = actionable.get("actions") or []
-
-                        msg_parts: List[str] = [title]
-                        if short_text:
-                            msg_parts.append(short_text)
-                        if actions:
-                            msg_parts.append(
-                                "Actions: " + "; ".join(str(a) for a in actions[:3])
-                            )
-                        message = " — ".join(msg_parts)
-
+                        value = float(actionable.get("adjustment"))
                         tag_id = int(self._tag_registry.get(target_tag, 0))
 
                         advisor_nodes["target_tag"].set_value(
@@ -711,20 +841,6 @@ class AnomalyAdvisor:
                             severity_text or "n/a",
                         )
                     elif suggestions:
-                        fallback = suggestions[0]
-                        title = str(fallback.get("title") or "Advisor suggestion")
-                        short_text = str(fallback.get("short_text") or "").strip()
-                        actions = fallback.get("actions") or []
-
-                        msg_parts: List[str] = [title]
-                        if short_text:
-                            msg_parts.append(short_text)
-                        if actions:
-                            msg_parts.append(
-                                "Actions: " + "; ".join(str(a) for a in actions[:3])
-                            )
-                        message = " — ".join(msg_parts)
-
                         advisor_nodes["target_tag"].set_value(
                             ua.Variant("", ua.VariantType.String)
                         )
@@ -745,13 +861,15 @@ class AnomalyAdvisor:
                         )
 
                         logger.info(
-                            "Advisor summary-only suggestion for %s (no setpoint recommendation, severity=%s)",
+                            "Advisor summary-only suggestion for %s (no setpoint "
+                            "recommendation, severity=%s)",
                             equipment_id,
                             severity_text or "n/a",
                         )
                 elif suggestions:
                     logger.warning(
-                        "Equipment %s has no Advisor nodes; suggestions only written into Anomalies.Description",
+                        "Equipment %s has no Advisor nodes; suggestions only written "
+                        "into Anomalies.Description",
                         equipment_id,
                     )
             except Exception as exc:
@@ -761,18 +879,16 @@ class AnomalyAdvisor:
                     exc,
                 )
 
-    async def _fetch_suggestion(self, ev: Dict, anomaly_type: str) -> Optional[Dict[str, Any]]:
+    async def _fetch_suggestion(
+        self, ev: Dict, anomaly_type: str
+    ) -> Optional[Dict[str, Any]]:
         """
         Call the advisor backend (/advisor/suggest) and parse its JSON response.
-
-        The advisor endpoint is expected to return:
-
-          {"ok": true, "result": { ...advisory object... }}
-
-        If any step fails, this method logs a warning and returns None.
         """
         if not self._advisor_url:
-            logger.warning("INSIGHT_ADVISOR_URL is not configured; skipping advisor call")
+            logger.warning(
+                "INSIGHT_ADVISOR_URL is not configured; skipping advisor call"
+            )
             return None
 
         equipment_id = ev.get("equipment_id", "unknown")
@@ -837,11 +953,21 @@ class AnomalyAdvisor:
                 return None
 
             if not data.get("ok", False):
-                logger.warning(
-                    "Advisor backend returned error for %s: %s",
-                    equipment_id,
-                    data.get("error", "unknown error"),
-                )
+                reason = data.get("reason")
+                err = data.get("error", "unknown error")
+                if reason == "LLM_BUSY":
+                    logger.info(
+                        "Advisor backend reports LLM busy for %s: %s",
+                        equipment_id,
+                        err,
+                    )
+                else:
+                    logger.warning(
+                        "Advisor backend returned error for %s: %s (%s)",
+                        equipment_id,
+                        err,
+                        reason or "n/a",
+                    )
                 return None
 
             result = data.get("result")

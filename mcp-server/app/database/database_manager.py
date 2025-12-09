@@ -12,16 +12,14 @@ from __future__ import annotations
 
 import os
 import time
-from datetime import datetime, timedelta
-from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
+from datetime import datetime
 
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, insert, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData, DateTime, func
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.engine import URL
 from sqlalchemy.engine.url import make_url
-
-from .entity import mock_sensors_tables
+from sqlalchemy.types import TypeEngine, TypeDecorator
 
 
 def _env(key: str, default: str) -> str:
@@ -83,40 +81,12 @@ def _auth_plugin() -> str:
     return v or "caching_sha2_password"
 
 
-# 'fault' is not an execution error, it's a type of information context
-class LogType(Enum):
-    """
-    Enum for LLM logging types used in database operations.
-    """
-    FAULT = "FAULT"
-    RESPONSE = "RESPONSE"
-
-    # probably not needed
-#    @classmethod
-#    def from_string(cls, value: str) -> 'LogType':
-#        """
-#        Convert string to LogType, raising ValueError if invalid
-#        """
-#        for log_type in cls:
-#            if log_type.value == value:
-#                return log_type
-#        raise ValueError(f"Invalid log type: {value}")
-
-
 DB_POOL_RECYCLE = int(_env("DB_POOL_RECYCLE", "3600"))
 ADMIN_URL = _build_admin_url()
 LLM_URL = _build_llm_url(ADMIN_URL)
 
 ENGINE = create_engine(ADMIN_URL, pool_pre_ping=True, pool_recycle=DB_POOL_RECYCLE)
 LLM_ENGINE = create_engine(LLM_URL, pool_pre_ping=True, pool_recycle=DB_POOL_RECYCLE)
-
-DATE_FORMAT = "%Y-%m-%d %H:%M:%S%z"
-TIMESTAMP_MIN = datetime.strptime("1970-01-02 00:00:01+00:00", DATE_FORMAT)
-TIMESTAMP_MAX = datetime.strptime("2038-01-18 03:14:07+00:00", DATE_FORMAT)
-
-sensors = mock_sensors_tables.MockSensors
-readings = mock_sensors_tables.MockSensorReadings
-
 
 def _rows(rows: Any) -> List[Dict[str, Any]]:
     """
@@ -198,52 +168,6 @@ def ensure_llm_user_with_retry(timeout: float = 180.0, interval: float = 2.0) ->
         raise last
 
 
-# TODO: need to add some form of persistence, such as a session id, from the server
-def initialize_llm_logging_table() -> None:
-    """
-    Create llm_logging table with ENUM values dynamically built from LogType enum.
-    """
-    enum_values = "'" + "', '".join([t.value for t in LogType]) + "'"
-    with ENGINE.begin() as conn:
-        conn.execute(text(
-            f"CREATE TABLE IF NOT EXISTS llm_logging ("
-            f"id INT AUTO_INCREMENT, type ENUM({enum_values}),"
-            f" message TEXT, time TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(id))"))
-
-
-def insert_llm_log(log_type: LogType, msg: str) -> None:
-    """
-    Insert a log entry with the specified type and message.
-    """
-    with ENGINE.begin() as conn:
-        # raw table creation and reference is the only modular approach
-        conn.execute(text("INSERT INTO llm_logging (type, message) VALUES (:type, :msg)"), {"type": log_type.value, "msg": msg})
-
-
-def get_database_schema_tables() -> List[Dict[str, Any]]:
-    """
-    Introspect tables and columns visible to the read-only engine.
-    Returns a flat list of dicts with schema, table, column, type, nullable, default.
-    """
-    insp = sa_inspect(LLM_ENGINE)
-    out: List[Dict[str, Any]] = []
-    schemas = [os.getenv("DB_SCHEMA")] if os.getenv("DB_SCHEMA") else [None]
-    for schema in schemas:
-        for t in insp.get_table_names(schema=schema):
-            for col in insp.get_columns(t, schema=schema):
-                out.append(
-                    {
-                        "schema": schema or "",
-                        "table": t,
-                        "column": col.get("name"),
-                        "type": str(col.get("type")),
-                        "nullable": bool(col.get("nullable")),
-                        "default": col.get("default"),
-                    }
-                )
-    return out
-
-
 def _inject_max_exec_hint(query: str, ms: int) -> str:
     """
     Inject a MAX_EXECUTION_TIME optimizer hint into a SELECT statement.
@@ -268,6 +192,44 @@ def _reject_dangerous_sql(q: str) -> None:
         raise ValueError("Query contains forbidden constructs")
 
 
+def ping_llm() -> Tuple[bool, str]:
+    """
+    Health probe for the read-only engine.
+    """
+    try:
+        with LLM_ENGINE.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True, "ok"
+    except Exception as e:
+        return False, str(e)
+
+"""
+---------- LLM QUERY SECTION ----------
+"""
+
+def get_database_schema_tables() -> List[Dict[str, Any]]:
+    """
+    Introspect tables and columns visible to the read-only engine.
+    Returns a flat list of dicts with schema, table, column, type, nullable, default.
+    """
+    insp = sa_inspect(LLM_ENGINE)
+    out: List[Dict[str, Any]] = []
+    schemas = [os.getenv("DB_SCHEMA")] if os.getenv("DB_SCHEMA") else [None]
+    for schema in schemas:
+        for t in insp.get_table_names(schema=schema):
+            for col in insp.get_columns(t, schema=schema):
+                out.append(
+                    {
+                        "schema": schema or "",
+                        "table": t,
+                        "column": col.get("name"),
+                        "type": str(col.get("type")),
+                        "nullable": bool(col.get("nullable")),
+                        "default": col.get("default"),
+                    }
+                )
+    return out
+
 def llm_select_query(query: str, max_ms: int = 5000) -> List[Dict[str, Any]]:
     """
     Execute a bounded, read-only SELECT query through the LLM engine.
@@ -280,119 +242,81 @@ def llm_select_query(query: str, max_ms: int = 5000) -> List[Dict[str, Any]]:
         rows = conn.execute(text(hinted)).mappings().all()
     return _rows(rows)
 
+"""
+---------- DYNAMIC MACHINE TABLE SECTION ----------
+"""
 
-def ping_llm() -> Tuple[bool, str]:
+class TruncatingString(TypeDecorator):
     """
-    Health probe for the read-only engine.
+    A custom type that automatically truncates data to the specified length
+    before inserting into the database to prevent 'Data too long' errors.
     """
+    impl = String
+    cache_ok = True
+
+    def __init__(self, length=255, **kwargs):
+        self.length = length
+        super().__init__(length, **kwargs)
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and len(value) > self.length:
+            return value[:self.length]
+        return value
+
+SQL_NUMBER_TYPE_MAPPING : Dict[type, TypeEngine] = {
+    int: Integer,
+    float: Double,
+    bool: Boolean,
+    str: TruncatingString(255),
+    datetime: DateTime(timezone=True)
+}
+
+def _build_table(row_schema: Dict[str, type]) -> List[Column]:
+    """
+    Build the row schema for a table.
+
+    The table is built with:
+    1. 'id' (Integer, Primary Key, Auto Increment) as the first column.
+    2. 'created_at' (DateTime) as the second, taken from recorder.py when the row was initially received.
+    3. Columns defined in row_schema (mapped to SQL types).
+    """
+    columns = [Column("id", Integer, primary_key=True, autoincrement=True)]
+
+    for k, v in row_schema.items():
+        columns.append(Column(k, SQL_NUMBER_TYPE_MAPPING.get(v, Text)))
+
+    return columns
+
+def add_machine_table(name: str, row_schema: Dict[str, type]) -> Tuple[bool, str]:
+    """
+    SQLAlchemy ORM-integrated dynamic creation of tables per machine (1 machine per sensor).
+
+    If the schema is changed anytime after creation, the tables have to be manually dropped for future row
+    insertions to work.
+    """
+    if inspect(ENGINE).has_table(name):
+        return False, str("Table " + name + " already exists")
+
+    columns = _build_table(row_schema)
+    metadata = MetaData()
     try:
-        with LLM_ENGINE.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        return True, "ok"
+        Table(name, metadata, *columns).metadata.create_all(ENGINE)
+        return True, str("Table " + name + " created")
     except Exception as e:
         return False, str(e)
 
 
-def get_all_sensors() -> List[Dict[str, Any]]:
+def add_machine_table_row(table_name: str, row_schema: Dict[str, type], batched_row_data: List[Dict[str, Any]]) -> Tuple[bool, str]:
     """
-    Return all sensor rows using the admin engine.
-    """
-    with ENGINE.connect() as conn:
-        rows = conn.execute(select(sensors)).mappings().all()
-    return _rows(rows)
+    Adds rows to a dynamically created table. Must include the machine name which was used for the table name alongside
+    a dictionary which exactly matches the original schema in ordering, labeling, and types.
 
-
-def get_sensor(sensor_id: int) -> Dict[str, Any]:
+    Needs to rebuild the table the same as in add_machine_table to properly reflect the TruncatingString type.
     """
-    Return a single sensor by id using the admin engine.
-    """
-    with ENGINE.connect() as conn:
-        row = conn.execute(select(sensors).where(sensors.id == sensor_id)).mappings().one()
-    return dict(row)
-
-
-def _parse_date(s: str) -> Optional[datetime]:
-    """
-    Parse a timestamp in DATE_FORMAT or return None.
-    """
+    table = Table(table_name, MetaData(), *_build_table(row_schema))
     try:
-        return datetime.strptime(s, DATE_FORMAT)
-    except Exception:
-        return None
-
-
-def _in_range(dt: datetime) -> bool:
-    """
-    Validate the timestamp is within supported bounds.
-    """
-    return not (dt < TIMESTAMP_MIN or dt > TIMESTAMP_MAX)
-
-
-def get_sensor_readings(sensor_id: int, start_date_str: str, end_date_str: str) -> List[Dict[str, Any]] | None:
-    """
-    Retrieve sensor readings for a sensor id within an optional time interval.
-    If inputs are missing or invalid, defaults expand to the supported range.
-    Offsets are normalized to preserve relative local offsets when applicable.
-    """
-    start = _parse_date(start_date_str)
-    end = _parse_date(end_date_str)
-    stz = start.utcoffset() if start else None
-    etz = end.utcoffset() if end else None
-    tz_out: Optional[timedelta] = None
-
-    s_bad = start is None or not _in_range(start)
-    e_bad = end is None or not _in_range(end)
-
-    if stz != etz:
-        return None
-    if s_bad and e_bad:
-        start = TIMESTAMP_MIN
-        end = TIMESTAMP_MAX
-    elif e_bad:
-        end = TIMESTAMP_MAX
-        tz_out = stz
-    elif s_bad:
-        start = TIMESTAMP_MIN
-        tz_out = etz
-    else:
-        tz_out = stz
-
-    if start > end:
-        end = TIMESTAMP_MAX
-
-    with ENGINE.connect() as conn:
-        rows = (
-            conn.execute(
-                select(readings)
-                .join_from(readings, sensors)
-                .where(sensors.id == sensor_id)
-                .where(readings.date >= start)
-                .where(readings.date <= end)
-            )
-            .mappings()
-            .all()
-        )
-
-    data = _rows(rows)
-
-    def _to_iso(dt: datetime) -> str:
-        try:
-            if dt.tzinfo is None:
-                return dt.isoformat() + "+00:00"
-            return dt.isoformat()
-        except Exception:
-            return str(dt)
-
-    if tz_out:
-        offset = tz_out - datetime.now().astimezone().utcoffset()
-        for r in data:
-            d = r.get("date")
-            if isinstance(d, datetime):
-                r["date"] = _to_iso(d + offset)
-    else:
-        for r in data:
-            d = r.get("date")
-            if isinstance(d, datetime):
-                r["date"] = _to_iso(d)
-
-    return data
+        with ENGINE.begin() as conn:
+            conn.execute(insert(table), batched_row_data)
+        return True, str(str(len(batched_row_data)) + " row(s) added to " + table_name)
+    except Exception as e:
+        return False, str(e)

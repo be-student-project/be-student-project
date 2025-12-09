@@ -25,9 +25,12 @@ def create_offline_server(num_machines: int):
     objects = server.get_objects_node()
     machines = []
 
+    base_name = os.getenv("OPCUA_EQUIPMENT_COUNT", "Machine")
+
     for i in range(1, num_machines + 1):
-        machine_node = objects.add_object(idx, f"Machine{i}")
-        machine = MachineSimulator(machine_node, idx, name=f"Machine{i}")
+        name = f"{base_name}{i}"
+        machine_node = objects.add_object(idx, name)
+        machine = MachineSimulator(machine_node, idx, name=name)
         machines.append(machine)
 
     return server, machines
@@ -80,7 +83,7 @@ def main():
     parser.add_argument(
         "--equip",
         type=int,
-        default=int(os.getenv("HIST_EQUIP", "1")),
+        default=int(os.getenv("OPCUA_EQUIPMENT_COUNT", "3")),
         help="Number of machines/equipment to simulate",
     )
     parser.add_argument(
@@ -128,8 +131,8 @@ def main():
         server.start()
         print(
             f"Offline historical generation started: machines={num_machines}, "
-            f"interval={interval}, steps={steps}, logfile={logfile}, "
-            f"scenario_rate_per_hour={scenario_rate}"
+            f"base_name={os.getenv('OPCUA_EQUIPMENT_NAME', 'Machine')}, "
+            f"interval={interval}, steps={steps}, logfile={logfile}"
         )
 
         sim_time_s = 0.0
