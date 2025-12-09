@@ -50,7 +50,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 from pydantic import BaseModel
 
 import database.database_manager as dbm
-from mcp_tools import TOOLS, validate_args
+from tools import TOOLS, validate_args
 from config.load_perf import load_performance_profile
 
 from recorder import start_background_recorder, stop_background_recorder
