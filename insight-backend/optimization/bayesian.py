@@ -3,6 +3,48 @@ Bayesian Optimization using Gaussian Process surrogate model.
 
 This module provides a proper Bayesian optimization implementation
 using scikit-optimize for intelligent hyperparameter search.
+
+The Goal
+Find the best machine settings (like ChuckSpeedRPM, belt speeds, etc.) that maximize production throughput while minimizing defects and anomalies.
+
+How It Works - Step by Step
+1. Random Exploration (Episodes 1-5)
+
+The system starts by trying 5 completely random combinations of settings
+It's like trying different recipes without any plan - just gathering data
+Each "episode" runs for 30 seconds and collects: throughput, anomaly scores, and defects
+2. Learning Pattern (Episode 6+)
+
+Now the Bayesian optimizer gets smart - it builds a mathematical model of how settings affect results
+It predicts: "If I set ChuckSpeedRPM to 120, throughput will probably be X with Y anomalies"
+But here's the clever part...
+3. Exploration vs. Exploitation Balance
+
+This balances two strategies:
+
+Exploit: Try settings near the best result so far (safe bet)
+Explore: Try uncertain areas that might hide better results (risky bet)
+4. The Reward Formula
+
+Good throughput = positive points
+Anomalies = huge penalty (x100)
+Defects = big penalty (x50)
+The optimizer tries to maximize this reward number.
+
+5. Continuous Improvement Loop
+Every 60 seconds:
+
+Use current best knowledge → suggest new setpoints
+Run 30-second test episode with those setpoints
+Observe results (throughput, anomalies, defects)
+Update the model: "Ah, high speed + tight nip = more defects"
+Next suggestion gets smarter
+6. Writing Suggestions
+After each episode (with 120-second cooldown between suggestions):
+
+Compares new result to historical best
+If improvement found → writes suggestion to OPC UA tags
+HMI displays: "Try ChuckSpeedRPM=116.7 for better throughput"
 """
 
 from __future__ import annotations

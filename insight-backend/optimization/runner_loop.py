@@ -221,11 +221,14 @@ class OptimizationRunner:
 
     async def start(self) -> None:
         """Start the background optimization loop."""
+        print(f"=== OptimizationRunner.start() called, OPTIMIZATION_ENABLED={OPTIMIZATION_ENABLED} ===", flush=True)
         if not OPTIMIZATION_ENABLED:
+            print(f"=== Optimization disabled ===", flush=True)
             logger.info("Optimization runner disabled (OPTIMIZATION_ENABLED=off)")
             return
 
         if self._task and not self._task.done():
+            print(f"=== Task already running ===", flush=True)
             return
 
         self._stop_event.clear()
@@ -233,6 +236,7 @@ class OptimizationRunner:
             self._run_loop(),
             name="optimization-runner",
         )
+        print(f"=== Optimization task created, starting loop ===", flush=True)
         logger.info("Optimization runner started")
 
     async def stop(self) -> None:
@@ -419,6 +423,7 @@ class OptimizationRunner:
         setpoints = self._generate_setpoints()
         self._state.current_setpoints = setpoints
 
+        print(f"\n=== EPISODE {self._state.episodes_run + 1}: Starting with setpoints {setpoints} ===", flush=True)
         logger.info(
             "Running optimization episode %d: %s",
             self._state.episodes_run + 1,
@@ -460,6 +465,7 @@ class OptimizationRunner:
                 except Exception as e:
                     logger.debug("Failed to save optimizer state: %s", e)
 
+        print(f"=== EPISODE {self._state.episodes_run} COMPLETE: reward={result.reward:.3f}, throughput={result.metrics.throughput_per_minute:.1f}/min, anomaly={result.metrics.avg_anomaly_score:.3f} ===", flush=True)
         logger.info(
             "Episode %d complete: reward=%.3f, throughput=%.1f/min, anomaly=%.3f",
             self._state.episodes_run,
@@ -488,7 +494,7 @@ class OptimizationRunner:
                 if self._bayesian_optimizer is not None:
                     episode_history = self._bayesian_optimizer._episode_history
                 
-                suggestions = generate_suggestions_local(
+                suggestions = await generate_suggestions_local(
                     equipment_id=equipment_id,
                     current_metrics=result.metrics,
                     current_setpoints=setpoints,
@@ -601,6 +607,7 @@ class OptimizationRunner:
                     ua.Variant(False, ua.VariantType.Boolean)
                 )
                 
+                print(f"\n*** OPTIMIZATION SUGGESTION WRITTEN ***\n  Equipment: {equipment_id}\n  Target: {hmi_data['target_tag']} -> {hmi_data['value']:.2f}\n  Message: {hmi_data['message']}\n  Confidence: {confidence:.2f}\n  Severity: {suggestions.severity}\n  Episode: {self._state.episodes_run}\n  Best Reward: {best_reward:.3f}\n", flush=True)
                 logger.info(
                     "Wrote optimization suggestion for %s: %s -> %.2f (confidence=%.2f, severity=%s, episode=%d)",
                     equipment_id,

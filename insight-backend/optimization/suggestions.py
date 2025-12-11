@@ -33,6 +33,98 @@ from .adaptive_suggestions import (
 logger = logging.getLogger("insight.optimization.suggestions")
 
 
+async def _fetch_optimization_suggestion_from_llm(
+    equipment_id: str,
+    optimization_context: Dict[str, Any],
+) -> Optional[List[SetpointSuggestion]]:
+    """
+    Call MCP server to get LLM-generated optimization suggestions.
+    
+    Similar to advisor._fetch_suggestion but tailored for Bayesian optimization context.
+    Returns a list of SetpointSuggestion objects with LLM-generated explanations.
+    """
+    advisor_url = os.getenv(
+        "INSIGHT_ADVISOR_URL",
+        f"{MCP_BASE_URL.rstrip('/')}/advisor/suggest",
+    )
+    
+    # Build payload for LLM
+    payload = {
+        "equipment_id": equipment_id,
+        "anomaly_type": "bayesian_optimization",
+        "score": optimization_context["current_episode"]["avg_anomaly_score"],
+        "threshold": optimization_context["adaptive_thresholds"]["high_anomaly_threshold"],
+        "per_feature": optimization_context["current_episode"]["setpoints"],
+        "recent": optimization_context["current_episode"]["setpoints"],
+        "optimization_context": optimization_context,
+    }
+    
+    try:
+        timeout = httpx.Timeout(connect=5.0, read=60.0, write=15.0, pool=30.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(advisor_url, json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+        
+        if not data.get("ok", False):
+            logger.warning("LLM advisor returned error: %s", data.get("error", "unknown"))
+            return None
+        
+        result = data.get("result", {})
+        suggestions_raw = result.get("suggestions", [])
+        
+        if not suggestions_raw:
+            return None
+        
+        suggestions = []
+        for idx, s in enumerate(suggestions_raw, 1):
+            # Handle both formats: old format (title/rationale) and new format (reason/adjustment)
+            target_tag = s.get("target_tag")
+            suggested_value = s.get("value") or s.get("adjustment")
+            current_value = optimization_context["current_episode"]["setpoints"].get(target_tag) if target_tag else None
+            
+            # Build rationale from reason or rationale field
+            rationale = str(s.get("rationale") or s.get("reason", ""))
+            
+            # Build title - use Bayesian context
+            title = str(s.get("title") or f"Adjust {target_tag}" if target_tag else "Optimization Suggestion")
+            
+            # Build short_text from Bayesian optimization context
+            if not s.get("short_text") and target_tag and suggested_value:
+                if current_value:
+                    change_pct = ((suggested_value - current_value) / current_value * 100) if current_value != 0 else 0
+                    direction = "Increase" if change_pct > 0 else "Decrease"
+                    short_text = f"{direction} {target_tag} by {abs(change_pct):.1f}% (Bayesian optimization)"
+                else:
+                    short_text = f"Set {target_tag} to {suggested_value:.1f} (Bayesian optimization)"
+            else:
+                short_text = str(s.get("short_text", ""))
+            
+            suggestions.append(SetpointSuggestion(
+                id=str(s.get("id", f"opt_{idx}")),
+                title=title,
+                short_text=short_text,
+                target_tag=target_tag,
+                current_value=current_value,
+                suggested_value=suggested_value,
+                rationale=rationale,
+                actions=s.get("actions", []),
+                confidence=float(s.get("confidence", 0.65)),  # Default 0.65 for Bayesian suggestions
+                expected_improvement=s.get("expected_improvement"),
+            ))
+        
+        logger.info(
+            "LLM generated %d optimization suggestions for %s: %s",
+            len(suggestions), equipment_id,
+            [(s.target_tag, s.suggested_value) for s in suggestions]
+        )
+        return suggestions
+    
+    except Exception as e:
+        logger.warning("Failed to fetch LLM optimization suggestion: %s", e)
+        return None
+
+
 @dataclass
 class SetpointSuggestion:
     """
@@ -112,27 +204,107 @@ TAG_REGISTRY: Dict[str, int] = {
 }
 
 
-def _analyze_metrics_locally(
+async def _analyze_metrics_with_llm(
+    equipment_id: str,
     current_metrics: EpisodeMetrics,
     current_setpoints: Dict[str, float],
     baseline_setpoints: Dict[str, float],
     best_result: Optional[EpisodeResult] = None,
     episode_history: Optional[List] = None,
+    optimization_goal: str = "balanced",
 ) -> List[SetpointSuggestion]:
     """
-    Generate suggestions based on local heuristic analysis of metrics.
+    Generate suggestions using LLM analysis of Bayesian optimization results.
 
-    This provides immediate suggestions without needing LLM calls.
-    Uses adaptive thresholds learned from episode history instead of hardcoded values.
+    Calls the MCP server to get dynamic, context-aware suggestions based on
+    the current episode metrics, Bayesian optimization history, and performance trends.
     """
     suggestions: List[SetpointSuggestion] = []
-    idx = 1
     
     # Compute adaptive thresholds from episode history
     if episode_history and len(episode_history) >= 5:
         thresholds = compute_adaptive_thresholds(episode_history)
     else:
         # Fallback to conservative defaults for first few episodes
+        thresholds = {
+            "high_anomaly_threshold": 0.6,
+            "low_anomaly_threshold": 0.25,
+            "high_alarm_threshold": 0.15,
+            "low_throughput_threshold": 45.0,
+            "speed_reduction_factor": 0.92,
+            "speed_increase_factor": 1.08,
+        }
+    
+    # Build rich context for LLM about optimization state
+    optimization_context = {
+        "goal": optimization_goal,
+        "current_episode": {
+            "setpoints": current_setpoints,
+            "reward": None,  # Will be computed from metrics
+            "throughput_per_minute": current_metrics.throughput_per_minute,
+            "avg_anomaly_score": current_metrics.avg_anomaly_score,
+            "max_anomaly_score": current_metrics.max_anomaly_score,
+            "alarm_fraction": current_metrics.alarm_fraction,
+            "scrap_fraction": current_metrics.scrap_fraction,
+        },
+        "baseline_setpoints": baseline_setpoints,
+        "adaptive_thresholds": thresholds,
+    }
+    
+    # Add best result if available
+    if best_result:
+        optimization_context["best_episode"] = {
+            "setpoints": best_result.setpoints,
+            "reward": best_result.reward,
+            "throughput_per_minute": best_result.metrics.throughput_per_minute,
+            "avg_anomaly_score": best_result.metrics.avg_anomaly_score,
+        }
+    
+    # Add episode history summary
+    if episode_history and len(episode_history) > 0:
+        optimization_context["episode_count"] = len(episode_history)
+        optimization_context["reward_trend"] = [
+            ep.reward for ep in episode_history[-5:]  # Last 5 episodes
+        ]
+        optimization_context["throughput_trend"] = [
+            ep.metrics.throughput_per_minute for ep in episode_history[-5:]
+        ]
+    
+    # Call MCP server for LLM-generated optimization suggestions
+    try:
+        llm_suggestions = await _fetch_optimization_suggestion_from_llm(
+            equipment_id=equipment_id,
+            optimization_context=optimization_context,
+        )
+        if llm_suggestions:
+            return llm_suggestions
+    except Exception as e:
+        logger.warning("LLM suggestion generation failed: %s. Using fallback heuristics.", e)
+    
+    # Fallback to basic heuristics if LLM fails
+    return _generate_fallback_suggestions(
+        current_metrics, current_setpoints, baseline_setpoints, 
+        best_result, thresholds, episode_history
+    )
+
+
+def _generate_fallback_suggestions(
+    current_metrics: EpisodeMetrics,
+    current_setpoints: Dict[str, float],
+    baseline_setpoints: Dict[str, float],
+    best_result: Optional[EpisodeResult] = None,
+    thresholds: Optional[Dict[str, float]] = None,
+    episode_history: Optional[List] = None,
+) -> List[SetpointSuggestion]:
+    """
+    Generate basic suggestions using hardcoded heuristics as fallback.
+
+    This is used when LLM is unavailable or fails.
+    """
+    suggestions: List[SetpointSuggestion] = []
+    idx = 1
+    
+    if thresholds is None:
         thresholds = {
             "high_anomaly_threshold": 0.6,
             "low_anomaly_threshold": 0.25,
@@ -402,7 +574,7 @@ async def generate_suggestions_llm(
         )
 
 
-def generate_suggestions_local(
+async def generate_suggestions_local(
     equipment_id: str,
     current_metrics: EpisodeMetrics,
     current_setpoints: Dict[str, float],
@@ -412,10 +584,11 @@ def generate_suggestions_local(
     episode_history: Optional[List] = None,
 ) -> OptimizationSuggestions:
     """
-    Generate optimization suggestions using local heuristics (no LLM).
+    Generate optimization suggestions using LLM-powered analysis.
 
-    This provides immediate suggestions based on metric analysis and
-    comparison with baseline/best known configurations.
+    This provides intelligent suggestions based on Bayesian optimization results,
+    calling the MCP LLM server to generate context-aware explanations.
+    Falls back to local heuristics if LLM is unavailable.
     Uses adaptive thresholds learned from episode history.
 
     Parameters
@@ -433,15 +606,16 @@ def generate_suggestions_local(
     best_result :
         Optional best result from optimization history.
     episode_history :
-        List of (setpoints, reward, metrics) tuples for adaptive learning.
+        List of EpisodeResult objects for adaptive learning.
 
     Returns
     -------
     OptimizationSuggestions
-        Structured suggestions with rationales.
+        Structured suggestions with LLM-generated rationales.
     """
-    suggestions = _analyze_metrics_locally(
-        current_metrics, current_setpoints, baseline_setpoints, best_result, episode_history
+    suggestions = await _analyze_metrics_with_llm(
+        equipment_id, current_metrics, current_setpoints, baseline_setpoints,
+        best_result, episode_history, optimization_goal
     )
 
     # Determine severity using adaptive thresholds

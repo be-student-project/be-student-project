@@ -92,23 +92,37 @@ async def _startup() -> None:
     """
     Start OPC UA streamer, anomaly advisor, optimization runner, and subscribe local pub/sub.
     """
+    print("=== STARTUP: _startup() called ===", flush=True)
     STREAMER.subscribe(_broadcast_event)
     STREAMER.subscribe(ADVISOR.handle_event)
 
+    print("=== STARTUP: Starting advisor ===", flush=True)
     try:
         await ADVISOR.start()
+        print("=== STARTUP: Advisor started ===", flush=True)
     except Exception as exc:
         logger.exception("Advisor failed to start; continuing without write-back: %s", exc)
+        print(f"=== STARTUP: Advisor exception: {exc} ===", flush=True)
 
+    print("=== STARTUP: Starting optimizer ===", flush=True)
+    logger.info("Starting optimization runner...")
     try:
         await OPTIMIZER.start()
+        print("=== STARTUP: Optimizer started ===", flush=True)
+        logger.info("Optimization runner start() call completed")
     except Exception as exc:
         logger.exception("Optimization runner failed to start; continuing without optimization: %s", exc)
+        print(f"=== STARTUP: Optimizer exception: {exc} ===", flush=True)
 
+    print("=== STARTUP: Starting streamer ===", flush=True)
     try:
         await STREAMER.start()
+        print("=== STARTUP: Streamer started ===", flush=True)
     except Exception as exc:
         logger.exception("OPC UA streamer failed to start; continuing without streaming: %s", exc)
+        print(f"=== STARTUP: Streamer exception: {exc} ===", flush=True)
+    
+    print("=== STARTUP: _startup() complete ===", flush=True)
 
 
 @app.on_event("shutdown")
