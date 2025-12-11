@@ -1,8 +1,8 @@
 """
 Adaptive suggestion heuristics that learn from episode history.
 
-Instead of hardcoded thresholds (10% change, 0.5 anomaly threshold, etc.),
-these functions derive suggestion parameters from observed episode patterns.
+
+These functions derive suggestion parameters from observed episode patterns.
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ def compute_optimal_return_factor(
     """
     Compute optimal return factor for bringing a parameter back toward baseline.
     
-    Instead of hardcoded 0.5 (halfway), analyzes episode history to find
+    Analyzes episode history to find
     the return factor that historically led to best improvements.
     
     Parameters

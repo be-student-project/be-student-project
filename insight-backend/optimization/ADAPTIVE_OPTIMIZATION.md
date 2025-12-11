@@ -93,7 +93,6 @@ The optimization system now features **fully adaptive learning** that eliminates
 
 **What it does:**
 - Discovers optimal baseline from historical best results
-- Replaces hardcoded DEFAULT_BASELINE_SETPOINTS
 - Updates automatically as better configs are found
 
 **Access:**
@@ -226,40 +225,7 @@ OPTIMIZATION_COOLDOWN_SEC=120.0
 OPTIMIZATION_STATE_PATH=/data/bayesian_optimizer_state.pkl
 ```
 
-## Benefits Over Hardcoded System
 
-### Before (Hardcoded)
-```python
-# Fixed bounds - never adapt
-DEFAULT_PARAMETER_BOUNDS = {
-    "Recipe.LineSpeed": (80.0, 120.0),  # Wrong parameter names!
-    "Recipe.Tension": (30.0, 60.0),
-}
-
-# Fixed reward weights
-w_thr = 1.0
-w_anom = 2.0  # Never changes even if anomalies are low
-
-# Fixed acquisition
-xi = 0.01  # Never adapts to situation
-```
-
-### After (Adaptive)
-```python
-# Bounds learned from top performers
-adaptive_bounds = {
-    "ChuckSpeedRPM": (92.0, 118.0),  # Narrows to successful range
-}
-
-# Weights adapt to current needs
-reward_weights = {
-    "throughput": 1.15,  # Increased (throughput is low)
-    "anomaly": 1.8,  # Decreased (anomalies controlled)
-}
-
-# Exploration adapts to progress
-xi = 0.022  # Increased (stuck on plateau)
-```
 
 ## Advanced Features
 

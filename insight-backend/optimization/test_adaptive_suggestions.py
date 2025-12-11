@@ -1,8 +1,7 @@
 """
 Test adaptive suggestion thresholds.
 
-Verifies that suggestion heuristics learn from episode history instead of
-using hardcoded values (10% reduction, 0.5 anomaly threshold, etc.).
+Verifies that suggestion heuristics learn from episode history.
 """
 
 import sys
@@ -218,7 +217,7 @@ def test_severity_inference():
 
 
 if __name__ == "__main__":
-    print("Testing adaptive suggestion system (no hardcoded thresholds)...\n")
+    print("Testing adaptive suggestion system ...\n")
     
     test_adaptive_thresholds()
     test_speed_adjustment_learning()
@@ -230,9 +229,8 @@ if __name__ == "__main__":
     print("✅ ALL ADAPTIVE SUGGESTION TESTS PASSED!")
     print("=" * 60)
     print("\n📊 Summary:")
-    print("  • Thresholds adapt from episode percentiles (not hardcoded)")
+    print("  • Thresholds adapt from episode percentiles ")
     print("  • Speed adjustments learn from successful patterns")
     print("  • Return factors optimize based on historical improvements")
     print("  • Confidence increases with consistent success")
     print("  • Severity inferred from learned thresholds")
-    print("\nNo more 10% hardcoded magic numbers! 🎉")
