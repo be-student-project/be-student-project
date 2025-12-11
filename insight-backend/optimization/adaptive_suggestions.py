@@ -18,7 +18,7 @@ logger = logging.getLogger("insight.optimization.adaptive_suggestions")
 
 
 def compute_adaptive_thresholds(
-    episode_history: List[Tuple[Dict[str, float], float, EpisodeMetrics]],
+    episode_history: List[EpisodeResult],
 ) -> Dict[str, float]:
     """
     Compute adaptive thresholds for suggestion heuristics from episode history.
@@ -51,10 +51,10 @@ def compute_adaptive_thresholds(
         }
     
     # Extract metrics from history
-    anomaly_scores = [m.avg_anomaly_score for _, _, m in episode_history]
-    alarm_fractions = [m.alarm_fraction for _, _, m in episode_history]
-    throughputs = [m.throughput_per_minute for _, _, m in episode_history]
-    rewards = [r for _, r, _ in episode_history]
+    anomaly_scores = [ep.metrics.avg_anomaly_score for ep in episode_history]
+    alarm_fractions = [ep.metrics.alarm_fraction for ep in episode_history]
+    throughputs = [ep.metrics.throughput_per_minute for ep in episode_history]
+    rewards = [ep.reward for ep in episode_history]
     
     # Compute percentiles to define thresholds
     anomaly_p75 = float(np.percentile(anomaly_scores, 75))  # Top 25% anomalies
@@ -63,16 +63,16 @@ def compute_adaptive_thresholds(
     throughput_p25 = float(np.percentile(throughputs, 25))  # Bottom 25% (low)
     
     # Compute optimal adjustment factors by comparing top/bottom quartiles
-    top_performers = sorted(episode_history, key=lambda x: x[1], reverse=True)[:len(episode_history)//4]
-    bottom_performers = sorted(episode_history, key=lambda x: x[1])[:len(episode_history)//4]
+    top_performers = sorted(episode_history, key=lambda ep: ep.reward, reverse=True)[:len(episode_history)//4]
+    bottom_performers = sorted(episode_history, key=lambda ep: ep.reward)[:len(episode_history)//4]
     
     # Analyze speed differences between good and bad episodes
     speed_reduction_factor = 0.92  # Default
     speed_increase_factor = 1.08   # Default
     
-    if "ChuckSpeedRPM" in episode_history[0][0]:
-        top_speeds = [ep[0]["ChuckSpeedRPM"] for ep in top_performers if "ChuckSpeedRPM" in ep[0]]
-        bottom_speeds = [ep[0]["ChuckSpeedRPM"] for ep in bottom_performers if "ChuckSpeedRPM" in ep[0]]
+    if "ChuckSpeedRPM" in episode_history[0].setpoints:
+        top_speeds = [ep.setpoints["ChuckSpeedRPM"] for ep in top_performers if "ChuckSpeedRPM" in ep.setpoints]
+        bottom_speeds = [ep.setpoints["ChuckSpeedRPM"] for ep in bottom_performers if "ChuckSpeedRPM" in ep.setpoints]
         
         if top_speeds and bottom_speeds:
             avg_top = np.mean(top_speeds)
@@ -105,7 +105,7 @@ def compute_optimal_return_factor(
     parameter_name: str,
     current_value: float,
     baseline_value: float,
-    episode_history: List[Tuple[Dict[str, float], float, EpisodeMetrics]],
+    episode_history: List[EpisodeResult],
 ) -> float:
     """
     Compute optimal return factor for bringing a parameter back toward baseline.
@@ -136,14 +136,16 @@ def compute_optimal_return_factor(
     improvements = []
     
     for i in range(1, len(episode_history)):
-        prev_setpoints, prev_reward, _ = episode_history[i-1]
-        curr_setpoints, curr_reward, _ = episode_history[i]
+        prev_ep = episode_history[i-1]
+        curr_ep = episode_history[i]
         
-        if parameter_name not in prev_setpoints or parameter_name not in curr_setpoints:
+        if parameter_name not in prev_ep.setpoints or parameter_name not in curr_ep.setpoints:
             continue
         
-        prev_val = prev_setpoints[parameter_name]
-        curr_val = curr_setpoints[parameter_name]
+        prev_val = prev_ep.setpoints[parameter_name]
+        curr_val = curr_ep.setpoints[parameter_name]
+        prev_reward = prev_ep.reward
+        curr_reward = curr_ep.reward
         
         # Check if moved toward baseline and reward improved
         prev_distance = abs(prev_val - baseline_value)
@@ -228,7 +230,7 @@ def infer_severity_from_metrics(
 def get_confidence_from_history(
     suggestion_type: str,
     parameter_name: Optional[str],
-    episode_history: List[Tuple[Dict[str, float], float, EpisodeMetrics]],
+    episode_history: List[EpisodeResult],
 ) -> float:
     """
     Compute confidence level for a suggestion based on historical success rate.
@@ -255,14 +257,16 @@ def get_confidence_from_history(
     total_changes = 0
     
     for i in range(1, len(episode_history)):
-        prev_setpoints, prev_reward, prev_metrics = episode_history[i-1]
-        curr_setpoints, curr_reward, curr_metrics = episode_history[i]
+        prev_ep = episode_history[i-1]
+        curr_ep = episode_history[i]
         
-        if not parameter_name or parameter_name not in prev_setpoints or parameter_name not in curr_setpoints:
+        if not parameter_name or parameter_name not in prev_ep.setpoints or parameter_name not in curr_ep.setpoints:
             continue
         
-        prev_val = prev_setpoints[parameter_name]
-        curr_val = curr_setpoints[parameter_name]
+        prev_val = prev_ep.setpoints[parameter_name]
+        curr_val = curr_ep.setpoints[parameter_name]
+        prev_reward = prev_ep.reward
+        curr_reward = curr_ep.reward
         change_ratio = curr_val / prev_val if prev_val != 0 else 1.0
         
         # Check if change matches suggestion type
@@ -282,9 +286,9 @@ def get_confidence_from_history(
             reward_improved = curr_reward > prev_reward
             
             if suggestion_type == "reduce_speed":
-                metric_improved = curr_metrics.avg_anomaly_score < prev_metrics.avg_anomaly_score
+                metric_improved = curr_ep.metrics.avg_anomaly_score < prev_ep.metrics.avg_anomaly_score
             elif suggestion_type == "increase_speed":
-                metric_improved = curr_metrics.throughput_per_minute > prev_metrics.throughput_per_minute
+                metric_improved = curr_ep.metrics.throughput_per_minute > prev_ep.metrics.throughput_per_minute
             else:
                 metric_improved = True
             
