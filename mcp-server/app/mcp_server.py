@@ -50,10 +50,8 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 from pydantic import BaseModel
 
 import database.database_manager as dbm
-from tools import TOOLS, validate_args
+from mcp_tools import TOOLS, validate_args
 from config.load_perf import load_performance_profile
-
-from recorder import start_background_recorder, stop_background_recorder
 
 """
 ═══════════════════════════════════════════════════════════════════════════════
@@ -70,9 +68,6 @@ logging.basicConfig(
     level=LOG_LEVEL,
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
-
-# reduce log spam from opcua
-logging.getLogger("opcua").setLevel(logging.WARNING)
 
 log = logging.getLogger("mcp.agent")
 
@@ -128,19 +123,12 @@ async def lifespan(app: FastAPI):
     be answered without incurring long initialization latency.
     """
     dbm.ensure_llm_user_with_retry(timeout=180.0, interval=2.0)
-    try:
-        start_background_recorder()
-        log.info("recorder.started")
-    except Exception as e:
-        log.error("recorder.start_failed error=%s", str(e))
-
     if AGENT_WARMUP_ENABLED:
         try:
             await _agent_warmup()
         except Exception as e:
             log.error("agent.warmup.unhandled_error message=%s", str(e), exc_info=True)
     yield
-    stop_background_recorder()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -524,47 +512,6 @@ _ag_llm = None
 _ag_lock = asyncio.Lock()
 _AG_MAX_CONCURRENT = int(os.getenv("AGENT_MAX_CONCURRENT", "1"))
 _ag_semaphore = asyncio.Semaphore(_AG_MAX_CONCURRENT)
-
-
-class LlmBusyError(Exception):
-    def __init__(self, kind: str, queue_pos: int) -> None:
-        self.kind = kind
-        self.queue_pos = queue_pos
-        super().__init__(f"LLM busy (kind={kind}, position={queue_pos})")
-
-
-_LL_QUEUE_LOCK = asyncio.Lock()
-_LL_ACTIVE = 0
-_LL_WAITING = 0
-
-
-@asynccontextmanager
-async def llm_slot(kind: str, allow_queue: bool) -> None:
-    """
-    Context manager for LLM concurrency control.
-
-    If allow_queue is True (e.g. advisor), the caller waits its turn.
-    If allow_queue is False (e.g. agent), the caller fails fast if busy.
-    """
-    global _LL_ACTIVE, _LL_WAITING
-    async with _LL_QUEUE_LOCK:
-        if _LL_ACTIVE >= _AG_MAX_CONCURRENT:
-            if not allow_queue:
-                pos = _LL_WAITING + 1
-                raise LlmBusyError(kind=kind, queue_pos=pos)
-            _LL_WAITING += 1
-            pos = _LL_WAITING
-
-    async with _ag_semaphore:
-        async with _LL_QUEUE_LOCK:
-            if _LL_WAITING > 0:
-                _LL_WAITING -= 1
-            _LL_ACTIVE += 1
-        try:
-            yield
-        finally:
-            async with _LL_QUEUE_LOCK:
-                _LL_ACTIVE -= 1
 
 _JSON_ANY_RE = re.compile(r"\{.*\}", re.S)
 
@@ -987,7 +934,7 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
         usr_text,
     )
 
-    async with llm_slot(kind="agent", allow_queue=False):
+    async with _ag_semaphore:
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
@@ -1109,7 +1056,6 @@ def _advisor_response_schema() -> Dict[str, Any]:
             "equipment_id": {"type": "string"},
             "anomaly_type": {"type": "string"},
             "severity": {"type": "string"},
-            "analysis": {"type": "string"},
             "suggestions": {
                 "type": "array",
                 "minItems": 1,
@@ -1129,7 +1075,7 @@ def _advisor_response_schema() -> Dict[str, Any]:
                 },
             },
         },
-        "required": ["equipment_id", "anomaly_type", "severity", "analysis", "suggestions"],
+        "required": ["equipment_id", "anomaly_type", "severity", "suggestions"],
     }
 
 
@@ -1150,7 +1096,6 @@ def _advisor_system_text() -> str:
         '  \"equipment_id\": \"<same equipment id as input>\",\n'
         '  \"anomaly_type\": \"<same anomaly_type as input>\",\n'
         '  \"severity\": \"none|low|moderate|high|critical|unknown\",\n'
-        '  \"analysis\": \"<2-3 sentences explaining what is happening and why>\",\n'
         "  \"suggestions\": [\n"
         "    {\n"
         '      \"target_tag\": \"<short logical tag or parameter name to adjust>\",\n'
@@ -1228,7 +1173,7 @@ async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
         req_model.threshold,
     )
 
-    async with llm_slot(kind="advisor", allow_queue=True):
+    async with _ag_semaphore:
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
@@ -1325,22 +1270,6 @@ async def agent_solve(body: AgentRequest):
                 text,
             )
             return JSONResponse(response)
-    except LlmBusyError as e:
-        code_label = "200"
-        msg = (
-            "The AI is currently busy handling another request "
-            "and cannot answer right now. Please try again shortly."
-        )
-        log.warning("agent.solve.busy kind=%s position=%d", e.kind, e.queue_pos)
-        return JSONResponse(
-            {
-                "ok": False,
-                "error": msg,
-                "reason": "LLM_BUSY",
-                "queue_position": e.queue_pos,
-            },
-            status_code=200,
-        )
     except Exception as e:
         code_label = "400"
         log.error(
@@ -1389,22 +1318,6 @@ async def agent_solve_stream(req: Request):
                 yield f"event: tool\ndata: {json.dumps(jsonable_encoder(proposal))}\n\n"
                 yield f"event: result-size\ndata: {json.dumps({'ok': True, 'size': size})}\n\n"
                 yield f"event: result\ndata: {json.dumps(jsonable_encoder(result))}\n\n"
-            except LlmBusyError as e:
-                log.warning(
-                    "agent.stream.busy kind=%s position=%d",
-                    e.kind, e.queue_pos
-                )
-                payload = {
-                    "ok": False,
-                    "reason": "LLM_BUSY",
-                    "queue_position": e.queue_pos,
-                    "message": (
-                        "The AI is currently busy (e.g. analyzing an anomaly). "
-                        "Please try again shortly."
-                    ),
-                }
-                yield f"event: error\ndata: {json.dumps(payload)}\n\n"
-                break
             except Exception as e:
                 log.error(
                     "agent.stream.error message=%s",
@@ -1461,21 +1374,6 @@ async def advisor_suggest(body: AdvisorRequest):
             count,
         )
         return JSONResponse({"ok": True, "result": result_obj})
-    except LlmBusyError as e:
-        code_label = "503"
-        log.warning(
-            "advisor.suggest.busy equipment_id=%s anomaly_type=%s position=%d",
-            body.equipment_id, body.anomaly_type, e.queue_pos,
-        )
-        return JSONResponse(
-            {
-                "ok": False,
-                "error": "LLM is temporarily busy; advisor could not compute suggestions.",
-                "reason": "LLM_BUSY",
-                "queue_position": e.queue_pos,
-            },
-            status_code=503,
-        )
     except Exception as e:
         code_label = "400"
         log.error(

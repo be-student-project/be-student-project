@@ -5,7 +5,6 @@ import json
 import base64
 import time
 import logging
-from contextlib import asynccontextmanager
 from typing import List, Dict, Optional, AsyncIterator
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -19,66 +18,12 @@ from inference.engine import AnomalyEngine
 from explanation.mcp_client import generate_explanation_async, stream_explanation_sse
 from opcua_client.streamer import Streamer
 from explanation.advisor import AnomalyAdvisor
-from anomalies import store as anomaly_store
-from api import anomalies as anomalies_api
-
-logger = logging.getLogger("insight.api")
-
-ENGINE = AnomalyEngine()
-STREAMER = Streamer(ENGINE)
-ADVISOR = AnomalyAdvisor()
-
-EXPLAIN_COUNTER = Counter("explanations_total", "Explanation requests", ["provider", "status"])
-EXPLAIN_LATENCY = Histogram("explain_latency_seconds", "Latency of /explain")
-SSE_SUBSCRIBERS = Gauge("sse_subscribers", "Active SSE subscribers")
-WS_SUBSCRIBERS = Gauge("ws_subscribers", "Active WebSocket subscribers")
-
-_sse_subscribers: set[asyncio.Queue[str]] = set()
-_ws_subscribers: set[WebSocket] = set()
-_heartbeat_interval = 15.0
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """
-    Application lifespan: initialize DB schema, subscribe streamer/advisor,
-    start background tasks, and shut them down cleanly.
-    """
-    STREAMER.subscribe(_broadcast_event)
-    STREAMER.subscribe(anomaly_store.handle_event)
-    STREAMER.subscribe(ADVISOR.handle_event)
-
-    anomaly_store.init_schema()
-
-    try:
-        await ADVISOR.start()
-    except Exception as exc:
-        logger.exception("Advisor failed to start; continuing without write-back: %s", exc)
-
-    try:
-        await STREAMER.start()
-    except Exception as exc:
-        logger.exception("OPC UA streamer failed to start; continuing without streaming: %s", exc)
-
-    try:
-        yield
-    finally:
-        try:
-            await STREAMER.stop()
-        except Exception:
-            logger.exception("Failed to stop OPC UA streamer cleanly")
-
-        try:
-            await ADVISOR.stop()
-        except Exception:
-            logger.exception("Failed to stop advisor cleanly")
 
 
 app = FastAPI(
     title="Insight Backend",
     version="0.2.2",
     description="Live anomaly streaming (SSE/WS) + LLM explanations (MCP)",
-    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -89,7 +34,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(anomalies_api.router)
+ENGINE = AnomalyEngine()
+STREAMER = Streamer(ENGINE)
+ADVISOR = AnomalyAdvisor()
+
+logger = logging.getLogger("insight.api")
+
+EXPLAIN_COUNTER = Counter("explanations_total", "Explanation requests", ["provider", "status"])
+EXPLAIN_LATENCY = Histogram("explain_latency_seconds", "Latency of /explain")
+SSE_SUBSCRIBERS = Gauge("sse_subscribers", "Active SSE subscribers")
+WS_SUBSCRIBERS = Gauge("ws_subscribers", "Active WebSocket subscribers")
 
 
 class DetectRequest(BaseModel):
@@ -131,23 +85,51 @@ class ExplainStreamRequest(ExplainRequest):
     pass
 
 
+@app.on_event("startup")
+async def _startup() -> None:
+    """
+    Start OPC UA streamer, anomaly advisor, and subscribe local pub/sub.
+    """
+    STREAMER.subscribe(_broadcast_event)
+    STREAMER.subscribe(ADVISOR.handle_event)
+
+    try:
+        await ADVISOR.start()
+    except Exception as exc:
+        logger.exception("Advisor failed to start; continuing without write-back: %s", exc)
+
+    try:
+        await STREAMER.start()
+    except Exception as exc:
+        logger.exception("OPC UA streamer failed to start; continuing without streaming: %s", exc)
+
+
+@app.on_event("shutdown")
+async def _shutdown() -> None:
+    """
+    Stop OPC UA streamer and anomaly advisor on shutdown.
+    """
+    await STREAMER.stop()
+    await ADVISOR.stop()
+
+
+_sse_subscribers: set[asyncio.Queue[str]] = set()
+_ws_subscribers: set[WebSocket] = set()
+_heartbeat_interval = 15.0
+
+
 async def _broadcast_event(ev: dict) -> None:
     """
     Broadcast an anomaly event to all SSE and WebSocket subscribers.
     """
-    if ev.get("type") != "score":
-        return
-
     payload = json.dumps(ev, separators=(",", ":"))
     sse_chunk = f"data: {payload}\n\n"
-
     for q in list(_sse_subscribers):
         try:
             q.put_nowait(sse_chunk)
         except Exception:
             _sse_subscribers.discard(q)
             SSE_SUBSCRIBERS.set(len(_sse_subscribers))
-
     dead: List[WebSocket] = []
     for ws in list(_ws_subscribers):
         try:

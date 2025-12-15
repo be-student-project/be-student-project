@@ -130,7 +130,7 @@ The system supports GPU acceleration with the following hardware:
 - **NVIDIA GPUs**: Works with `compose.yml` on WSL2/Linux/Windows (requires NVIDIA Driver + Docker GPU support) (40-60+ tokens/sec)
 - **AMD GPUs**: Supported via ROCm on native Linux (requires ROCm installation) (25-50 tokens/sec)
 
-**📌 IMPORTANT: What to install locally?** → **[mcp-server/PREREQUISITES.md](GPU_PREREQUISITES.md)**
+**📌 IMPORTANT: What to install locally?** → **[mcp-server/PREREQUISITES.md](mcp-server/PREREQUISITES.md)**
 
 
 **📚 General GPU Setup**: [mcp-server/GPU_SETUP_GUIDE.md](mcp-server/GPU_SETUP_GUIDE.md)

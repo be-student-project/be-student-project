@@ -1,0 +1,11 @@
+{
+  "sensors": [
+    {"id": 1, "room": 1, "name": "Room A Temperature", "unit": "°C"},
+    {"id": 2, "room": 1, "name": "Room A Humidity",    "unit": "%RH"}
+  ],
+  "readings": [
+    {"id": 1, "sensor_id": 1, "date": "2025-09-25 17:23:53+00:00", "value": 21.76},
+    {"id": 2, "sensor_id": 1, "date": "2025-09-25 17:28:53+00:00", "value": 21.78},
+    {"id": 3, "sensor_id": 2, "date": "2025-09-25 17:23:53+00:00", "value": 45.40}
+  ]
+}

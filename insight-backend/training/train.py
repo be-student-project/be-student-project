@@ -95,8 +95,6 @@ def load_hist_csvs(
                 feat_idx.append(idx[name])
 
             for row in reader:
-                if not row or len(row) <= machine_idx:
-                    continue
                 m_id = int(row[machine_idx])
                 if machines is not None and m_id not in machines:
                     continue

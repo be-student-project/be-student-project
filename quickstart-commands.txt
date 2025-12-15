@@ -7,9 +7,6 @@ Build & Up
 # Full stack: runtime + mcp + db + insight
 docker compose -f compose.yml up -d --build
 
-# GPU version of insight (if applicable)
-docker compose -f compose.yml -f compose.gpu.yml up -d --build
-
 # Simulator only (OPC UA server)
 docker compose -f compose.sim.yml up -d --build opc-sim
 
@@ -27,6 +24,32 @@ docker compose -f compose.sim.yml down
 docker compose -f compose.yml down -v
 docker volume rm beijerelectronicsstudentprojekt_mysql-data || true
 
+Quick Status & Logs
+# Container table
+docker compose -f compose.yml ps
+docker compose -f compose.sim.yml ps
+
+# Last N lines of logs
+docker compose -f compose.yml logs -n 100 mcp
+docker compose -f compose.yml logs -n 100 insight
+docker compose -f compose.yml logs -n 100 db
+docker compose -f compose.sim.yml logs -n 100 opc-sim
+
+# Follow logs
+docker compose -f compose.yml logs -f mcp
+
+Sanity Checks
+# MCP gateway liveness
+curl -s http://localhost:8090/health | python -m json.tool
+
+# MCP DB readiness (LLM read-only connection)
+curl -s http://localhost:8090/db/ready | python -m json.tool
+
+# Insight status
+curl -s http://localhost:8088/status | python -m json.tool
+
+# Insight SSE stream
+curl -N http://localhost:8088/stream/sse
 
 MCP JSON-RPC
 # Initialize
@@ -43,6 +66,12 @@ curl -s -X POST http://localhost:8090/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
   | python -m json.tool
 
+LLM Runtime (llama.cpp server on 8091)
+# Simple completion
+curl -s -X POST "http://localhost:8091/v1/chat/completions" \
+  -H "Content-Type: application/json" \
+  --data '{"model":"/models/Qwen3-8B-Q4_K_M.gguf","messages":[{"role":"user","content":"Say hi in one sentence."}],"stream":false}' \
+  | python -m json.tool
 
 Insight Explain (non-stream + stream)
 # Non-stream explain

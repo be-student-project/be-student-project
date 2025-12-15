@@ -387,7 +387,6 @@ class Streamer:
                             told_unresolvable = True
                         await asyncio.sleep(RESOLVE_BACKOFF_SEC)
                         continue
-                    # In 'on' mode with unresolvable host, we log and retry but don't crash
                     logger.warning(
                         "OPC UA endpoint not resolvable: %s (retrying)",
                         OPCUA_ENDPOINT,
