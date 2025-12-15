@@ -270,6 +270,86 @@ class MachineSimulator:
             advisor, "Advisor", "SuggestionLastUpdated", "", ua.VariantType.String
         )
 
+        # Optimization folder - separate from Advisor for optimization-specific suggestions
+        optimizer = machine_node.add_object(ns_idx, "Optimizer")
+
+        self.opt_enabled = optimizer.add_variable(
+            ns_idx,
+            "OptimizationEnabled",
+            ua.Variant(True, ua.VariantType.Boolean),
+        )
+        self.opt_enabled.set_writable()
+
+        self.opt_available = optimizer.add_variable(
+            ns_idx,
+            "SuggestionAvailable",
+            ua.Variant(False, ua.VariantType.Boolean),
+        )
+        self.opt_available.set_writable()
+
+        self.opt_target = optimizer.add_variable(
+            ns_idx,
+            "TargetTag",
+            ua.Variant("", ua.VariantType.String),
+        )
+        self.opt_target.set_writable()
+
+        self.opt_target_id = optimizer.add_variable(
+            ns_idx,
+            "TargetID",
+            ua.Variant(0, ua.VariantType.Int16),
+        )
+        self.opt_target_id.set_writable()
+
+        self.opt_val = optimizer.add_variable(
+            ns_idx,
+            "SuggestedValue",
+            ua.Variant(0.0, ua.VariantType.Double),
+        )
+        self.opt_val.set_writable()
+
+        self.opt_msg = optimizer.add_variable(
+            ns_idx,
+            "SuggestionMessage",
+            ua.Variant("", ua.VariantType.String),
+        )
+        self.opt_msg.set_writable()
+
+        self.opt_confidence = optimizer.add_variable(
+            ns_idx,
+            "Confidence",
+            ua.Variant(0.0, ua.VariantType.Double),
+        )
+        self.opt_confidence.set_writable()
+
+        self.opt_severity = optimizer.add_variable(
+            ns_idx,
+            "Severity",
+            ua.Variant("none", ua.VariantType.String),
+        )
+        self.opt_severity.set_writable()
+
+        self.opt_episode_count = optimizer.add_variable(
+            ns_idx,
+            "EpisodeCount",
+            ua.Variant(0, ua.VariantType.Int32),
+        )
+        self.opt_episode_count.set_writable()
+
+        self.opt_best_reward = optimizer.add_variable(
+            ns_idx,
+            "BestReward",
+            ua.Variant(0.0, ua.VariantType.Double),
+        )
+        self.opt_best_reward.set_writable()
+
+        self.opt_accept = optimizer.add_variable(
+            ns_idx,
+            "AcceptCommand",
+            ua.Variant(False, ua.VariantType.Boolean),
+        )
+        self.opt_accept.set_writable()
+
         self.tag_registry = {
             "WaitOffset": {"node": self.wait_offset, "id": 10},
             "TapeLength": {"node": self.tape_length, "id": 20},
@@ -482,6 +562,7 @@ class MachineSimulator:
             )
 
         self._apply_advisor_accept_if_needed()
+        self._apply_optimizer_accept_if_needed()
 
     def _apply_advisor_accept_if_needed(self) -> None:
         """
@@ -527,6 +608,46 @@ class MachineSimulator:
         self.adv_available.set_value(ua.Variant(False, ua.VariantType.Boolean))
         self.adv_accept.set_value(ua.Variant(False, ua.VariantType.Boolean))
         self.adv_target_id.set_value(ua.Variant(0, ua.VariantType.Int16))
+
+    def _apply_optimizer_accept_if_needed(self) -> None:
+        """
+        If the operator has accepted an optimizer suggestion via Optimizer.AcceptCommand,
+        apply the proposed value to the mapped process tag and clear the optimizer
+        mailbox variables.
+        """
+        try:
+            accepted = bool(self.opt_accept.get_value())
+        except Exception:
+            accepted = False
+
+        if not accepted:
+            return
+
+        target_name = self.opt_target.get_value() or ""
+        registry_item = self.tag_registry.get(target_name)
+        new_val = self.opt_val.get_value()
+
+        if registry_item is None:
+            logger.warning(
+                "[%s] Optimizer accept for unknown tag '%s'", self.name, target_name
+            )
+        else:
+            target_node = registry_item["node"]
+            vtype = target_node.get_data_type_as_variant_type()
+
+            if vtype in (ua.VariantType.Int16, ua.VariantType.Int32):
+                cast_val = int(new_val)
+            else:
+                cast_val = float(new_val)
+
+            target_node.set_value(ua.Variant(cast_val, vtype))
+            msg = f"Applied {target_name} = {cast_val}"
+            self.opt_msg.set_value(ua.Variant(msg, ua.VariantType.String))
+            logger.info("[%s] Optimizer applied %s=%s", self.name, target_name, cast_val)
+
+        self.opt_available.set_value(ua.Variant(False, ua.VariantType.Boolean))
+        self.opt_accept.set_value(ua.Variant(False, ua.VariantType.Boolean))
+        self.opt_target_id.set_value(ua.Variant(0, ua.VariantType.Int16))
 
     def _update_axes_and_web(self, dt: float) -> None:
         """

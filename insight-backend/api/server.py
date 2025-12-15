@@ -10,7 +10,7 @@ from typing import List, Dict, Optional, AsyncIterator
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel, Field
 from prometheus_client import Counter, Gauge, Histogram, CONTENT_TYPE_LATEST, generate_latest
 
@@ -19,6 +19,7 @@ from inference.engine import AnomalyEngine
 from explanation.mcp_client import generate_explanation_async, stream_explanation_sse
 from opcua_client.streamer import Streamer
 from explanation.advisor import AnomalyAdvisor
+from optimization.runner_loop import OptimizationRunner
 from anomalies import store as anomaly_store
 from api import anomalies as anomalies_api
 
@@ -27,6 +28,7 @@ logger = logging.getLogger("insight.api")
 ENGINE = AnomalyEngine()
 STREAMER = Streamer(ENGINE)
 ADVISOR = AnomalyAdvisor()
+OPTIMIZER = OptimizationRunner(engine=ENGINE)
 
 EXPLAIN_COUNTER = Counter("explanations_total", "Explanation requests", ["provider", "status"])
 EXPLAIN_LATENCY = Histogram("explain_latency_seconds", "Latency of /explain")
@@ -89,6 +91,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 app.include_router(anomalies_api.router)
 
 
@@ -129,6 +132,59 @@ class ExplainStreamRequest(ExplainRequest):
     Identical to ExplainRequest, used by the streaming endpoint.
     """
     pass
+
+
+@app.on_event("startup")
+async def _startup() -> None:
+    """
+    Start OPC UA streamer, anomaly advisor, optimization runner, and subscribe local pub/sub.
+    """
+    print("=== STARTUP: _startup() called ===", flush=True)
+    STREAMER.subscribe(_broadcast_event)
+    STREAMER.subscribe(ADVISOR.handle_event)
+
+    print("=== STARTUP: Starting advisor ===", flush=True)
+    try:
+        await ADVISOR.start()
+        print("=== STARTUP: Advisor started ===", flush=True)
+    except Exception as exc:
+        logger.exception("Advisor failed to start; continuing without write-back: %s", exc)
+        print(f"=== STARTUP: Advisor exception: {exc} ===", flush=True)
+
+    print("=== STARTUP: Starting optimizer ===", flush=True)
+    logger.info("Starting optimization runner...")
+    try:
+        await OPTIMIZER.start()
+        print("=== STARTUP: Optimizer started ===", flush=True)
+        logger.info("Optimization runner start() call completed")
+    except Exception as exc:
+        logger.exception("Optimization runner failed to start; continuing without optimization: %s", exc)
+        print(f"=== STARTUP: Optimizer exception: {exc} ===", flush=True)
+
+    print("=== STARTUP: Starting streamer ===", flush=True)
+    try:
+        await STREAMER.start()
+        print("=== STARTUP: Streamer started ===", flush=True)
+    except Exception as exc:
+        logger.exception("OPC UA streamer failed to start; continuing without streaming: %s", exc)
+        print(f"=== STARTUP: Streamer exception: {exc} ===", flush=True)
+    
+    print("=== STARTUP: _startup() complete ===", flush=True)
+
+
+@app.on_event("shutdown")
+async def _shutdown() -> None:
+    """
+    Stop OPC UA streamer, anomaly advisor, and optimization runner on shutdown.
+    """
+    await STREAMER.stop()
+    await ADVISOR.stop()
+    await OPTIMIZER.stop()
+
+
+_sse_subscribers: set[asyncio.Queue[str]] = set()
+_ws_subscribers: set[WebSocket] = set()
+_heartbeat_interval = 15.0
 
 
 async def _broadcast_event(ev: dict) -> None:
@@ -173,13 +229,21 @@ def status() -> Dict[str, object]:
     }
 
 
+@app.get("/optimization/status")
+def optimization_status() -> Dict[str, object]:
+    """
+    Optimization runner status and metrics.
+    """
+    return OPTIMIZER.get_status()
+
+
 @app.get("/metrics")
-def metrics() -> StreamingResponse:
+def metrics() -> Response:
     """
     Prometheus metrics exposition endpoint.
     """
-    return StreamingResponse(
-        generate_latest(),
+    return Response(
+        content=generate_latest(),
         media_type=CONTENT_TYPE_LATEST,
     )
 

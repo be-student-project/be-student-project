@@ -17,6 +17,13 @@
 # Mono auto generated files
 mono_crash.*
 
+# Python-related files
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+*.venv/
+
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/
@@ -421,6 +428,6 @@ FodyWeavers.xsd
 .idea
 
 # Ignore specific models, keep directory structure for convenience
-
+/insight/models/lstm_ae.pt
 .fake
 /mcp-server/models/Qwen3-8B-Q4_K_M.gguf
