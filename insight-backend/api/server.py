@@ -43,7 +43,7 @@ _heartbeat_interval = 15.0
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """
-    Application lifespan: initialize DB schema, subscribe streamer/advisor,
+    Application lifespan: initialize DB schema, subscribe streamer/advisor/optimizer,
     start background tasks, and shut them down cleanly.
     """
     STREAMER.subscribe(_broadcast_event)
@@ -52,13 +52,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     anomaly_store.init_schema()
 
+    logger.info("Starting advisor...")
     try:
         await ADVISOR.start()
+        logger.info("Advisor started successfully")
     except Exception as exc:
         logger.exception("Advisor failed to start; continuing without write-back: %s", exc)
 
+    logger.info("Starting optimization runner...")
+    try:
+        await OPTIMIZER.start()
+        logger.info("Optimization runner started successfully")
+    except Exception as exc:
+        logger.exception("Optimization runner failed to start; continuing without optimization: %s", exc)
+
+    logger.info("Starting OPC UA streamer...")
     try:
         await STREAMER.start()
+        logger.info("OPC UA streamer started successfully")
     except Exception as exc:
         logger.exception("OPC UA streamer failed to start; continuing without streaming: %s", exc)
 
@@ -69,6 +80,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await STREAMER.stop()
         except Exception:
             logger.exception("Failed to stop OPC UA streamer cleanly")
+
+        try:
+            await OPTIMIZER.stop()
+        except Exception:
+            logger.exception("Failed to stop optimization runner cleanly")
 
         try:
             await ADVISOR.stop()
@@ -132,54 +148,6 @@ class ExplainStreamRequest(ExplainRequest):
     Identical to ExplainRequest, used by the streaming endpoint.
     """
     pass
-
-
-@app.on_event("startup")
-async def _startup() -> None:
-    """
-    Start OPC UA streamer, anomaly advisor, optimization runner, and subscribe local pub/sub.
-    """
-    print("=== STARTUP: _startup() called ===", flush=True)
-    STREAMER.subscribe(_broadcast_event)
-    STREAMER.subscribe(ADVISOR.handle_event)
-
-    print("=== STARTUP: Starting advisor ===", flush=True)
-    try:
-        await ADVISOR.start()
-        print("=== STARTUP: Advisor started ===", flush=True)
-    except Exception as exc:
-        logger.exception("Advisor failed to start; continuing without write-back: %s", exc)
-        print(f"=== STARTUP: Advisor exception: {exc} ===", flush=True)
-
-    print("=== STARTUP: Starting optimizer ===", flush=True)
-    logger.info("Starting optimization runner...")
-    try:
-        await OPTIMIZER.start()
-        print("=== STARTUP: Optimizer started ===", flush=True)
-        logger.info("Optimization runner start() call completed")
-    except Exception as exc:
-        logger.exception("Optimization runner failed to start; continuing without optimization: %s", exc)
-        print(f"=== STARTUP: Optimizer exception: {exc} ===", flush=True)
-
-    print("=== STARTUP: Starting streamer ===", flush=True)
-    try:
-        await STREAMER.start()
-        print("=== STARTUP: Streamer started ===", flush=True)
-    except Exception as exc:
-        logger.exception("OPC UA streamer failed to start; continuing without streaming: %s", exc)
-        print(f"=== STARTUP: Streamer exception: {exc} ===", flush=True)
-    
-    print("=== STARTUP: _startup() complete ===", flush=True)
-
-
-@app.on_event("shutdown")
-async def _shutdown() -> None:
-    """
-    Stop OPC UA streamer, anomaly advisor, and optimization runner on shutdown.
-    """
-    await STREAMER.stop()
-    await ADVISOR.stop()
-    await OPTIMIZER.stop()
 
 
 _sse_subscribers: set[asyncio.Queue[str]] = set()

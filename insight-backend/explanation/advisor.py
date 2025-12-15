@@ -436,6 +436,7 @@ class AnomalyAdvisor:
         async with self._opc_lock:
             nodes = self._equipment_nodes.get(equipment_id, {})
             anomaly_nodes = nodes.get("anomaly", {})
+            advisor_nodes = nodes.get("advisor", {})
 
             try:
                 if anomaly_nodes:
@@ -454,9 +455,7 @@ class AnomalyAdvisor:
                     advisor_nodes["message"].set_value(ua.Variant("", ua.VariantType.String))
                     advisor_nodes["accept"].set_value(ua.Variant(False, ua.VariantType.Boolean))
 
-                logger.info(
-                    "Cleared anomaly state for %s (advisor state kept)", equipment_id
-                )
+                logger.info("Cleared anomaly and advisor state for %s", equipment_id)
             except Exception as exc:
                 logger.exception(
                     "Failed to clear OPC UA anomaly state for %s: %s",
