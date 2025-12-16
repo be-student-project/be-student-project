@@ -17,11 +17,6 @@
 # Mono auto generated files
 mono_crash.*
 
-#pythob venv
-venv/
-.venv/
-*venv*/
-
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/

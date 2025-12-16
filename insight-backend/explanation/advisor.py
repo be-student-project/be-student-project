@@ -207,6 +207,7 @@ class AnomalyAdvisor:
 
                 logger.info("Advisor: connecting to OPC UA endpoint: %s", OPCUA_ENDPOINT)
                 client = Client(OPCUA_ENDPOINT)
+                client.uaclient._timeout = 10  # Increase connection timeout to 10 seconds
                 client.connect()
 
                 async with self._opc_lock:

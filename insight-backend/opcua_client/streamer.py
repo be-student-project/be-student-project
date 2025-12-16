@@ -396,6 +396,7 @@ class Streamer:
                     continue
 
             client = Client(OPCUA_ENDPOINT)
+            client.uaclient._timeout = 10  # Increase connection timeout to 10 seconds
             sub = None
             handles = None
             try:
