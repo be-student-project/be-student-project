@@ -51,7 +51,7 @@ class PerfProfile:
     # Inference parameters
     temp: float = 0.7  # Higher temperature for more varied responses
     top_p: float = 0.95
-    max_tokens: int = 512  # Longer responses for better answers
+    max_tokens: int = 1024  # Longer responses for better answers
 
     # Profile metadata
     profile_name: str = "custom"
