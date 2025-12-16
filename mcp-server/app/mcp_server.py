@@ -923,7 +923,10 @@ def _agent_system_text() -> str:
         "- Do not search for exact snake_case error codes in the manual unless explicitly asked.\n\n"
         "STRICT FORMATTING RULES:\n"
         "- Do NOT use emojis anywhere in your response (e.g., ❌, ⏳, 🛠, 📦).\n"
-        "- Do NOT use markdown bolding or lists in the 'text' field of JSON responses."
+        "- Do NOT use markdown bolding or lists in the 'text' field of JSON responses.\n\n"
+        "FAIL-SAFE:\n"
+        "- If a tool returns no results, do NOT retry the exact same arguments.\n"
+        "- You MUST change your query (e.g., broader search) or answer that you found nothing."
     )
 
 
@@ -1788,6 +1791,7 @@ async def agent_solve_stream(req: Request):
                         "content": (
                             "Tool result received:\n"
                             f"{compact}\n\n"
+                            "If the result was empty or irrelevant, do NOT retry the same arguments. Try a different query or stop.\n"
                             "If more data is needed, call ONE next tool. Otherwise return an answer.\n"
                             "Return ONLY JSON with the required schema. Do not use emojis."
                         ),
