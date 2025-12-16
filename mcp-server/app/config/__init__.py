@@ -54,17 +54,6 @@ def db_url() -> str:
     """
     return os.getenv("DB_URL", "")
 
-
-def data_source() -> Dict[str, str]:
-    """
-    Return data source selection and file path for file mode.
-    """
-    return {
-        "data_source": _env_str("DATA_SOURCE", "sql").strip().lower(),
-        "mock_file": _env_str("MOCK_FILE", "/app/mock/mock_data.json"),
-    }
-
-
 def select_provider() -> Dict[str, Any]:
     """
     Return provider configuration for the in-process llama.cpp backend.
@@ -118,6 +107,5 @@ __all__ = [
     "hw_profile",
     "app_bind",
     "db_url",
-    "data_source",
     "select_provider",
 ]
