@@ -396,6 +396,21 @@ class AnomalyAdvisor:
                 advisor_nodes["value"] = self._find_child_by_name(advisor, "SuggestedValue")
                 advisor_nodes["message"] = self._find_child_by_name(advisor, "SuggestionMessage")
                 advisor_nodes["accept"] = self._find_child_by_name(advisor, "AcceptCommand")
+
+                # Try to discover extended legacy nodes (optional)
+                for key, bname in [
+                    ("title", "SuggestionTitle"),
+                    ("summary", "SuggestionSummary"),
+                    ("severity_str", "SuggestionSeverity"),
+                    ("action_count", "SuggestionActionCount"),
+                    ("action1", "SuggestionAction1"),
+                    ("action2", "SuggestionAction2"),
+                    ("action3", "SuggestionAction3"),
+                ]:
+                    try:
+                        advisor_nodes[key] = self._find_child_by_name(advisor, bname)
+                    except Exception:
+                        pass
             except Exception:
                 logger.warning(
                     "Equipment %s has no Advisor folder; advisor suggestions disabled for this equipment",
@@ -561,6 +576,13 @@ class AnomalyAdvisor:
                     advisor_nodes.get("value").set_value(ua.Variant(0.0, ua.VariantType.Double))
                     advisor_nodes.get("message").set_value(ua.Variant("", ua.VariantType.String))
                     advisor_nodes.get("accept").set_value(ua.Variant(False, ua.VariantType.Boolean))
+
+                    # Clear extended legacy nodes
+                    for k in ["title", "summary", "severity_str", "action1", "action2", "action3"]:
+                        if k in advisor_nodes:
+                            advisor_nodes[k].set_value(ua.Variant("", ua.VariantType.String))
+                    if "action_count" in advisor_nodes:
+                        advisor_nodes["action_count"].set_value(ua.Variant(0, ua.VariantType.Int16))
 
                 logger.info("Cleared anomaly and advisor state for %s", equipment_id)
             except Exception as exc:
@@ -779,7 +801,23 @@ class AnomalyAdvisor:
                         advisor_nodes["target_tag"].set_value(ua.Variant(target_tag, ua.VariantType.String))
                         advisor_nodes["target_id"].set_value(ua.Variant(tag_id, ua.VariantType.Int16))
                         advisor_nodes["value"].set_value(ua.Variant(float(value), ua.VariantType.Double))
+                        advisor_nodes["value"].set_value(ua.Variant(float(value), ua.VariantType.Double))
                         advisor_nodes["message"].set_value(ua.Variant(msg, ua.VariantType.String))
+
+                    # Write to extended legacy nodes if available
+                    if "title" in advisor_nodes:
+                        advisor_nodes["title"].set_value(ua.Variant(title or short_text, ua.VariantType.String))
+                    if "summary" in advisor_nodes:
+                        advisor_nodes["summary"].set_value(ua.Variant(analysis, ua.VariantType.String))
+                    if "severity_str" in advisor_nodes:
+                        advisor_nodes["severity_str"].set_value(ua.Variant(severity_str, ua.VariantType.String))
+                    if "action_count" in advisor_nodes:
+                        advisor_nodes["action_count"].set_value(ua.Variant(len(actions_list), ua.VariantType.Int16))
+                    
+                    for k, idx in [("action1", 0), ("action2", 1), ("action3", 2)]:
+                        val = actions_list[idx] if idx < len(actions_list) else ""
+                        if k in advisor_nodes:
+                            advisor_nodes[k].set_value(ua.Variant(val, ua.VariantType.String))
 
                 logger.info(
                     "Advisor suggestions written for %s: severity=%s suggestions=%d slots=%d",

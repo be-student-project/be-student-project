@@ -204,6 +204,112 @@ def ping_llm() -> Tuple[bool, str]:
         return False, str(e)
 
 """
+---------- SENSOR QUERY SECTION ----------
+"""
+
+def _load_sensor_config() -> List[Dict[str, Any]]:
+    """
+    Load the shared machine configuration.
+    """
+    config_path = os.path.join(os.path.dirname(__file__), "../machine_config.json")
+    if not os.path.exists(config_path):
+        return []
+    try:
+        import json
+        with open(config_path, "r") as f:
+            return json.load(f)
+    except Exception:
+        return []
+
+def get_all_sensors() -> List[Dict[str, Any]]:
+    """
+    Return a list of all sensors across all known machines.
+    
+    Generates synthetic sensor IDs based on (MachineIndex * 1000) + ConfigIndex.
+    """
+    config = _load_sensor_config()
+    machines = _get_machine_names()
+    sensors = []
+    
+    for m_idx, machine in enumerate(machines, start=1):
+        for c_idx, item in enumerate(config, start=1):
+            sid = m_idx * 1000 + c_idx
+            sensors.append({
+                "id": str(sid),
+                "sensor_id": str(sid),  # For compatibility
+                "name": f"{machine}.{item['name']}",
+                "machine": machine,
+                "column": item["name"],
+                "group": item.get("group", "Unknown"),
+                "type": item.get("type", "float"),
+                "location": f"{machine} / {item.get('group', 'Unknown')}"
+            })
+    return sensors
+
+def _get_machine_names() -> List[str]:
+    """
+    Introspect database to find Machine tables.
+    """
+    insp = inspect(ENGINE)
+    tables = insp.get_table_names()
+    # Filter for tables that look like machines (this relies on convention)
+    # or rely on environment. Let's rely on tables starting with 'Machine'.
+    return sorted([t for t in tables if t.startswith("Machine")])
+
+def get_sensor(sensor_id: int) -> Optional[Dict[str, Any]]:
+    """
+    Get details for a single sensor by ID.
+    """
+    all_s = get_all_sensors()
+    sid_str = str(sensor_id)
+    return next((s for s in all_s if s["id"] == sid_str), None)
+
+def get_sensor_readings(sensor_id: int, start: Optional[datetime] = None, end: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    """
+    Get readings for a specific sensor.
+    """
+    sensor = get_sensor(sensor_id)
+    if not sensor:
+        return []
+
+    machine = sensor["machine"]
+    col_name = sensor["column"]
+    
+    # Sanitize column name to prevent injection (though derived from config)
+    if not col_name.isalnum() and "_" not in col_name:
+        return []
+
+    query = f"SELECT created_at, `{col_name}` FROM `{machine}` WHERE 1=1"
+    params = {}
+    
+    if start:
+        query += " AND created_at >= :start"
+        params["start"] = start
+    if end:
+        query += " AND created_at <= :end"
+        params["end"] = end
+        
+    query += " ORDER BY created_at DESC LIMIT 100"
+
+    with LLM_ENGINE.connect() as conn:
+        rows = conn.execute(text(query), params).mappings().all()
+        
+    results = []
+    for r in rows:
+        val = r.get(col_name)
+        if val is not None:
+            results.append({
+                "id": 0, # Placeholder
+                "sensor_id": sensor_id,
+                "timestamp": r["created_at"].isoformat() if r["created_at"] else None,
+                "value": val,
+                "unit": "" # Unit unknown
+            })
+            
+    return results
+
+
+"""
 ---------- LLM QUERY SECTION ----------
 """
 

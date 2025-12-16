@@ -193,7 +193,7 @@ services:
       - PROFILE=gpu_accel
       - LLAMACPP_N_GPU_LAYERS=35  # Partial offload
       - LLAMACPP_N_CTX=8192
-      - LLM_MAX_TOKENS=512
+      - LLM_MAX_TOKENS=1024
     deploy:
       resources:
         reservations:

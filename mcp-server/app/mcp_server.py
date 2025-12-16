@@ -916,9 +916,14 @@ def _agent_system_text() -> str:
         'A: {"type":"tool","tool":"list_sensors","arguments":{}}\n\n'
         'Q: What is a PLC?\n'
         'A: {"type":"answer","text":"A PLC (Programmable Logic Controller) is an industrial computer used for automation..."}\n\n'
-        "IMPORTANT: When users ask to find, list, or discover items, use the appropriate listing tool. "
-        "When they ask conceptual questions, answer directly. Never use tools for explanations.\n"
-        "Do not use emojis."
+        "IMPORTANT: When users ask to find, list, or discover items, use the appropriate listing tool.\n"
+        "When they ask conceptual questions, answer directly. Never use tools for explanations.\n\n"
+        "QUERY REFINEMENT:\n"
+        "- If a user provides a technical term like 'ion_fault_suspected', search for natural language keywords like 'ionization', 'ion fault', or 'static'.\n"
+        "- Do not search for exact snake_case error codes in the manual unless explicitly asked.\n\n"
+        "STRICT FORMATTING RULES:\n"
+        "- Do NOT use emojis anywhere in your response (e.g., ❌, ⏳, 🛠, 📦).\n"
+        "- Do NOT use markdown bolding or lists in the 'text' field of JSON responses."
     )
 
 
@@ -1376,7 +1381,8 @@ def _advisor_system_text() -> str:
         "- Prefer 1-3 suggestions. Keep them specific to the current anomaly_type.\n"
         "- If you propose a parameter change, prefer mode=\"relative\" with conservative step sizes.\n"
         "- Do not propose extreme changes or unsafe actions.\n"
-        "- Always include 'actions' as a short checklist; keep each action short.\n\n"
+        "- Always include 'actions' as a short checklist; keep each action short.\n"
+        "- Do not use emojis in text fields.\n\n"
         "PARAMETER BIAS BY anomaly_type:\n"
         "- lane_drift_suspected: prefer AxisInfeedNip, WaitOffset, SpeedOffset. Start with small deltas.\n"
         "- registration_issue_suspected: prefer WaitOffset, TapeLength.\n"
@@ -1469,10 +1475,12 @@ async def _advisor_prefetch_context(req: AdvisorRequest) -> Tuple[str, str]:
     try:
         if "manual_search" in TOOLS:
             query, tags = _advisor_manual_query(req)
-            out = await _call_tool_internal(
-                "manual_search",
-                {"query": query, "tags": tags, "limit": 6},
-            )
+            # manual_search schema requires 'scenario_tag' (string) and 'max_results' (int)
+            args = {"query": query, "max_results": 6}
+            if tags:
+                args["scenario_tag"] = tags[0]
+
+            out = await _call_tool_internal("manual_search", args)
             manual_text = _tool_output_to_context_text("manual_search", out)
     except Exception as e:
         log.warning("advisor.prefetch.manual_search_failed error=%s", str(e))
@@ -1481,7 +1489,7 @@ async def _advisor_prefetch_context(req: AdvisorRequest) -> Tuple[str, str]:
         if "explain_anomaly" in TOOLS:
             overrides: Dict[str, Any] = {
                 "equipment_id": req.equipment_id,
-                "anomaly_type": req.anomaly_type,
+                # anomaly_type removed: not in explain_anomaly schema
                 "score": req.score,
                 "threshold": req.threshold,
                 "per_feature": req.per_feature or {},
@@ -1781,7 +1789,7 @@ async def agent_solve_stream(req: Request):
                             "Tool result received:\n"
                             f"{compact}\n\n"
                             "If more data is needed, call ONE next tool. Otherwise return an answer.\n"
-                            "Return ONLY JSON with the required schema."
+                            "Return ONLY JSON with the required schema. Do not use emojis."
                         ),
                     }
                 )
