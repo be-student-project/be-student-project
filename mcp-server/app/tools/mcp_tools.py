@@ -15,7 +15,7 @@ def _sql_imports():
     """
     Import SQL helpers lazily to avoid hard dependencies in file mode.
     """
-    from ..database.database_manager import (
+    from database.database_manager import (
         get_database_schema_tables,
         llm_select_query,
     )
@@ -24,12 +24,30 @@ def _sql_imports():
 async def _sql_get_database_schema_tables(_: Dict[str, Any]) -> Dict[str, Any]:
     """
     Retrieve database schema columns for all tables.
+
+    Converts the flat list of dicts into a grouped list of dicts with table name and columns.
     """
     get_database_schema_tables, _ = _sql_imports()
-    schema = get_database_schema_tables() or []
+    flat_schema = get_database_schema_tables() or []
+
+    tables_map = {}
+    for item in flat_schema:
+        t_name = item.get("table", "unknown")
+        if t_name not in tables_map:
+            tables_map[t_name] = {
+                "table_name": t_name,
+                "columns": []
+            }
+
+        tables_map[t_name]["columns"].append({
+            "column_name": item.get("column"),
+            "data_type": item.get("type")
+        })
+
+    grouped_schema = list(tables_map.values())
     return {
-        "content": [{"type": "text", "text": f"Retrieved schema for {len(schema)} table columns"}],
-        "structuredContent": {"table_columns": schema},
+        "content": [{"type": "text", "text": f"Retrieved schema for {len(grouped_schema)} table columns"}],
+        "structuredContent": {"table_columns": grouped_schema},
     }
 
 async def _sql_select_query(args: Dict[str, Any]) -> Dict[str, Any]:

@@ -672,15 +672,15 @@ def _compact_tool_feedback_for_agent(
     }
 
     if is_error:
-        payload["errorText"] = _truncate_text(err_text, 1200)
+        payload["errorText"] = _truncate_text(err_text, 4000)
         return json.dumps(payload, separators=(",", ":"))
 
     if isinstance(structured, dict):
         payload["structuredContent"] = structured
-        return _truncate_text(json.dumps(payload, separators=(",", ":")), 2200)
+        return _truncate_text(json.dumps(payload, separators=(",", ":")), 120000)
 
     if err_text:
-        payload["text"] = _truncate_text(err_text, 1200)
+        payload["text"] = _truncate_text(err_text, 4000)
         return json.dumps(payload, separators=(",", ":"))
 
     payload["note"] = "OK"
