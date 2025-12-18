@@ -10,17 +10,22 @@ Unified, lightweight stack for:
 
 - **MCP server** (`mcp-server/app`):
   - JSON-RPC 2.0 endpoint at `POST /mcp` implementing `initialize`, `tools/list`, `tools/call`.
-  - Local LLM loading in-process via `llama-cpp-python` (no external llama.cpp server needed).
-  - Database tools for listing sensors, reading rows, executing read-only `SELECT`, and an `explain_anomaly` tool.
-  - Health, metrics, and DB readiness endpoints.
+  - Local LLM loading in-process via `llama-cpp-python`.
+  - Database tools for listing sensors and `explain_anomaly` tool.
+  - **Trace Logging:** Supports tracking tool usage for UI visibility.
 
 - **Insight backend** (`insight-backend`):
-  - `/status`, `/detect`, `/explain` (non-stream), `/explain/stream` and `/explain/stream/get` (SSE).
-  - Streams live anomaly scores via SSE and WS if connected to an OPC UA source.
+  - Anomaly scoring (LSTM-AE) and operator-facing explanations.
+  - Endpoints: `/status`, `/detect`, `/explain`, and SSE streaming.
+  - [Read more in insight-backend/README.md](insight-backend/README.md)
+
+- **WebIQ HMI** (`webiq-llm-mcp`):
+  - Frontend/HMI project for visualization.
+  - Connects to the backend to display anomalies and advisor suggestions.
 
 - **Compose files**
-  - `compose.yml`: production-like stack (MCP + DB + Insight).
-  - `compose.sim.yml`: optional OPC UA simulator.
+  - `compose.yml`: Production-like stacks.
+  - `compose.sim.yml`: OPC UA simulator.
 
 ## Quick Start
 
@@ -50,6 +55,32 @@ curl -s http://localhost:8088/status
 ```bash
 docker compose -f compose.sim.yml up -d --build
 ```
+
+## Local Development Setup
+
+To run components locally (without Docker) for development:
+
+1.  **Python Environment**:
+    It is recommended to use a virtual environment.
+    ```bash
+    python -m venv .venv
+    # Windows:
+    .venv\Scripts\activate
+    # Linux/Mac:
+    source .venv/bin/activate
+    ```
+
+2.  **Install Dependencies**:
+    ```bash
+    pip install -r requirements.txt
+    # Or specific requirements for sub-modules
+    pip install -r mcp-server/requirements.txt
+    pip install -r insight-backend/requirements.txt
+    ```
+
+3.  **Environment Variables**:
+    Ensure you set necessary environment variables or use a `.env` file (see `.env.example`).
+    Key variables: `LLM_MODEL_PATH`, `DATABASE_URL`, `OPCUA_SERVER_URL`.
 
 ## Verifying LLM Tool Use
 

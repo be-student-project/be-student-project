@@ -423,6 +423,7 @@ class AnomalyAdvisor:
                     "advisor": advisor_nodes,
                     "suggestion_slots": suggestion_slots,
                 }
+                logger.info("Equipment %s discovery: found advisor keys: %s", eq_name, list(advisor_nodes.keys()))
 
     async def handle_event(self, ev: Dict) -> None:
         """
@@ -818,6 +819,8 @@ class AnomalyAdvisor:
                         val = actions_list[idx] if idx < len(actions_list) else ""
                         if k in advisor_nodes:
                             advisor_nodes[k].set_value(ua.Variant(val, ua.VariantType.String))
+                            if val:
+                                logger.info("Advisor writing %s=%s", k, val)
 
                 logger.info(
                     "Advisor suggestions written for %s: severity=%s suggestions=%d slots=%d",
