@@ -745,34 +745,55 @@ _LL_QUEUE_LOCK = asyncio.Lock()
 _LL_ACTIVE = 0
 _LL_WAITING = 0
 
-
 @asynccontextmanager
-async def llm_slot(kind: str, allow_queue: bool) -> None:
+async def llm_slot(kind: str, queue_is_inf: bool) -> None:
     """
     Context manager for LLM concurrency control.
 
-    If allow_queue is True (e.g. advisor), the caller waits its turn.
-    If allow_queue is False (e.g. agent), the caller fails fast if busy.
+    If queue_is_inf is True (e.g. advisor), the caller can always wait its turn.
+    If queue_is_inf is False (e.g. agent), the caller can only queue if no other caller is waiting.
     """
     global _LL_ACTIVE, _LL_WAITING
-    async with _LL_QUEUE_LOCK:
-        if _LL_ACTIVE >= _AG_MAX_CONCURRENT:
-            if not allow_queue:
-                pos = _LL_WAITING + 1
-                raise LlmBusyError(kind=kind, queue_pos=pos)
-            _LL_WAITING += 1
-            pos = _LL_WAITING
 
-    async with _ag_semaphore:
+    is_waiting = False
+    is_active = False
+
+    try:
         async with _LL_QUEUE_LOCK:
-            if _LL_WAITING > 0:
-                _LL_WAITING -= 1
-            _LL_ACTIVE += 1
-        try:
-            yield
-        finally:
+            if _LL_ACTIVE < _AG_MAX_CONCURRENT:
+                _LL_ACTIVE += 1
+                is_active = True
+            else:
+                if queue_is_inf and _LL_WAITING >= 1:
+                    pos = _LL_WAITING + 1
+                    raise LlmBusyError(kind=kind, queue_pos=pos)
+
+                _LL_WAITING += 1
+                is_waiting = True
+
+        async with _ag_semaphore:
+            if is_waiting:
+                async with _LL_QUEUE_LOCK:
+                    _LL_WAITING -= 1
+                    is_waiting = False
+                    _LL_ACTIVE += 1
+                    is_active = True
+
+            try:
+                yield
+            finally:
+                if is_active:
+                    async with _LL_QUEUE_LOCK:
+                        _LL_ACTIVE -= 1
+                        is_active = False
+
+    finally:
+        if is_active or is_waiting:
             async with _LL_QUEUE_LOCK:
-                _LL_ACTIVE -= 1
+                if is_active:
+                    _LL_ACTIVE -= 1
+                if is_waiting:
+                    _LL_WAITING -= 1
 
 
 _JSON_ANY_RE = re.compile(r"\{.*\}", re.S)
@@ -829,16 +850,17 @@ async def _agent_warmup():
     profile = _get_agent_profile()
 
     try:
-        await asyncio.to_thread(
-            llm.create_chat_completion,
-            messages=[
-                {"role": "system", "content": "You are a warmup assistant."},
-                {"role": "user", "content": "Reply with OK."},
-            ],
-            temperature=0.0,
-            top_p=1.0,
-            max_tokens=min(profile.max_tokens, 8),
-        )
+        async with llm_slot(kind="warmup", queue_is_inf=False):
+            await asyncio.to_thread(
+                llm.create_chat_completion,
+                messages=[
+                    {"role": "system", "content": "You are a warmup assistant."},
+                    {"role": "user", "content": "Reply with OK."},
+                ],
+                temperature=0.0,
+                top_p=1.0,
+                max_tokens=min(profile.max_tokens, 8),
+            )
         dur = time.perf_counter() - t0
         log.info("agent.warmup.success duration=%.2fs", dur)
     except Exception as e:
@@ -1205,7 +1227,7 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
         usr_text,
     )
 
-    async with llm_slot(kind="agent", allow_queue=False):
+    async with llm_slot(kind="agent", queue_is_inf=False):
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
@@ -1527,7 +1549,7 @@ async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
         req_model.threshold,
     )
 
-    async with llm_slot(kind="advisor", allow_queue=True):
+    async with llm_slot(kind="advisor", queue_is_inf=True):
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
@@ -1693,7 +1715,7 @@ async def agent_solve_stream(req: Request):
 
         for _ in range(steps):
             try:
-                async with llm_slot(kind="agent", allow_queue=False):
+                async with llm_slot(kind="agent", queue_is_inf=False):
                     raw = await asyncio.to_thread(
                         _ask_model_sync_json_messages, llm, messages, schema
                     )
