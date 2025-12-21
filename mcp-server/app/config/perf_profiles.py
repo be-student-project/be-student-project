@@ -137,7 +137,7 @@ gpu_accel = PerfProfile(
     # Same conservative inference params
     temp=0.2,
     top_p=0.95,
-    max_tokens=256,
+    max_tokens=512,
 )
 
 

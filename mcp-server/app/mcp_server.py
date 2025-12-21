@@ -764,7 +764,7 @@ async def llm_slot(kind: str, queue_is_inf: bool) -> None:
                 _LL_ACTIVE += 1
                 is_active = True
             else:
-                if queue_is_inf and _LL_WAITING >= 1:
+                if not queue_is_inf and _LL_WAITING >= 1:
                     pos = _LL_WAITING + 1
                     raise LlmBusyError(kind=kind, queue_pos=pos)
 
@@ -1713,9 +1713,10 @@ async def agent_solve_stream(req: Request):
 
         steps = max(1, max_steps)
 
-        for _ in range(steps):
+        for i in range(steps):
+            use_inf_queue = (i > 0)
             try:
-                async with llm_slot(kind="agent", queue_is_inf=False):
+                async with llm_slot(kind="agent", queue_is_inf=use_inf_queue):
                     raw = await asyncio.to_thread(
                         _ask_model_sync_json_messages, llm, messages, schema
                     )
