@@ -1,0 +1,263 @@
+<div id="test-panel" class="test-root">
+    <style>
+        .test-root {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1d29;
+            color: #e4e6eb;
+            padding: 20px;
+            height: auto;
+            min-height: 0;
+        }
+
+        .test-container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: linear-gradient(135deg, #252a3d 0%, #1e2331 100%);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .test-header {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+        }
+
+        .test-title {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .test-subtitle {
+            color: #8b92a7;
+            font-size: 14px;
+        }
+
+        .test-status {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            margin-bottom: 24px;
+        }
+
+        .status-label {
+            font-size: 14px;
+            color: #8b92a7;
+        }
+
+        .status-value {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .current-param {
+            padding: 12px 16px;
+            background: rgba(0, 212, 255, 0.1);
+            border-left: 3px solid #00d4ff;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            font-size: 14px;
+        }
+
+        .current-param-label {
+            color: #8b92a7;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .current-param-value {
+            color: #00d4ff;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .test-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .test-button {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: white;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .test-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        .test-button:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+        }
+
+        .test-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .stat-box {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 3px solid #00d4ff;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #8b92a7;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 600;
+            color: #00d4ff;
+        }
+
+        .param-list {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+
+        .param-list-title {
+            font-size: 13px;
+            color: #8b92a7;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+
+        .param-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .param-tag {
+            padding: 6px 12px;
+            background: rgba(99, 102, 241, 0.2);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 6px;
+            font-size: 12px;
+            color: #a5b4fc;
+        }
+
+        .test-info {
+            padding: 16px;
+            background: rgba(251, 146, 60, 0.1);
+            border-radius: 8px;
+            border-left: 3px solid #fb923c;
+            font-size: 13px;
+            color: #c7cad1;
+            line-height: 1.6;
+        }
+
+        .test-info strong {
+            color: #fb923c;
+            display: block;
+            margin-bottom: 8px;
+        }
+    </style>
+
+    <div class="test-container">
+        <div class="test-header">
+            <div class="test-title">All Parameters Test Module</div>
+            <div class="test-subtitle">Send test optimization suggestions for all 7 parameters</div>
+        </div>
+
+        <div class="test-status">
+            <span class="status-label">Test Mode Status:</span>
+            <span class="status-value" id="testStatus">INACTIVE</span>
+        </div>
+
+        <div class="current-param">
+            <div class="current-param-label">Currently Testing</div>
+            <div class="current-param-value" id="currentParam">-</div>
+        </div>
+
+        <div class="test-controls">
+            <button id="toggleTestBtn" class="test-button btn-primary" type="button">
+                Enable Auto-Cycle Mode
+            </button>
+            <button id="sendOnceBtn" class="test-button btn-secondary" type="button">
+                Send Single Test (Cycle Next)
+            </button>
+        </div>
+
+        <div class="test-stats">
+            <div class="stat-box">
+                <div class="stat-label">Total Sent</div>
+                <div class="stat-value" id="sentCount">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Cycle Round</div>
+                <div class="stat-value" id="cycleRound">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Last Sent</div>
+                <div class="stat-value" id="lastSent" style="font-size: 14px;">Never</div>
+            </div>
+        </div>
+
+        <div class="param-list">
+            <div class="param-list-title">Testing Parameters (Auto-Cycles)</div>
+            <div class="param-items">
+                <div class="param-tag">ChuckSpeedRPM</div>
+                <div class="param-tag">DualMode</div>
+                <div class="param-tag">LayOn</div>
+                <div class="param-tag">TapeLength</div>
+                <div class="param-tag">WaitOffset</div>
+                <div class="param-tag">OnRollPosition</div>
+                <div class="param-tag">PrepareTape</div>
+            </div>
+        </div>
+
+        <div class="test-info">
+            <strong>How it works:</strong>
+            When enabled, this module automatically cycles through all 7 parameters, sending a fake
+            optimization suggestion for each one every 5 seconds. Each widget will display its
+            corresponding test suggestion. Use this to test all optimization widgets simultaneously
+            without waiting for real optimization cycles.
+        </div>
+    </div>
+</div>
+
+<script type="text/html" data-name="LocalScript" style="display:none">
+    test_all.ls
+</script>

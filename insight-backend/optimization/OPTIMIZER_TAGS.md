@@ -31,6 +31,7 @@ Objects/
         BestReward               (Double)  - Best reward achieved so far
         AcceptCommand            (Boolean) - Operator accepts suggestion
 ```
+Maybe combine many tags to one string.
 
 ## Key Tags
 

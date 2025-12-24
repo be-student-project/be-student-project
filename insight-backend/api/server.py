@@ -8,7 +8,7 @@ import logging
 from contextlib import asynccontextmanager
 from typing import List, Dict, Optional, AsyncIterator
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel, Field
@@ -203,6 +203,214 @@ def optimization_status() -> Dict[str, object]:
     Optimization runner status and metrics.
     """
     return OPTIMIZER.get_status()
+
+
+@app.get("/optimization/tags")
+async def optimization_tags() -> Dict[str, object]:
+    """
+    Read OPC UA Optimizer tags from the optimization runner's cached nodes.
+    Returns suggestion data from Machine1/Optimizer folder.
+    """
+    try:
+        # Get cached node references from optimizer runner
+        if not OPTIMIZER._ready or "Machine1" not in OPTIMIZER._advisor_nodes:
+            return {
+                "available": False,
+                "targetTag": "",
+                "targetId": 0,
+                "suggestedValue": 0.0,
+                "suggestionMessage": "Optimizer not ready",
+                "confidence": 0.0,
+                "severity": "none",
+                "episodeCount": 0,
+                "bestReward": 0.0,
+                "timestamp": time.time()
+            }
+        
+        nodes = OPTIMIZER._advisor_nodes["Machine1"]
+        
+        # Read values from cached node references
+        def read_values():
+            return {
+                "available": nodes["available"].get_value(),
+                "targetTag": nodes["target_tag"].get_value(),
+                "targetId": nodes["target_id"].get_value(),
+                "suggestedValue": nodes["value"].get_value(),
+                "suggestionMessage": nodes["message"].get_value(),
+                "confidence": nodes["confidence"].get_value(),
+                "severity": nodes["severity"].get_value(),
+                "episodeCount": nodes["episode_count"].get_value(),
+                "bestReward": nodes["best_reward"].get_value(),
+                "timestamp": time.time()
+            }
+        
+        data = await asyncio.to_thread(read_values)
+        return data
+            
+    except Exception as e:
+        logger.exception("Failed to read OPC UA Optimizer tags")
+        return {
+            "available": False,
+            "targetTag": "",
+            "targetId": 0,
+            "suggestedValue": 0.0,
+            "suggestionMessage": f"Error reading tags: {str(e)}",
+            "confidence": 0.0,
+            "severity": "none",
+            "episodeCount": 0,
+            "bestReward": 0.0,
+            "timestamp": time.time()
+        }
+
+
+@app.post("/optimization/test/all")
+async def optimization_test_all(request: Request) -> Dict[str, object]:
+    """
+    Test endpoint: Injects fake optimization suggestions for a specific parameter.
+    Used for testing the optimization widget display.
+    
+    Expects JSON body: {"target_param": "ChuckSpeedRPM"}
+    """
+    import random
+    
+    # All 7 parameters with their IDs and typical value ranges (matching TAG_REGISTRY)
+    PARAMETERS = {
+        "ChuckSpeedRPM": {"id": 110, "base": 110, "range": 20},
+        "DualMode": {"id": 70, "base": 1, "range": 1},  # Boolean-like
+        "LayOn": {"id": 80, "base": 50, "range": 20},
+        "TapeLength": {"id": 20, "base": 1000, "range": 200},
+        "WaitOffset": {"id": 10, "base": 100, "range": 30},
+        "OnRollPosition": {"id": 90, "base": 500, "range": 100},
+        "PrepareTape": {"id": 60, "base": 2, "range": 1},
+    }
+    
+    # Get target parameter from request body
+    try:
+        body = await request.json()
+        target_param = body.get("target_param")
+    except:
+        target_param = None
+    
+    # Must specify a parameter
+    if not target_param or target_param not in PARAMETERS:
+        return {
+            "success": False,
+            "message": f"Invalid or missing target_param. Must be one of: {list(PARAMETERS.keys())}",
+            "data": None
+        }
+    
+    param_name = target_param
+    param_info = PARAMETERS[param_name]
+    
+    # Generate random but realistic test data
+    base_value = param_info["base"]
+    value_range = param_info["range"]
+    suggested_change = random.randint(-value_range, value_range)
+    
+    confidence = round(random.uniform(0.60, 0.90), 2)
+    severities = ["low", "medium", "high"]
+    severity = random.choice(severities)
+    
+    change_pct = abs(suggested_change / base_value * 100) if base_value != 0 else 0
+    direction = "Increase" if suggested_change > 0 else "Decrease"
+    
+    test_suggestion = {
+        "available": True,
+        "targetTag": param_name,
+        "targetId": param_info["id"],
+        "suggestedValue": suggested_change,
+        "suggestionMessage": f"[TEST] {direction} {param_name} by {change_pct:.1f}%",
+        "confidence": confidence,
+        "severity": severity,
+        "episodeCount": 999,
+        "bestReward": round(random.uniform(-20.0, -5.0), 3),
+        "timestamp": time.time()
+    }
+    
+    try:
+        from opcua import ua
+        
+        # Write test data to OPC UA optimizer tags if connected
+        if OPTIMIZER._ready and "Machine1" in OPTIMIZER._advisor_nodes:
+            nodes = OPTIMIZER._advisor_nodes["Machine1"]
+            
+            def write_test_data():
+                nodes["available"].set_value(ua.Variant(True, ua.VariantType.Boolean))
+                nodes["target_tag"].set_value(ua.Variant(param_name, ua.VariantType.String))
+                nodes["target_id"].set_value(ua.Variant(param_info["id"], ua.VariantType.Int32))
+                nodes["value"].set_value(ua.Variant(float(suggested_change), ua.VariantType.Float))
+                nodes["message"].set_value(ua.Variant(test_suggestion["suggestionMessage"], ua.VariantType.String))
+                nodes["confidence"].set_value(ua.Variant(confidence, ua.VariantType.Float))
+                nodes["severity"].set_value(ua.Variant(severity, ua.VariantType.String))
+                nodes["episode_count"].set_value(ua.Variant(999, ua.VariantType.Int32))
+                nodes["best_reward"].set_value(ua.Variant(test_suggestion["bestReward"], ua.VariantType.Float))
+            
+            await asyncio.to_thread(write_test_data)
+            
+            logger.info(f"[TEST] Injected {param_name} test suggestion: {suggested_change:+d} ({severity}) [ID: {param_info['id']}]")
+            
+            return {
+                "success": True,
+                "message": f"Test suggestion for {param_name} written to OPC UA",
+                "data": test_suggestion
+            }
+        else:
+            logger.warning("[TEST] Optimizer not connected to OPC UA, returning data only")
+            return {
+                "success": True,
+                "message": f"Test suggestion for {param_name} generated (OPC UA not connected)",
+                "data": test_suggestion
+            }
+            
+    except Exception as e:
+        logger.error(f"[TEST] Error writing test suggestion: {e}")
+        return {
+            "success": False,
+            "message": str(e),
+            "data": test_suggestion
+        }
+
+
+@app.post("/optimization/accept")
+async def optimization_accept() -> Dict[str, object]:
+    """
+    Accept an optimization suggestion by writing AcceptCommand=true to OPC UA.
+    The simulator will then apply the suggested value to the target tag.
+    """
+    try:
+        from opcua import ua
+        
+        # Get cached node references from optimizer runner
+        if not OPTIMIZER._ready or "Machine1" not in OPTIMIZER._advisor_nodes:
+            return {
+                "success": False,
+                "message": "Optimizer not ready",
+                "timestamp": time.time()
+            }
+        
+        nodes = OPTIMIZER._advisor_nodes["Machine1"]
+        accept_node = nodes["accept"]
+        
+        # Write true to AcceptCommand
+        def write_accept():
+            accept_node.set_value(ua.Variant(True, ua.VariantType.Boolean))
+        
+        await asyncio.to_thread(write_accept)
+        
+        logger.info("Optimization suggestion accepted via OPC UA")
+        return {
+            "success": True,
+            "message": "Suggestion accepted",
+            "timestamp": time.time()
+        }
+            
+    except Exception as e:
+        logger.exception("Failed to accept optimization suggestion")
+        return {
+            "success": False,
+            "message": f"Error accepting suggestion: {str(e)}",
+            "timestamp": time.time()
+        }
 
 
 @app.get("/metrics")

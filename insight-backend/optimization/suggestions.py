@@ -687,6 +687,15 @@ def format_suggestions_for_hmi(suggestions: OptimizationSuggestions) -> Dict[str
         message_parts = [primary.title]
         if primary.short_text:
             message_parts.append(primary.short_text)
+        
+        # Include the overall analysis if available
+        if suggestions.summary:
+            message_parts.append(f"Analysis: {suggestions.summary}")
+        
+        # Include the specific reason/rationale for this suggestion
+        if primary.rationale:
+            message_parts.append(f"Reason: {primary.rationale}")
+        
         if primary.actions:
             message_parts.append("Actions: " + "; ".join(primary.actions[:3]))
 

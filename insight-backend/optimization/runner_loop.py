@@ -177,6 +177,12 @@ class OptimizationRunner:
                 "AxisInfeedNip": (30.0, 80.0),
                 "AxisSeparationNip": (30.0, 80.0),
                 "AxisWindingBelt": (30.0, 80.0),
+                "Web1": (50.0, 150.0),
+                "Web2": (50.0, 150.0),
+                "DualMode": (0.0, 1.0),
+                "LayOn": (0.0, 1.0),
+                "TapeLength": (50.0, 200.0),
+                "WaitOffset": (0.0, 100.0),
             }
         
         # Initialize Bayesian optimizer if available
@@ -522,13 +528,18 @@ class OptimizationRunner:
 
         # Use Bayesian optimization if available
         if mode == "bayesian" and self._bayesian_optimizer is not None:
-            setpoints = self._bayesian_optimizer.ask()
-            logger.debug(
-                "Bayesian optimizer suggests (obs=%d): %s",
-                self._bayesian_optimizer.n_observations,
-                setpoints,
-            )
-            return setpoints
+            try:
+                setpoints = self._bayesian_optimizer.ask()
+                logger.debug(
+                    "Bayesian optimizer suggests (obs=%d): %s",
+                    self._bayesian_optimizer.n_observations,
+                    setpoints,
+                )
+                return setpoints
+            except RuntimeError as e:
+                # Handle case where model hasn't been fit yet - fall back to random exploration
+                logger.warning("Bayesian optimizer not ready (%s), using random exploration", e)
+                mode = "explore"
 
         # Fallback modes
         if self._state.best_setpoints and mode in ("exploit", "balanced"):

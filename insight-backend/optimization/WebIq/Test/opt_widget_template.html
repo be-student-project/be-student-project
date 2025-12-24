@@ -1,0 +1,246 @@
+<div id="opt-root-ChuckSpeed" class="opt-root" data-param="ChuckSpeed">
+    <style>
+        .opt-root {
+            font-family: system-ui, sans-serif;
+            background: #0f172a;
+            color: #f1f5f9;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 0;
+            height: 100%;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .status {
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #e2e8f0;
+        }
+
+        .box {
+            background: #020617;
+            border: 1px solid #1f2937;
+            border-radius: 4px;
+            padding: 8px;
+            margin-top: 8px;
+            font-size: 12px;
+        }
+
+        .error {
+            color: #f87171;
+            white-space: pre-wrap;
+        }
+
+        .severity-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .severity-low {
+            background: #10b981;
+            color: #042f2e;
+        }
+
+        .severity-medium {
+            background: #f59e0b;
+            color: #451a03;
+        }
+
+        .severity-high {
+            background: #ef4444;
+            color: #450a0a;
+        }
+
+        .confidence-bar {
+            height: 6px;
+            background: #1f2937;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981 0%, #00e0c6 100%);
+            transition: width 0.3s ease;
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .data-item {
+            background: #0a0e1a;
+            padding: 6px;
+            border-radius: 3px;
+        }
+
+        .data-label {
+            font-size: 10px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .data-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #22d3ee;
+        }
+
+        button {
+            margin-top: 8px;
+            padding: 6px 12px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            background: #00e0c6;
+            color: #042326;
+            font-weight: 600;
+            width: 100%;
+        }
+
+        button:hover {
+            background: #00b8a3;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .feedback {
+            padding: 6px;
+            border-radius: 3px;
+            margin-top: 8px;
+            font-size: 11px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .feedback-success {
+            background: #065f46;
+            color: #d1fae5;
+        }
+
+        .feedback-error {
+            background: #7f1d1d;
+            color: #fecaca;
+        }
+
+        .param-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #1f2937;
+            color: #22d3ee;
+        }
+
+        .opt-loading {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            text-align: center;
+            font-size: 16px;
+            color: #22d3ee;
+            background: #020617;
+            border: 1px solid #1f2937;
+            border-radius: 4px;
+        }
+    </style>
+
+    <div class="param-title">Optimization</div>
+
+    <div class="opt-loading status">
+        <div style="font-size: 32px; margin-bottom: 12px;">⏳</div>
+        <div>Connecting to optimization system…</div>
+    </div>
+
+    <div class="opt-content hidden">
+        <div class="status">
+            <b>Status:</b>
+            <span class="opt-connection">-</span>
+        </div>
+
+        <div class="opt-suggestion box hidden">
+            <div style="margin-bottom: 12px;">
+                <div style="font-size: 14px; font-weight: 600; margin-bottom: 4px;">
+                    <span class="opt-target-tag">-</span>
+                    <span style="color: #94a3b8; font-weight: normal; font-size: 12px;">
+                        (ID: <span class="opt-target-id">-</span>)
+                    </span>
+                </div>
+                <div style="font-size: 16px; color: #22d3ee;">
+                    Change: <b class="opt-value">-</b>
+                </div>
+            </div>
+
+            <div class="opt-message"
+                style="margin-bottom: 12px; padding: 8px; background: #0a0e1a; border-left: 2px solid #22d3ee; border-radius: 3px; font-size: 12px; line-height: 1.5; color: #cbd5e1;">
+                -</div>
+
+            <div style="margin-bottom: 12px;">
+                <div class="data-label">
+                    AI Confidence: <span class="opt-confidence">-</span>
+                </div>
+                <div class="confidence-bar">
+                    <div class="opt-confidence-bar confidence-fill" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <span class="data-label">Impact:</span>
+                <span class="opt-severity severity-badge severity-low">-</span>
+            </div>
+
+            <div class="data-grid">
+                <div class="data-item">
+                    <div class="data-label">Cycle</div>
+                    <div class="data-value opt-episode">-</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">Score</div>
+                    <div class="data-value opt-reward">-</div>
+                </div>
+            </div>
+
+            <button class="opt-accept" type="button">✓ Accept Suggestion</button>
+
+            <div class="opt-feedback feedback hidden"></div>
+        </div>
+
+        <div class="opt-none box hidden">
+            <div style="text-align: center; padding: 8px; color: #94a3b8;">
+                <div style="font-size: 24px; margin-bottom: 4px;">💤</div>
+                <div style="font-weight: 600; margin-bottom: 4px; color: #cbd5e1;">No Suggestions</div>
+                <div style="font-size: 11px;">Waiting for optimization cycle</div>
+            </div>
+        </div>
+
+        <div class="status" style="font-size: 11px; color: #94a3b8;">
+            Updated: <span class="opt-last-update">-</span>
+        </div>
+    </div>
+
+    <div class="opt-error box error hidden"></div>
+</div>
+
+<script type="text/html" data-name="LocalScript" style="display:none">
+  opt_multi.ls
+</script>

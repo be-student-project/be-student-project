@@ -48,6 +48,10 @@ DEFAULT_BASELINE_SETPOINTS: Dict[str, float] = {
     "AxisWindingBelt": 50.0,
     "Web1": 100.0,
     "Web2": 100.0,
+    "DualMode": 1.0,  # 0=single lane, 1=dual lane
+    "LayOn": 1.0,     # 0=off, 1=on
+    "TapeLength": 100.0,  # mm
+    "WaitOffset": 50.0,   # mm
 }
 
 # Default safety limits for setpoints
@@ -58,6 +62,10 @@ DEFAULT_SAFETY_LIMITS: Dict[str, Dict[str, float]] = {
     "AxisWindingBelt": {"min": 20.0, "max": 100.0},
     "Web1": {"min": 50.0, "max": 150.0},
     "Web2": {"min": 50.0, "max": 150.0},
+    "DualMode": {"min": 0.0, "max": 1.0},     # Boolean-like: 0 or 1
+    "LayOn": {"min": 0.0, "max": 1.0},        # Boolean-like: 0 or 1
+    "TapeLength": {"min": 50.0, "max": 200.0},  # Tape length in mm
+    "WaitOffset": {"min": 0.0, "max": 100.0},   # Wait offset in mm
 }
 
 # Mapping from setpoint names to their OPC UA group
@@ -78,12 +86,14 @@ TAG_GROUP_MAP: Dict[str, tuple[str, Any]] = {
     "Web1": ("Sensors", ua.VariantType.Int32),
     "Web2": ("Sensors", ua.VariantType.Int32),
     "DiffBetwLanes": ("Sensors", ua.VariantType.Int16),
+    # Production group
+    "DualMode": ("Production", ua.VariantType.Boolean),
+    "LayOn": ("Production", ua.VariantType.Boolean),
+    "SpeedOffset": ("Production", ua.VariantType.Double),
     # Recipe group
     "TapeLength": ("Recipe", ua.VariantType.Double),
     "WaitOffset": ("Recipe", ua.VariantType.Double),
     "PrepareTapeMs": ("Recipe", ua.VariantType.Double),
-    # Production group
-    "SpeedOffset": ("Production", ua.VariantType.Double),
 }
 
 # Tags to read for telemetry (tag_name -> group)
@@ -93,6 +103,8 @@ TELEMETRY_TAGS: Dict[str, str] = {
     "BagCount": "Production",
     "AxisMaster": "Production",
     "MasterProdPhaseError": "Production",
+    "DualMode": "Production",
+    "LayOn": "Production",
     # Axes
     "AxisInfeedNip": "Axes",
     "AxisInfeedNipLeft": "Axes",
@@ -111,6 +123,9 @@ TELEMETRY_TAGS: Dict[str, str] = {
     "MissingRegMarks": "Sensors",
     "IonizationStatus": "Sensors",
     "GuideBelts": "Sensors",
+    # Recipe
+    "TapeLength": "Recipe",
+    "WaitOffset": "Recipe",
     # Alarms
     "AlarmsActive": "Alarms",
     "AlarmsUnacknowledged": "Alarms",
@@ -357,7 +372,9 @@ class OpcuaEpisodeBackend:
             try:
                 node = self._get_node(group, name)
                 # Convert value to appropriate type
-                if vtype in (ua.VariantType.Int16, ua.VariantType.Int32):
+                if vtype == ua.VariantType.Boolean:
+                    typed_value = bool(value > 0.5)  # Treat > 0.5 as True
+                elif vtype in (ua.VariantType.Int16, ua.VariantType.Int32):
                     typed_value = int(value)
                 else:
                     typed_value = float(value)
