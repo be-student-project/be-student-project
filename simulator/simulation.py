@@ -14,7 +14,7 @@ logger = logging.getLogger("simulator")
 """
 Global flag to enable testing mode with more frequent anomalies.
 """
-testing_mode = False
+testing_mode = True
 
 class ProductionState(Enum):
     """

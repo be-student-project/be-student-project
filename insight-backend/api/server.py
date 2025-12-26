@@ -52,11 +52,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     anomaly_store.init_schema()
 
+    print("=== LIFESPAN: Starting advisor... ===", flush=True)
     logger.info("Starting advisor...")
     try:
         await ADVISOR.start()
+        print("=== LIFESPAN: Advisor.start() returned successfully ===", flush=True)
         logger.info("Advisor started successfully")
     except Exception as exc:
+        print(f"=== LIFESPAN: Advisor.start() raised exception: {exc} ===", flush=True)
         logger.exception("Advisor failed to start; continuing without write-back: %s", exc)
 
     logger.info("Starting optimization runner...")

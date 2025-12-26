@@ -313,6 +313,33 @@ def update_anomaly_with_advisor(
     )
 
 
+def get_latest_active_anomaly_id(equipment_id: str) -> Optional[int]:
+    """
+    Get the ID of the most recent unclosed anomaly for the given equipment.
+    Returns None if no active anomaly exists.
+    """
+    sql = """
+    SELECT id
+    FROM insight_anomalies
+    WHERE equipment_id = %(equipment_id)s
+      AND cleared_at IS NULL
+    ORDER BY started_at DESC
+    LIMIT 1
+    """
+    params = {"equipment_id": equipment_id}
+    
+    conn = _get_conn()
+    try:
+        cur = conn.cursor()
+        cur.execute(sql, params)
+        row = cur.fetchone()
+        if row:
+            return int(row[0])
+        return None
+    finally:
+        conn.close()
+
+
 def get_anomaly(anomaly_id: int) -> Optional[AnomalyRecord]:
     """
     Fetch one anomaly by id.

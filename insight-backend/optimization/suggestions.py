@@ -8,6 +8,7 @@ based on episode results and anomaly patterns.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -59,18 +60,53 @@ async def _fetch_optimization_suggestion_from_llm(
         "optimization_context": optimization_context,
     }
     
+    # Retry logic for transient connection failures
+    max_retries = 3
+    retry_delay = 1.0
+    
+    for attempt in range(max_retries):
+        try:
+            timeout = httpx.Timeout(connect=5.0, read=60.0, write=15.0, pool=30.0)
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                resp = await client.post(advisor_url, json=payload)
+                resp.raise_for_status()
+                data = resp.json()
+                break  # Success
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            if attempt < max_retries - 1:
+                logger.debug(
+                    "LLM connection attempt %d/%d failed: %s. Retrying in %.1fs...",
+                    attempt + 1, max_retries, e, retry_delay
+                )
+                await asyncio.sleep(retry_delay)
+                retry_delay *= 2  # Exponential backoff
+                continue
+            else:
+                logger.warning(
+                    "LLM connection failed after %d attempts: %s",
+                    max_retries, e
+                )
+                return None
+    else:
+        # All retries exhausted without success
+        return None
+    
     try:
-        timeout = httpx.Timeout(connect=5.0, read=60.0, write=15.0, pool=30.0)
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(advisor_url, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-        
-        if not data.get("ok", False):
-            logger.warning("LLM advisor returned error: %s", data.get("error", "unknown"))
+        # MCP may return direct response or wrapped in {ok, result}
+        if isinstance(data, dict):
+            if "result" in data:
+                result = data.get("result", {})
+            else:
+                result = data
+            
+            # Check for error in either format
+            if data.get("ok") is False:
+                logger.warning("LLM advisor returned error: %s", data.get("error", "unknown"))
+                return None
+        else:
+            logger.warning("LLM advisor returned non-dict response")
             return None
         
-        result = data.get("result", {})
         suggestions_raw = result.get("suggestions", [])
         
         if not suggestions_raw:
@@ -79,8 +115,23 @@ async def _fetch_optimization_suggestion_from_llm(
         suggestions = []
         for idx, s in enumerate(suggestions_raw, 1):
             # Handle both formats: old format (title/rationale) and new format (reason/adjustment)
-            target_tag = s.get("target_tag")
+            target_tag_raw = s.get("target_tag")
+            
+            # MCP may return comma-separated tags - split and take first
+            if target_tag_raw and "," in str(target_tag_raw):
+                target_tags = [t.strip() for t in str(target_tag_raw).split(",")]
+                target_tag = target_tags[0] if target_tags else None
+            else:
+                target_tag = target_tag_raw
+            
+            # Handle value vs adjustment field
             suggested_value = s.get("value") or s.get("adjustment")
+            
+            # If adjustment is 0 and mode is absolute, skip this suggestion
+            if suggested_value == 0 and s.get("mode") == "absolute":
+                logger.debug("Skipping suggestion %d with zero absolute adjustment", idx)
+                continue
+            
             current_value = optimization_context["current_episode"]["setpoints"].get(target_tag) if target_tag else None
             
             # Build rationale from reason or rationale field
@@ -524,33 +575,98 @@ async def generate_suggestions_llm(
         },
     }
 
-    try:
-        timeout = httpx.Timeout(connect=5.0, read=60.0, write=15.0, pool=30.0)
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(advisor_url, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
+    # Retry logic for transient connection failures
+    max_retries = 3
+    retry_delay = 1.0
+    
+    for attempt in range(max_retries):
+        try:
+            timeout = httpx.Timeout(connect=5.0, read=60.0, write=15.0, pool=30.0)
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                resp = await client.post(advisor_url, json=payload)
+                resp.raise_for_status()
+                data = resp.json()
+                break  # Success
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            if attempt < max_retries - 1:
+                logger.debug(
+                    "LLM connection attempt %d/%d failed: %s. Retrying in %.1fs...",
+                    attempt + 1, max_retries, e, retry_delay
+                )
+                await asyncio.sleep(retry_delay)
+                retry_delay *= 2  # Exponential backoff
+                continue
+            else:
+                logger.warning(
+                    "LLM connection failed after %d attempts: %s. Using local fallback.",
+                    max_retries, e
+                )
+                return generate_suggestions_local(
+                    equipment_id, current_metrics, current_setpoints,
+                    baseline_setpoints, optimization_goal, best_result
+                )
+    else:
+        # All retries exhausted
+        return generate_suggestions_local(
+            equipment_id, current_metrics, current_setpoints,
+            baseline_setpoints, optimization_goal, best_result
+        )
 
-        if not data.get("ok", False):
-            logger.warning("LLM advisor returned error: %s", data.get("error", "unknown"))
-            # Fall back to local analysis
+    try:
+        # MCP may return direct response or wrapped in {ok, result}
+        if isinstance(data, dict):
+            if "result" in data:
+                result = data.get("result", {})
+            else:
+                result = data
+            
+            # Check for error - only fail if explicitly false
+            if data.get("ok") is False:
+                logger.warning("LLM advisor returned error: %s", data.get("error", "unknown"))
+                # Fall back to local analysis
+                return generate_suggestions_local(
+                    equipment_id, current_metrics, current_setpoints,
+                    baseline_setpoints, optimization_goal, best_result
+                )
+        else:
+            result = {}
+
+        suggestions_raw = result.get("suggestions", [])
+        if not suggestions_raw:
+            logger.debug("No suggestions in LLM response, using local fallback")
             return generate_suggestions_local(
                 equipment_id, current_metrics, current_setpoints,
                 baseline_setpoints, optimization_goal, best_result
             )
 
-        result = data.get("result", {})
-        suggestions_raw = result.get("suggestions", [])
-
         suggestions = []
         for s in suggestions_raw:
+            # Handle comma-separated target_tags (MCP may return multiple)
+            target_tag_raw = s.get("target_tag")
+            if target_tag_raw and "," in str(target_tag_raw):
+                target_tags = [t.strip() for t in str(target_tag_raw).split(",")]
+                target_tag = target_tags[0] if target_tags else None
+            else:
+                target_tag = target_tag_raw
+            
+            # Handle value vs adjustment field
+            suggested_value = s.get("value") or s.get("adjustment")
+            
+            # Skip zero absolute adjustments (diagnostic suggestions without setpoint changes)
+            if suggested_value == 0 and s.get("mode") == "absolute":
+                logger.debug("Skipping diagnostic suggestion without setpoint change: %s", s.get("title"))
+                continue
+            
+            # Get current value if target_tag is valid
+            current_value = current_setpoints.get(target_tag) if target_tag else None
+            
             suggestions.append(SetpointSuggestion(
                 id=str(s.get("id", f"s{len(suggestions)+1}")),
                 title=str(s.get("title", "Suggestion")),
                 short_text=str(s.get("short_text", "")),
-                target_tag=s.get("target_tag"),
-                current_value=current_setpoints.get(s.get("target_tag")),
-                suggested_value=s.get("value"),
+                target_tag=target_tag,
+                current_value=current_setpoints.get(target_tag) if target_tag else None,
+                suggested_value=suggested_value,
                 rationale=str(s.get("rationale", "")),
                 actions=s.get("actions", []),
                 confidence=float(s.get("confidence", 0.5)),
