@@ -14,6 +14,8 @@ from opcua import Client, ua
 
 from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX, OPCUA_EQUIPMENT
 
+from .sanitize import sanitize_text
+
 
 logger = logging.getLogger("insight.advisor")
 
@@ -713,7 +715,7 @@ class AnomalyAdvisor:
             return
 
         severity_str = str(resp.get("severity") or "")
-        analysis = str(resp.get("analysis") or "")
+        analysis = sanitize_text(str(resp.get("analysis") or ""))
         suggestions = resp.get("suggestions") or []
 
         if not isinstance(suggestions, list) or not suggestions:
