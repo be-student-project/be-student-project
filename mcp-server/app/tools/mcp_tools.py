@@ -8,6 +8,7 @@ selects the backing data source via environment variables.
 from __future__ import annotations
 import json
 from typing import Any, Dict
+import asyncio
 
 from .spec import ToolSpec
 
@@ -28,7 +29,7 @@ async def _sql_get_database_schema_tables(_: Dict[str, Any]) -> Dict[str, Any]:
     Converts the flat list of dicts into a grouped list of dicts with table name and columns.
     """
     get_database_schema_tables, _ = _sql_imports()
-    flat_schema = get_database_schema_tables() or []
+    flat_schema = asyncio.to_thread(get_database_schema_tables()) or []
 
     tables_map = {}
     for item in flat_schema:
@@ -56,7 +57,7 @@ async def _sql_select_query(args: Dict[str, Any]) -> Dict[str, Any]:
     """
     _, llm_select_query = _sql_imports()
     query = args.get("query") or ""
-    query_result = llm_select_query(query)
+    query_result = await asyncio.to_thread(llm_select_query, query)
     return {
         "content": [{"type": "text", "text": f"Query executed successfully, returned {len(query_result)} rows"}],
         "structuredContent": {"query_result": query_result},

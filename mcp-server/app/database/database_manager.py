@@ -227,7 +227,7 @@ def get_database_schema_tables() -> List[Dict[str, Any]]:
                 )
     return out
 
-def llm_select_query(query: str, max_ms: int = 5000) -> List[Dict[str, Any]]:
+def llm_select_query(query: str, max_ms: int = 30000) -> List[Dict[str, Any]]:
     """
     Execute a bounded, read-only SELECT query through the LLM engine.
     A MAX_EXECUTION_TIME hint is injected to help avoid long-running scans.
