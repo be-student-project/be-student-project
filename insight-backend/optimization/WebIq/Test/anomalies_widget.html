@@ -1,0 +1,438 @@
+<div id="ai-anomaly-root" class="ai-anomaly-card">
+    <style>
+        .ai-anomaly-card {
+            box-sizing: border-box;
+            height: 100%;
+            width: 100%;
+            padding: 16px 20px;
+            border-radius: 8px;
+            background: #161b24;
+            color: #f9fafb;
+            display: flex;
+            flex-direction: column;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        .ai-anomaly-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .ai-anomaly-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .ai-anomaly-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .ai-btn {
+            border: none;
+            border-radius: 999px;
+            padding: 6px 18px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+            white-space: nowrap;
+            transition: transform 0.05s ease, box-shadow 0.1s ease, background-color 0.1s ease;
+        }
+
+        .ai-btn-primary {
+            background: #00e0c6;
+            color: #042326;
+            box-shadow: 0 0 0 1px rgba(0, 224, 198, 0.25);
+        }
+
+        .ai-btn-primary:hover {
+            background: #00c7ae;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(0, 224, 198, 0.35);
+        }
+
+        .ai-btn-secondary {
+            background: #1f2933;
+            color: #e5e7eb;
+            box-shadow: 0 0 0 1px #374151;
+        }
+
+        .ai-btn-secondary:hover {
+            background: #273340;
+        }
+
+        .ai-btn-ghost {
+            background: transparent;
+            color: #9ca3af;
+            box-shadow: 0 0 0 1px #374151;
+        }
+
+        .ai-btn-ghost:hover {
+            background: #1f2933;
+            color: #e5e7eb;
+        }
+
+        .ai-anomaly-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .ai-chip-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 12px;
+        }
+
+        .ai-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #111827;
+            border: 1px solid #374151;
+            cursor: pointer;
+        }
+
+        .ai-chip input {
+            margin: 0;
+        }
+
+        .ai-chip-label {
+            font-size: 11px;
+        }
+
+        .ai-input {
+            background: #0f172a;
+            border-radius: 999px;
+            border: 1px solid #374151;
+            padding: 4px 10px;
+            font-size: 12px;
+            color: #f3f4f6;
+            min-width: 160px;
+        }
+
+        .ai-input::placeholder {
+            color: #6b7280;
+        }
+
+        .ai-anomaly-layout {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            gap: 12px;
+        }
+
+        .ai-anomaly-list {
+            flex: 1.1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            background: #0f172a;
+            border-radius: 8px;
+            border: 1px solid #1f2937;
+            overflow: hidden;
+        }
+
+        .ai-anomaly-detail {
+            flex: 0.9;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            background: #0f172a;
+            border-radius: 8px;
+            border: 1px solid #1f2937;
+            padding: 10px 12px;
+        }
+
+        .ai-table-wrapper {
+            flex: 1;
+            overflow: auto;
+        }
+
+        .ai-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .ai-table thead {
+            position: sticky;
+            top: 0;
+            background: #111827;
+        }
+
+        .ai-table th,
+        .ai-table td {
+            padding: 6px 8px;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .ai-table th {
+            font-weight: 600;
+            font-size: 11px;
+            color: #9ca3af;
+            border-bottom: 1px solid #1f2937;
+        }
+
+        .ai-table tbody tr {
+            border-bottom: 1px solid #111827;
+            cursor: pointer;
+        }
+
+        .ai-table tbody tr:hover {
+            background: #111827;
+        }
+
+        .ai-table tbody tr.ai-selected {
+            background: #111827;
+            box-shadow: inset 2px 0 0 #00e0c6;
+        }
+
+        .ai-table td {
+            color: #e5e7eb;
+        }
+
+        .ai-sev-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px 6px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        .ai-sev-0 {
+            background: #111827;
+            color: #9ca3af;
+        }
+
+        .ai-sev-1 {
+            background: #22c55e1f;
+            color: #22c55e;
+        }
+
+        .ai-sev-2 {
+            background: #eab3081f;
+            color: #eab308;
+        }
+
+        .ai-sev-3 {
+            background: #ef44441f;
+            color: #ef4444;
+        }
+
+        .ai-anomaly-footer {
+            padding: 4px 8px;
+            font-size: 11px;
+            color: #6b7280;
+            border-top: 1px solid #1f2937;
+        }
+
+        .ai-detail-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            gap: 8px;
+        }
+
+        .ai-detail-title {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .ai-detail-badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #111827;
+            border: 1px solid #374151;
+            color: #e5e7eb;
+        }
+
+        .ai-detail-meta {
+            font-size: 11px;
+            color: #9ca3af;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+            gap: 2px 10px;
+            margin-bottom: 8px;
+        }
+
+        .ai-detail-section {
+            margin-bottom: 8px;
+        }
+
+        .ai-detail-section h4 {
+            font-size: 11px;
+            font-weight: 600;
+            margin: 0 0 4px 0;
+            color: #d1d5db;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .ai-detail-text {
+            font-size: 11px;
+            line-height: 1.4;
+            max-height: 160px;
+            overflow: auto;
+            background: #020617;
+            border-radius: 6px;
+            padding: 6px 8px;
+            border: 1px solid #111827;
+            white-space: pre-wrap;
+        }
+
+        .ai-detail-actions {
+            margin: 0;
+            padding-left: 16px;
+            font-size: 11px;
+            color: #e5e7eb;
+            max-height: 120px;
+            overflow: auto;
+        }
+
+        .ai-detail-actions li {
+            margin-bottom: 3px;
+        }
+
+        .ai-detail-footer {
+            margin-top: auto;
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        .ai-empty {
+            padding: 16px 8px;
+            font-size: 12px;
+            color: #6b7280;
+            text-align: center;
+        }
+
+        /* Make sure widget behaves decently on very narrow layouts */
+        @media (max-width: 900px) {
+            .ai-anomaly-layout {
+                flex-direction: column;
+            }
+        }
+    </style>
+
+    <div class="ai-anomaly-header">
+        <div class="ai-anomaly-title">Anomaly List</div>
+        <div class="ai-anomaly-actions">
+            <button type="button" class="ai-btn ai-btn-primary" data-ai-action="ack-selected">
+                Acknowledge
+            </button>
+            <button type="button" class="ai-btn ai-btn-secondary" data-ai-action="ack-all">
+                Acknowledge all
+            </button>
+            <button type="button" class="ai-btn ai-btn-ghost" data-ai-action="refresh">
+                Refresh
+            </button>
+        </div>
+    </div>
+
+    <div class="ai-anomaly-toolbar">
+        <div class="ai-chip-row">
+            <label class="ai-chip">
+                <input type="checkbox" data-ai-filter="errors" checked />
+                <span class="ai-chip-label">Errors</span>
+            </label>
+            <label class="ai-chip">
+                <input type="checkbox" data-ai-filter="warnings" checked />
+                <span class="ai-chip-label">Warnings</span>
+            </label>
+            <label class="ai-chip">
+                <input type="checkbox" data-ai-filter="notifications" checked />
+                <span class="ai-chip-label">Notifications</span>
+            </label>
+        </div>
+        <input id="ai-anomaly-filter-text" class="ai-input" type="text" placeholder="Filter by equipment, type, tag…" />
+    </div>
+
+    <div class="ai-anomaly-layout">
+        <!-- LEFT: list -->
+        <div class="ai-anomaly-list">
+            <div class="ai-table-wrapper">
+                <table class="ai-table">
+                    <thead>
+                        <tr>
+                            <th>LEV.</th>
+                            <th>ID</th>
+                            <th>Started</th>
+                            <th>Equipment</th>
+                            <th>Type</th>
+                            <th>Tag</th>
+                            <th>Score</th>
+                            <th>Ack.</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ai-anomaly-table-body">
+                        <tr class="ai-empty">
+                            <td colspan="8">No anomalies</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="ai-anomaly-footer" id="ai-anomaly-footer">
+                0 entries
+            </div>
+        </div>
+
+        <!-- RIGHT: detail -->
+        <div class="ai-anomaly-detail">
+            <div class="ai-detail-header">
+                <div class="ai-detail-title" id="ai-detail-title">No anomaly selected</div>
+                <span class="ai-detail-badge ai-sev-pill ai-sev-0" id="ai-detail-severity">–</span>
+            </div>
+            <div class="ai-detail-meta">
+                <div>Equipment: <span id="ai-detail-equipment">–</span></div>
+                <div>Started: <span id="ai-detail-started">–</span></div>
+                <div>Status: <span id="ai-detail-status">–</span></div>
+            </div>
+
+            <div class="ai-detail-section">
+                <h4>Description</h4>
+                <pre id="ai-detail-description" class="ai-detail-text">
+Select an anomaly to see details.</pre>
+            </div>
+
+            <div class="ai-detail-section">
+                <h4>
+                    Advisor actions
+                    <span id="ai-detail-actions-count"></span>
+                </h4>
+                <ol id="ai-detail-actions" class="ai-detail-actions"></ol>
+            </div>
+
+            <div class="ai-detail-footer">
+                <button type="button" class="ai-btn ai-btn-secondary" data-ai-action="ack-selected-detail">
+                    Acknowledge
+                </button>
+
+                <button type="button" class="ai-btn ai-btn-primary" data-ai-action="open-chat-context">
+                    Open in chat
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
