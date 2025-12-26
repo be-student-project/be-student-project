@@ -4,12 +4,17 @@ import threading
 import time
 import logging
 from enum import Enum
+from idlelib import testing
 from typing import List, Optional
 
 from opcua import ua
 
 logger = logging.getLogger("simulator")
 
+"""
+Global flag to enable testing mode with more frequent anomalies.
+"""
+testing_mode = False
 
 class ProductionState(Enum):
     """
@@ -386,21 +391,31 @@ class MachineSimulator:
         self.missing_marks_threshold = 80
 
         self.current_anomaly_label: str = "normal"
-        #keep these comments and doubles, I frequently swap between them for realistic intervals and increased frequency for testing
         self._active_scenario: Optional[str] = None
         self._scenario_time_left: float = 0.0
-        #self.scenario_base_rate_per_hour = 0.5
-        self.scenario_base_rate_per_hour = 6
+        if (testing_mode):
+            self.scenario_base_rate_per_hour = 20
+        else:
+            self.scenario_base_rate_per_hour = 0.5
         self.scenario_prob_per_sec = self.scenario_base_rate_per_hour / 3600.0
-        self.scenario_durations = {
-            #"lane_drift": (180.0, 360.0),
-            "lane_drift": (100.0, 200.0),
-            "registration_issue": (100.0, 200.0),
-            "sensor_stuck": (90.0, 180.0),
-            "ion_fault": (60.0, 120.0),
-            #"winder_slip": (90.0, 180.0),
-            "winder_slip": (60.0, 120.0),
-        }
+
+        if (testing_mode):
+            self.scenario_durations = {
+                "lane_drift": (100.0, 200.0),
+                "winder_slip": (60.0, 120.0),
+                "registration_issue": (100.0, 200.0),
+                "sensor_stuck": (90.0, 180.0),
+                "ion_fault": (60.0, 120.0),
+            }
+        else:
+            self.scenario_durations = {
+                "lane_drift": (180.0, 360.0),
+                "winder_slip": (90.0, 180.0),
+                "registration_issue": (100.0, 200.0),
+                "sensor_stuck": (90.0, 180.0),
+                "ion_fault": (60.0, 120.0),
+            }
+
         self.scenario_weights = {
             "lane_drift": 4,
             "registration_issue": 3,

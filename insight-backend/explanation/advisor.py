@@ -6,14 +6,14 @@ import logging
 import os
 import socket
 import time
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from opcua import Client, ua, Node
 
 from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX, OPCUA_EQUIPMENT
-from anomalies import store as anomaly_store
+
 
 logger = logging.getLogger("insight.advisor")
 
@@ -55,7 +55,7 @@ def _host_resolves(host: str, port: int) -> bool:
         return False
 
 
-def _parse_endpoint() -> tuple[str, int]:
+def _parse_endpoint() -> Tuple[str, int]:
     """
     Parse OPC UA endpoint into (host, port) for DNS checks.
     """
@@ -72,8 +72,30 @@ class AnomalyAdvisor:
     This component subscribes to streaming anomaly events emitted by the
     LSTM autoencoder engine via the Streamer. It applies temporal smoothing
     (K/L consecutive-window hysteresis), maps anomaly scores to OPC UA
-    "Anomalies" nodes, and optionally obtains an LLM-based suggestion which
-    is written into the "Advisor" mailbox nodes.
+    "Anomalies" nodes, and obtains LLM-based suggestions from /advisor/suggest.
+
+    The smoothing rules are:
+
+      • An anomaly becomes active when K consecutive anomalous windows are
+        observed, each sufficiently above the model threshold.
+
+      • An active anomaly is cleared when L consecutive windows are
+        classified as normal.
+
+      • A per-equipment cooldown prevents repeated advisor requests in rapid
+        succession, even if anomalies recur.
+
+    The advisor assumes that the simulator exposes, for each machine:
+
+      Objects/
+        Machines/
+          MachineN/
+            Anomalies/
+              Active, Type, AffectedTag, Severity, Description, ErrorCode
+              Suggestions/ (optional)
+            Advisor/
+              SuggestionAvailable, TargetTag, TargetID,
+              SuggestedValue, SuggestionMessage, AcceptCommand
     """
 
     def __init__(self) -> None:
@@ -85,9 +107,7 @@ class AnomalyAdvisor:
         self.trigger_consec: int = int(os.getenv("INSIGHT_ADVISOR_K", "4"))
         self.clear_consec: int = int(os.getenv("INSIGHT_ADVISOR_L", "6"))
         self.score_margin: float = float(os.getenv("INSIGHT_ADVISOR_MARGIN", "1.05"))
-        self.cooldown_sec: float = float(
-            os.getenv("INSIGHT_ADVISOR_COOLDOWN_SEC", "60.0")
-        )
+        self.cooldown_sec: float = float(os.getenv("INSIGHT_ADVISOR_COOLDOWN_SEC", "60.0"))
         self._timeout_sec: Optional[float] = self._parse_timeout(
             os.getenv("INSIGHT_ADVISOR_TIMEOUT_SEC", "300")
         )
@@ -99,8 +119,7 @@ class AnomalyAdvisor:
         self._opc_lock: asyncio.Lock = asyncio.Lock()
 
         self._connect_task: Optional[asyncio.Task] = None
-        an_stop = asyncio.Event()
-        self._stop_event: asyncio.Event = an_stop
+        self._stop_event: asyncio.Event = asyncio.Event()
 
         self._tag_registry: Dict[str, int] = {
             "WaitOffset": 10,
@@ -125,15 +144,19 @@ class AnomalyAdvisor:
             "winder_slip_suspected": ["OnRollPosMMs", "ChuckSpeedMMs"],
         }
 
-        self._advisor_url: str = os.getenv(
-            "INSIGHT_ADVISOR_URL",
-            "http://mcp:8090/advisor/suggest",
+        self._advisor_url: str = (
+            os.getenv("INSIGHT_ADVISOR_URL")
+            or os.getenv("INSIGHT_MCP_AGENT_URL")
+            or "http://mcp:8090/advisor/suggest"
         )
 
     @staticmethod
     def _parse_timeout(raw: str) -> Optional[float]:
         """
         Parse a timeout string into a float or None for unlimited.
+
+        A value of "none" (case-insensitive) disables explicit timeouts,
+        letting the underlying socket default apply.
         """
         raw = raw.strip().lower()
         if raw in ("", "none", "off", "disable", "disabled"):
@@ -149,6 +172,10 @@ class AnomalyAdvisor:
     async def start(self) -> None:
         """
         Start a background connection loop to the OPC UA endpoint.
+
+        This returns immediately and never raises, even if the simulator
+        is not yet running. The loop will keep retrying until a connection
+        and node discovery succeed.
         """
         async with self._opc_lock:
             if self._connect_task is not None:
@@ -160,7 +187,8 @@ class AnomalyAdvisor:
 
     async def _connect_loop(self) -> None:
         """
-        Background loop that attempts OPC UA connection + node discovery.
+        Background loop that attempts OPC UA connection + node discovery
+        with a small backoff if the endpoint is not yet available.
         """
         host, port = _parse_endpoint()
         told_unresolvable = False
@@ -177,9 +205,7 @@ class AnomalyAdvisor:
                     await asyncio.sleep(ADVISOR_RESOLVE_BACKOFF_SEC)
                     continue
 
-                logger.info(
-                    "Advisor: connecting to OPC UA endpoint: %s", OPCUA_ENDPOINT
-                )
+                logger.info("Advisor: connecting to OPC UA endpoint: %s", OPCUA_ENDPOINT)
                 client = Client(OPCUA_ENDPOINT)
                 client.uaclient._timeout = 10  # Increase connection timeout to 10 seconds
                 client.connect()
@@ -233,7 +259,8 @@ class AnomalyAdvisor:
 
     def _find_child_by_name(self, parent: Node, name: str) -> Node:
         """
-        Find a direct child node of parent by its BrowseName.Name.
+        Find a direct child node of parent by its BrowseName.Name, ignoring
+        namespace index differences.
         """
         for child in parent.get_children():
             try:
@@ -244,9 +271,79 @@ class AnomalyAdvisor:
                 return child
         raise KeyError(name)
 
+    def _discover_suggestion_slots(self, suggestions_parent: ua.Node) -> List[Dict[str, ua.Node]]:
+        """
+        Discover suggestion slots under Anomalies/Suggestions in a robust manner.
+
+        Expected (one possible layout):
+
+          Anomalies/
+            Suggestions/
+              Suggestion1/
+                Title, ShortText, Actions OR Action1..ActionN
+              Suggestion2/ ...
+
+        The discovery tolerates partial layouts and missing nodes.
+        """
+        slots: List[Dict[str, ua.Node]] = []
+
+        children: List[Tuple[str, ua.Node]] = []
+        for c in suggestions_parent.get_children():
+            try:
+                children.append((c.get_browse_name().Name, c))
+            except Exception:
+                continue
+
+        def _slot_key(name: str) -> Tuple[int, str]:
+            digits = "".join([ch for ch in name if ch.isdigit()])
+            if digits:
+                try:
+                    return (int(digits), name)
+                except Exception:
+                    return (9999, name)
+            return (9999, name)
+
+        children.sort(key=lambda kv: _slot_key(kv[0]))
+
+        for nm, node in children:
+            if not nm.lower().startswith("suggestion"):
+                continue
+
+            slot_nodes: Dict[str, ua.Node] = {"slot": node}
+
+            for field in ("Title", "ShortText", "Text", "Actions", "TargetTag", "Mode", "Adjustment"):
+                try:
+                    slot_nodes[field.lower()] = self._find_child_by_name(node, field)
+                except Exception:
+                    pass
+
+            action_children: List[Tuple[str, ua.Node]] = []
+            for c2 in node.get_children():
+                try:
+                    nm2 = c2.get_browse_name().Name
+                except Exception:
+                    continue
+                if nm2.lower().startswith("action") and nm2.lower() != "actions":
+                    action_children.append((nm2, c2))
+            action_children.sort(key=lambda kv: _slot_key(kv[0]))
+            for i, (_, act_node) in enumerate(action_children[:8]):
+                slot_nodes[f"action_{i+1}"] = act_node
+
+            if any(k in slot_nodes for k in ("title", "shorttext", "text", "actions")) or any(
+                k.startswith("action_") for k in slot_nodes.keys()
+            ):
+                slots.append(slot_nodes)
+
+        return slots
+
     def _discover_equipment_nodes(self) -> None:
         """
         Discover Anomalies and Advisor nodes for all configured equipment.
+
+        For each equipment name in OPCUA_EQUIPMENT this method attempts to
+        locate the corresponding MachineN object and its Anomalies and
+        Advisor sub-objects. If Anomalies or Advisor is missing, that
+        capability is disabled for the specific equipment.
         """
         if self._client is None:
             raise RuntimeError("Advisor OPC UA client is not connected")
@@ -268,80 +365,55 @@ class AnomalyAdvisor:
 
             anomalies_nodes: Dict[str, Node] = {}
             advisor_nodes: Dict[str, Node] = {}
+            suggestion_slots: List[Dict[str, Node]] = []
 
             try:
                 anomalies = self._find_child_by_name(machine, "Anomalies")
-                anomalies_nodes["active"] = self._find_child_by_name(
-                    anomalies, "Active"
-                )
+                anomalies_nodes["active"] = self._find_child_by_name(anomalies, "Active")
                 anomalies_nodes["type"] = self._find_child_by_name(anomalies, "Type")
-                anomalies_nodes["affected_tag"] = self._find_child_by_name(
-                    anomalies, "AffectedTag"
-                )
-                anomalies_nodes["severity"] = self._find_child_by_name(
-                    anomalies, "Severity"
-                )
-                anomalies_nodes["description"] = self._find_child_by_name(
-                    anomalies, "Description"
-                )
-                anomalies_nodes["error_code"] = self._find_child_by_name(
-                    anomalies, "ErrorCode"
-                )
+                anomalies_nodes["affected_tag"] = self._find_child_by_name(anomalies, "AffectedTag")
+                anomalies_nodes["severity"] = self._find_child_by_name(anomalies, "Severity")
+                anomalies_nodes["description"] = self._find_child_by_name(anomalies, "Description")
+                anomalies_nodes["error_code"] = self._find_child_by_name(anomalies, "ErrorCode")
+
+                try:
+                    suggestions = self._find_child_by_name(anomalies, "Suggestions")
+                    suggestion_slots = self._discover_suggestion_slots(suggestions)
+                except Exception:
+                    suggestion_slots = []
+
             except Exception:
                 logger.warning(
-                    "Equipment %s has no Anomalies folder; ML anomaly write-back "
-                    "disabled for this equipment",
+                    "Equipment %s has no Anomalies folder; ML anomaly write-back disabled for this equipment",
                     eq_name,
                 )
 
             try:
                 advisor = self._find_child_by_name(machine, "Advisor")
-                advisor_nodes["available"] = self._find_child_by_name(
-                    advisor, "SuggestionAvailable"
-                )
-                advisor_nodes["target_tag"] = self._find_child_by_name(
-                    advisor, "TargetTag"
-                )
-                advisor_nodes["target_id"] = self._find_child_by_name(
-                    advisor, "TargetID"
-                )
-                advisor_nodes["value"] = self._find_child_by_name(
-                    advisor, "SuggestedValue"
-                )
-                advisor_nodes["message"] = self._find_child_by_name(
-                    advisor, "SuggestionMessage"
-                )
-                advisor_nodes["accept"] = self._find_child_by_name(
-                    advisor, "AcceptCommand"
-                )
-                advisor_nodes["title"] = self._find_child_by_name(
-                    advisor, "SuggestionTitle"
-                )
-                advisor_nodes["summary"] = self._find_child_by_name(
-                    advisor, "SuggestionSummary"
-                )
-                advisor_nodes["severity_text"] = self._find_child_by_name(
-                    advisor, "SuggestionSeverity"
-                )
-                advisor_nodes["action_count"] = self._find_child_by_name(
-                    advisor, "SuggestionActionCount"
-                )
-                advisor_nodes["action1"] = self._find_child_by_name(
-                    advisor, "SuggestionAction1"
-                )
-                advisor_nodes["action2"] = self._find_child_by_name(
-                    advisor, "SuggestionAction2"
-                )
-                advisor_nodes["action3"] = self._find_child_by_name(
-                    advisor, "SuggestionAction3"
-                )
-                advisor_nodes["last_updated"] = self._find_child_by_name(
-                    advisor, "SuggestionLastUpdated"
-                )
+                advisor_nodes["available"] = self._find_child_by_name(advisor, "SuggestionAvailable")
+                advisor_nodes["target_tag"] = self._find_child_by_name(advisor, "TargetTag")
+                advisor_nodes["target_id"] = self._find_child_by_name(advisor, "TargetID")
+                advisor_nodes["value"] = self._find_child_by_name(advisor, "SuggestedValue")
+                advisor_nodes["message"] = self._find_child_by_name(advisor, "SuggestionMessage")
+                advisor_nodes["accept"] = self._find_child_by_name(advisor, "AcceptCommand")
+
+                # Try to discover extended legacy nodes (optional)
+                for key, bname in [
+                    ("title", "SuggestionTitle"),
+                    ("summary", "SuggestionSummary"),
+                    ("severity_str", "SuggestionSeverity"),
+                    ("action_count", "SuggestionActionCount"),
+                    ("action1", "SuggestionAction1"),
+                    ("action2", "SuggestionAction2"),
+                    ("action3", "SuggestionAction3"),
+                ]:
+                    try:
+                        advisor_nodes[key] = self._find_child_by_name(advisor, bname)
+                    except Exception:
+                        pass
             except Exception:
                 logger.warning(
-                    "Equipment %s has no Advisor folder; advisor suggestions "
-                    "disabled for this equipment",
+                    "Equipment %s has no Advisor folder; advisor suggestions disabled for this equipment",
                     eq_name,
                 )
 
@@ -349,11 +421,15 @@ class AnomalyAdvisor:
                 self._equipment_nodes[eq_name] = {
                     "anomaly": anomalies_nodes,
                     "advisor": advisor_nodes,
+                    "suggestion_slots": suggestion_slots,
                 }
+                logger.info("Equipment %s discovery: found advisor keys: %s", eq_name, list(advisor_nodes.keys()))
 
     async def handle_event(self, ev: Dict) -> None:
         """
         Entry point for streaming anomaly events from the OPC UA Streamer.
+
+        This coroutine implements the K/L hysteresis logic.
         """
         if ev.get("type") != "score":
             return
@@ -369,9 +445,7 @@ class AnomalyAdvisor:
         now = float(ev.get("ts", time.time()))
         state.last_score = score
 
-        strong_anomaly = is_anom and (
-            threshold <= 0.0 or score > threshold * self.score_margin
-        )
+        strong_anomaly = is_anom and (threshold <= 0.0 or score > threshold * self.score_margin)
 
         if strong_anomaly:
             state.consec_anom += 1
@@ -410,7 +484,8 @@ class AnomalyAdvisor:
 
     def _guess_anomaly_type(self, per_feature: Dict[str, float]) -> str:
         """
-        Infer a coarse anomaly type label from per-feature reconstruction errors.
+        Infer a coarse anomaly type label from per-feature reconstruction
+        error values.
         """
         if not per_feature:
             return "data_anomaly"
@@ -426,9 +501,37 @@ class AnomalyAdvisor:
 
         return best_label
 
+    def _dominant_feature(self, per_feature: Dict[str, float]) -> str:
+        """
+        Select the feature with the largest reconstruction error as a single
+        "affected tag" indicator for the Anomalies node.
+        """
+        if not per_feature:
+            return ""
+        return max(per_feature.items(), key=lambda kv: float(kv[1]))[0]
+
+    def _severity_str_to_int(self, severity: str) -> int:
+        """
+        Map advisor severity strings into the existing Anomalies.Severity integer.
+        """
+        s = (severity or "").strip().lower()
+        if s in ("none", ""):
+            return 0
+        if s == "low":
+            return 1
+        if s == "moderate":
+            return 2
+        if s in ("high", "critical"):
+            return 3
+        return 0
+
     async def _clear_equipment_anomaly(self, equipment_id: str) -> None:
         """
-        Clear OPC UA Anomalies state for the given equipment.
+        Clear OPC UA Anomalies and Advisor state for the given equipment.
+
+        This operation sets Anomalies.Active to False, resets the textual
+        fields, hides any advisor suggestion currently visible, and clears
+        suggestion slots if present.
         """
         if not self._ready or equipment_id not in self._equipment_nodes:
             return
@@ -437,23 +540,50 @@ class AnomalyAdvisor:
             nodes = self._equipment_nodes.get(equipment_id, {})
             anomaly_nodes = nodes.get("anomaly", {})
             advisor_nodes = nodes.get("advisor", {})
+            slots = nodes.get("suggestion_slots", []) or []
 
             try:
                 if anomaly_nodes:
-                    anomaly_nodes["active"].set_value(ua.Variant(False, ua.VariantType.Boolean))
-                    anomaly_nodes["type"].set_value(ua.Variant("", ua.VariantType.String))
-                    anomaly_nodes["affected_tag"].set_value(ua.Variant("", ua.VariantType.String))
-                    anomaly_nodes["severity"].set_value(ua.Variant(0, ua.VariantType.Int16))
-                    anomaly_nodes["description"].set_value(ua.Variant("", ua.VariantType.String))
-                    anomaly_nodes["error_code"].set_value(ua.Variant(0, ua.VariantType.Int16))
+                    anomaly_nodes.get("active").set_value(ua.Variant(False, ua.VariantType.Boolean))
+                    anomaly_nodes.get("type").set_value(ua.Variant("", ua.VariantType.String))
+                    anomaly_nodes.get("affected_tag").set_value(ua.Variant("", ua.VariantType.String))
+                    anomaly_nodes.get("severity").set_value(ua.Variant(0, ua.VariantType.Int16))
+                    anomaly_nodes.get("description").set_value(ua.Variant("", ua.VariantType.String))
+                    anomaly_nodes.get("error_code").set_value(ua.Variant(0, ua.VariantType.Int16))
+
+                for slot in slots:
+                    if "title" in slot:
+                        slot["title"].set_value(ua.Variant("", ua.VariantType.String))
+                    if "shorttext" in slot:
+                        slot["shorttext"].set_value(ua.Variant("", ua.VariantType.String))
+                    if "text" in slot:
+                        slot["text"].set_value(ua.Variant("", ua.VariantType.String))
+                    if "actions" in slot:
+                        slot["actions"].set_value(ua.Variant("", ua.VariantType.String))
+                    for k, n in slot.items():
+                        if k.startswith("action_"):
+                            n.set_value(ua.Variant("", ua.VariantType.String))
+                    if "targettag" in slot:
+                        slot["targettag"].set_value(ua.Variant("", ua.VariantType.String))
+                    if "mode" in slot:
+                        slot["mode"].set_value(ua.Variant("", ua.VariantType.String))
+                    if "adjustment" in slot:
+                        slot["adjustment"].set_value(ua.Variant(0.0, ua.VariantType.Double))
 
                 if advisor_nodes:
-                    advisor_nodes["available"].set_value(ua.Variant(False, ua.VariantType.Boolean))
-                    advisor_nodes["target_tag"].set_value(ua.Variant("", ua.VariantType.String))
-                    advisor_nodes["target_id"].set_value(ua.Variant(0, ua.VariantType.Int16))
-                    advisor_nodes["value"].set_value(ua.Variant(0.0, ua.VariantType.Double))
-                    advisor_nodes["message"].set_value(ua.Variant("", ua.VariantType.String))
-                    advisor_nodes["accept"].set_value(ua.Variant(False, ua.VariantType.Boolean))
+                    advisor_nodes.get("available").set_value(ua.Variant(False, ua.VariantType.Boolean))
+                    advisor_nodes.get("target_tag").set_value(ua.Variant("", ua.VariantType.String))
+                    advisor_nodes.get("target_id").set_value(ua.Variant(0, ua.VariantType.Int16))
+                    advisor_nodes.get("value").set_value(ua.Variant(0.0, ua.VariantType.Double))
+                    advisor_nodes.get("message").set_value(ua.Variant("", ua.VariantType.String))
+                    advisor_nodes.get("accept").set_value(ua.Variant(False, ua.VariantType.Boolean))
+
+                    # Clear extended legacy nodes
+                    for k in ["title", "summary", "severity_str", "action1", "action2", "action3"]:
+                        if k in advisor_nodes:
+                            advisor_nodes[k].set_value(ua.Variant("", ua.VariantType.String))
+                    if "action_count" in advisor_nodes:
+                        advisor_nodes["action_count"].set_value(ua.Variant(0, ua.VariantType.Int16))
 
                 logger.info("Cleared anomaly and advisor state for %s", equipment_id)
             except Exception as exc:
@@ -463,11 +593,14 @@ class AnomalyAdvisor:
                     exc,
                 )
 
-    async def _write_equipment_anomaly(
-        self, equipment_id: str, anomaly_type: str, ev: Dict
-    ) -> None:
+    async def _write_equipment_anomaly(self, equipment_id: str, anomaly_type: str, ev: Dict) -> None:
         """
         Write the current anomaly status for an equipment to OPC UA nodes.
+
+        The severity is derived heuristically from the ratio between the
+        anomaly score and the model threshold. The description is a generic
+        message that references the inferred anomaly type and the current
+        score.
         """
         if not self._ready or equipment_id not in self._equipment_nodes:
             return
@@ -500,27 +633,14 @@ class AnomalyAdvisor:
                 return
 
             try:
-                anomaly_nodes["active"].set_value(
-                    ua.Variant(True, ua.VariantType.Boolean)
-                )
-                anomaly_nodes["type"].set_value(
-                    ua.Variant(anomaly_type, ua.VariantType.String)
-                )
+                anomaly_nodes["active"].set_value(ua.Variant(True, ua.VariantType.Boolean))
+                anomaly_nodes["type"].set_value(ua.Variant(anomaly_type, ua.VariantType.String))
                 anomaly_nodes["affected_tag"].set_value(
-                    ua.Variant(
-                        self._dominant_feature(ev.get("per_feature") or {}),
-                        ua.VariantType.String,
-                    )
+                    ua.Variant(self._dominant_feature(ev.get("per_feature") or {}), ua.VariantType.String)
                 )
-                anomaly_nodes["severity"].set_value(
-                    ua.Variant(severity, ua.VariantType.Int16)
-                )
-                anomaly_nodes["description"].set_value(
-                    ua.Variant(description, ua.VariantType.String)
-                )
-                anomaly_nodes["error_code"].set_value(
-                    ua.Variant(900 + severity, ua.VariantType.Int16)
-                )
+                anomaly_nodes["severity"].set_value(ua.Variant(severity, ua.VariantType.Int16))
+                anomaly_nodes["description"].set_value(ua.Variant(description, ua.VariantType.String))
+                anomaly_nodes["error_code"].set_value(ua.Variant(900 + severity, ua.VariantType.Int16))
                 logger.info(
                     "Wrote anomaly state for %s: type=%s severity=%d score=%.3f",
                     equipment_id,
@@ -535,254 +655,155 @@ class AnomalyAdvisor:
                     exc,
                 )
 
-    def _dominant_feature(self, per_feature: Dict[str, float]) -> str:
+    def _compute_suggested_value(
+        self,
+        target_tag: str,
+        mode: str,
+        adjustment: float,
+        ev: Dict,
+    ) -> float:
         """
-        Select the feature with the largest reconstruction error as the tag.
+        Convert (mode, adjustment) into an absolute SuggestedValue.
+
+        For relative mode, this adds the adjustment to the most recent value
+        when available, otherwise it returns the adjustment as-is.
         """
-        if not per_feature:
-            return ""
-        return max(per_feature.items(), key=lambda kv: float(kv[1]))[0]
+        m = (mode or "").strip().lower()
+        if m == "absolute":
+            return float(adjustment)
 
-    def _map_advisor_severity(self, severity: str, ratio: float) -> int:
-        """
-        Map textual advisor severity and score ratio into the HMI severity scale.
-        """
-        s = (severity or "").strip().lower()
-        if s in ("none", ""):
-            return 0 if ratio < 1.0 else 1
-        if s == "low":
-            return 1
-        if s in ("medium", "moderate"):
-            return 2
-        if s in ("high", "critical"):
-            return 3
-
-        if ratio < 1.2:
-            return 1
-        if ratio < 1.6:
-            return 2
-        return 3
-
-    async def _handle_suggestion(
-        self, equipment_id: str, anomaly_type: str, ev: Dict
-    ) -> None:
-        """
-        Obtain a structured advisor suggestion and write it into OPC UA + DB.
-        """
-        if not self._ready:
-            logger.debug("Advisor not ready; skipping suggestion for %s", equipment_id)
-            return
-
-        advisory = await self._fetch_suggestion(ev, anomaly_type)
-        if not advisory:
-            return
-
-        logger.debug("advisory for %s: %s", equipment_id, json.dumps(advisory))
-        suggestions_raw = advisory.get("suggestions") or []
-        logger.debug("suggestions_raw for %s: %s", equipment_id, suggestions_raw)
-
-        score = float(ev.get("score", 0.0))
-        threshold = float(ev.get("threshold", 0.0))
-        ratio = (score / threshold) if threshold > 0.0 else 1.0
-
-        severity_text = str(advisory.get("severity", "") or "")
-        suggestions: List[Dict[str, Any]] = (
-            suggestions_raw if isinstance(suggestions_raw, list) else []
-        )
-
-        summary_lines: List[str] = []
-
-        advisor_anom_type = str(advisory.get("anomaly_type") or anomaly_type)
-        
-        analysis_text = str(advisory.get("analysis") or "").strip()
-        if analysis_text:
-            summary_lines.append(analysis_text)
-            summary_lines.append("")
-
-        if severity_text:
-            summary_lines.append(
-                f"Advisor severity: {severity_text} for anomaly type "
-                f"{advisor_anom_type} on {equipment_id}."
-            )
-        else:
-            summary_lines.append(
-                f"Advisor suggestions for anomaly type {advisor_anom_type} "
-                f"on {equipment_id}."
-            )
-
-        if suggestions:
-            summary_lines.append("")
-            summary_lines.append("Advisor suggestions:")
-            for idx, s in enumerate(suggestions[:3], start=1):
-                title = str(
-                    s.get("title")
-                    or f"Adjust {s.get('target_tag', 'parameter')} "
-                    f"{s.get('adjustment', '')} ({s.get('mode', '')})"
-                )
-                short_text = str(s.get("short_text") or "").strip()
-                line = f"{idx}. {title}"
-                if short_text:
-                    line = f"{line}: {short_text}"
-                summary_lines.append(line)
-
-                actions = s.get("actions") or []
-                if actions:
-                    joined = "; ".join(str(a) for a in actions[:3])
-                    summary_lines.append(f"   Actions: {joined}")
-
-        description_block = "\n".join(summary_lines).strip()
-
-        sev_code = self._map_advisor_severity(severity_text, ratio)
-
-        actionable: Optional[Dict[str, Any]] = None
-        for s in suggestions:
-            if s.get("target_tag") is not None:
-                actionable = s
-                break
-
-        primary = actionable or (suggestions[0] if suggestions else None)
-
-        if primary:
-            default_title = (
-                f"Adjust {primary.get('target_tag', 'parameter')} "
-                f"{primary.get('adjustment', '')} ({primary.get('mode', '')})"
-            )
-            primary_title = str(primary.get("title") or default_title)
-            primary_short = str(primary.get("short_text") or primary.get("reason") or "").strip()
-            
-            primary_actions = primary.get("actions") or []
-            if not primary_actions:
-                tag = primary.get("target_tag")
-                adj = primary.get("adjustment")
-                mode = primary.get("mode")
-                reason = primary.get("reason")
-                if tag:
-                    primary_actions.append(f"Adjust {tag} by {adj} ({mode})")
-                if reason:
-                    primary_actions.append(reason)
-        else:
-            primary_title = "Advisor suggestion"
-            primary_short = ""
-            primary_actions = []
-
-        actions_for_fields = [str(a) for a in primary_actions[:3]]
-        action_count_val = len(actions_for_fields)
-
-        msg_parts: List[str] = [primary_title]
-        if primary_short:
-            msg_parts.append(primary_short)
-        if actions_for_fields:
-            msg_parts.append("Actions: " + "; ".join(actions_for_fields))
-        message = " — ".join(msg_parts)
-
-        now_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-
-        anomaly_row_id: Optional[int] = None
-        try:
-            anomaly_row_id = anomaly_store.ensure_anomaly_for_event(
-                equipment_id=equipment_id,
-                anomaly_type=advisor_anom_type,
-                severity_model=sev_code,
-                affected_tag=self._dominant_feature(ev.get("per_feature") or {}),
-                score=score,
-                threshold=threshold,
-                ratio=ratio,
-                description_model=(
-                    f"Model detected {advisor_anom_type.replace('_', ' ')} "
-                    f"(score={score:.3f}, threshold={threshold:.3f}, ratio={ratio:.2f})."
-                ),
-                context_snapshot=ev,
-            )
-        except Exception:
-            anomaly_row_id = None
-            logger.exception(
-                "Failed to ensure anomaly row for %s; advisor info may not be stored",
-                equipment_id,
-            )
-
-        logger.info(
-            "equipment=%s chosen anomaly_row_id=%s severity_text=%r title=%r actions=%d",
-            equipment_id,
-            anomaly_row_id,
-            severity_text,
-            primary_title,
-            len(actions_for_fields),
-        )
-        print(
-            f"[insight.advisor] equipment={equipment_id} "
-            f"chosen anomaly_row_id={anomaly_row_id} "
-            f"severity_text={severity_text!r} title={primary_title!r} "
-            f"actions={len(actions_for_fields)}"
-        )
-
-        if anomaly_row_id is not None:
+        recent = ev.get("recent") or {}
+        if isinstance(recent, dict) and target_tag in recent:
             try:
-                anomaly_store.update_anomaly_with_advisor(
-                    anomaly_id=anomaly_row_id,
-                    severity_advisor=severity_text or None,
-                    description_full=description_block or None,
-                    advisor_payload=advisory,
-                    primary_title=primary_title or None,
-                    primary_short=primary_short or None,
-                    primary_actions=actions_for_fields,
-                )
+                return float(recent.get(target_tag)) + float(adjustment)
             except Exception:
-                logger.exception(
-                    "Failed to update anomaly %s with advisor info for %s",
-                    anomaly_row_id,
-                    equipment_id,
-                )
-                print(
-                    f"[insight.advisor] ERROR updating anomaly {anomaly_row_id} "
-                    f"for {equipment_id}"
-                )
-        else:
-            logger.warning(
-                "Advisor suggestion computed for %s, but no DB row could be ensured; "
-                "advisor info not stored in DB",
-                equipment_id,
-            )
-            print(
-                f"[insight.advisor] WARNING: no DB row for {equipment_id}; "
-                f"advisor info not stored"
-            )
+                return float(adjustment)
+
+        return float(adjustment)
+
+    def _pick_primary_param_suggestion(self, suggestions: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        """
+        Pick the first suggestion that contains a usable (target_tag, adjustment) pair.
+        """
+        for s in suggestions:
+            if not isinstance(s, dict):
+                continue
+            target_tag = s.get("target_tag")
+            adjustment = s.get("adjustment")
+            if isinstance(target_tag, str) and target_tag.strip() and adjustment is not None:
+                try:
+                    float(adjustment)
+                    return s
+                except Exception:
+                    continue
+        return None
+
+    async def _handle_suggestion(self, equipment_id: str, anomaly_type: str, ev: Dict) -> None:
+        """
+        Obtain advisor suggestions and write them to OPC UA.
+
+        This keeps the legacy Advisor mailbox nodes intact for UI compatibility,
+        and also writes to Anomalies/Suggestions slots when present.
+        """
+        if not self._ready or equipment_id not in self._equipment_nodes:
+            return
+
+        resp = await self._fetch_suggestion(equipment_id, anomaly_type, ev)
+        if not resp:
+            return
+
+        severity_str = str(resp.get("severity") or "")
+        analysis = str(resp.get("analysis") or "")
+        suggestions = resp.get("suggestions") or []
+
+        if not isinstance(suggestions, list) or not suggestions:
+            logger.warning("Advisor suggest response missing suggestions for %s: %s", equipment_id, resp)
+            return
 
         async with self._opc_lock:
             nodes = self._equipment_nodes.get(equipment_id, {})
             anomaly_nodes = nodes.get("anomaly", {})
             advisor_nodes = nodes.get("advisor", {})
+            slots = nodes.get("suggestion_slots", []) or []
 
             try:
                 if anomaly_nodes:
-                    try:
-                        prev_desc = anomaly_nodes["description"].get_value()
-                    except Exception:
-                        prev_desc = ""
-                    if prev_desc:
-                        full_desc = f"{prev_desc}\n\n{description_block}"
-                    else:
-                        full_desc = description_block
-
-                    anomaly_nodes["severity"].set_value(
-                        ua.Variant(int(sev_code), ua.VariantType.Int16)
+                    anomaly_nodes.get("severity").set_value(
+                        ua.Variant(self._severity_str_to_int(severity_str), ua.VariantType.Int16)
                     )
-                    anomaly_nodes["description"].set_value(
-                        ua.Variant(full_desc, ua.VariantType.String)
-                    )
+                    if analysis:
+                        anomaly_nodes.get("description").set_value(ua.Variant(analysis, ua.VariantType.String))
 
+                for i, s in enumerate(suggestions):
+                    if not isinstance(s, dict):
+                        continue
+
+                    title = str(s.get("title") or "")
+                    short_text = str(s.get("short_text") or s.get("text") or "")
+                    actions = s.get("actions") or []
+                    if not isinstance(actions, list):
+                        actions = []
+                    actions_list = [str(a).strip() for a in actions if str(a).strip()]
+                    actions_joined = "\n".join([f"- {a}" for a in actions_list]) if actions_list else ""
+
+                    target_tag = str(s.get("target_tag") or "")
+                    mode = str(s.get("mode") or "")
+                    adjustment = s.get("adjustment", None)
+
+                    if i < len(slots):
+                        slot = slots[i]
+                        if "title" in slot:
+                            slot["title"].set_value(ua.Variant(title, ua.VariantType.String))
+                        if "shorttext" in slot:
+                            slot["shorttext"].set_value(ua.Variant(short_text, ua.VariantType.String))
+                        if "text" in slot and short_text:
+                            slot["text"].set_value(ua.Variant(short_text, ua.VariantType.String))
+
+                        if "actions" in slot:
+                            slot["actions"].set_value(ua.Variant(actions_joined, ua.VariantType.String))
+                        else:
+                            for j in range(1, 9):
+                                key = f"action_{j}"
+                                if key in slot:
+                                    val = actions_list[j - 1] if j - 1 < len(actions_list) else ""
+                                    slot[key].set_value(ua.Variant(val, ua.VariantType.String))
+
+                        if "targettag" in slot and target_tag:
+                            slot["targettag"].set_value(ua.Variant(target_tag, ua.VariantType.String))
+                        if "mode" in slot and mode:
+                            slot["mode"].set_value(ua.Variant(mode, ua.VariantType.String))
+                        if "adjustment" in slot and adjustment is not None:
+                            try:
+                                slot["adjustment"].set_value(
+                                    ua.Variant(float(adjustment), ua.VariantType.Double)
+                                )
+                            except Exception:
+                                pass
+
+                primary = self._pick_primary_param_suggestion(suggestions)
                 if advisor_nodes:
-                    advisor_nodes.get("title").set_value(
-                        ua.Variant(primary_title, ua.VariantType.String)
-                    )
-                    advisor_nodes.get("summary").set_value(
-                        ua.Variant(primary_short, ua.VariantType.String)
-                    )
-                    advisor_nodes.get("severity_text").set_value(
-                        ua.Variant(severity_text, ua.VariantType.String)
-                    )
-                    advisor_nodes.get("action_count").set_value(
-                        ua.Variant(action_count_val, ua.VariantType.Int16)
-                    )
+                    advisor_nodes["available"].set_value(ua.Variant(True, ua.VariantType.Boolean))
+                    advisor_nodes["accept"].set_value(ua.Variant(False, ua.VariantType.Boolean))
+
+                    if primary is None:
+                        msg = short_text or title or analysis or "AI suggestion available"
+                        advisor_nodes["target_tag"].set_value(ua.Variant("", ua.VariantType.String))
+                        advisor_nodes["target_id"].set_value(ua.Variant(0, ua.VariantType.Int16))
+                        advisor_nodes["value"].set_value(ua.Variant(0.0, ua.VariantType.Double))
+                        advisor_nodes["message"].set_value(ua.Variant(msg, ua.VariantType.String))
+                    else:
+                        target_tag = str(primary.get("target_tag") or "")
+                        mode = str(primary.get("mode") or "")
+                        adjustment = float(primary.get("adjustment"))
+                        value = self._compute_suggested_value(target_tag, mode, adjustment, ev)
+                        tag_id = int(self._tag_registry.get(target_tag, 0))
+
+                        msg = str(primary.get("short_text") or primary.get("title") or analysis or "AI suggestion")
+                        advisor_nodes["target_tag"].set_value(ua.Variant(target_tag, ua.VariantType.String))
+                        advisor_nodes["target_id"].set_value(ua.Variant(tag_id, ua.VariantType.Int16))
+                        advisor_nodes["value"].set_value(ua.Variant(float(value), ua.VariantType.Double))
+                        advisor_nodes["value"].set_value(ua.Variant(float(value), ua.VariantType.Double))
+                        advisor_nodes["message"].set_value(ua.Variant(msg, ua.VariantType.String))
 
                     for idx, action in enumerate(actions_for_fields, start=1):
                         key = f"action{idx}"
@@ -844,84 +865,45 @@ class AnomalyAdvisor:
                             ua.Variant(False, ua.VariantType.Boolean)
                         )
 
-                        logger.info(
-                            "Advisor suggestion for %s: %s -> %.3f (id=%d, severity=%s)",
-                            equipment_id,
-                            target_tag,
-                            value,
-                            tag_id,
-                            severity_text or "n/a",
-                        )
-                    elif suggestions:
-                        advisor_nodes["target_tag"].set_value(
-                            ua.Variant("", ua.VariantType.String)
-                        )
-                        advisor_nodes["value"].set_value(
-                            ua.Variant(0.0, ua.VariantType.Double)
-                        )
-                        advisor_nodes["message"].set_value(
-                            ua.Variant(message, ua.VariantType.String)
-                        )
-                        advisor_nodes["target_id"].set_value(
-                            ua.Variant(0, ua.VariantType.Int16)
-                        )
-                        advisor_nodes["available"].set_value(
-                            ua.Variant(True, ua.VariantType.Boolean)
-                        )
-                        advisor_nodes["accept"].set_value(
-                            ua.Variant(False, ua.VariantType.Boolean)
-                        )
-
-                        logger.info(
-                            "Advisor summary-only suggestion for %s (no setpoint "
-                            "recommendation, severity=%s)",
-                            equipment_id,
-                            severity_text or "n/a",
-                        )
-                elif suggestions:
-                    logger.warning(
-                        "Equipment %s has no Advisor nodes; suggestions only written "
-                        "into Anomalies.Description",
-                        equipment_id,
-                    )
+                logger.info(
+                    "Advisor suggestions written for %s: severity=%s suggestions=%d slots=%d",
+                    equipment_id,
+                    severity_str,
+                    len(suggestions),
+                    len(slots),
+                )
             except Exception as exc:
                 logger.exception(
-                    "Failed to write Advisor suggestions for %s: %s",
+                    "Failed to write Advisor suggestion for %s: %s",
                     equipment_id,
                     exc,
                 )
 
-    async def _fetch_suggestion(
-        self, ev: Dict, anomaly_type: str
-    ) -> Optional[Dict[str, Any]]:
+    async def _fetch_suggestion(self, equipment_id: str, anomaly_type: str, ev: Dict) -> Optional[Dict[str, Any]]:
         """
-        Call the advisor backend (/advisor/suggest) and parse its JSON response.
-        """
-        if not self._advisor_url:
-            logger.warning(
-                "INSIGHT_ADVISOR_URL is not configured; skipping advisor call"
-            )
-            return None
+        Call POST /advisor/suggest and parse its JSON response.
 
-        equipment_id = ev.get("equipment_id", "unknown")
-        score = float(ev.get("score", 0.0))
-        threshold = float(ev.get("threshold", 0.0))
+        Expected response shapes:
+          {equipment_id, anomaly_type, severity, analysis, suggestions[]}
+        or
+          {ok:true, result:{...}} for older wrappers.
+        """
         per_feature = ev.get("per_feature") or {}
         recent = ev.get("recent") or {}
 
         payload_obj = {
-            "equipment_id": equipment_id,
-            "anomaly_type": anomaly_type,
-            "score": score,
-            "threshold": threshold,
-            "per_feature": per_feature,
-            "recent": recent,
+            "equipment_id": str(equipment_id),
+            "anomaly_type": str(anomaly_type),
+            "score": float(ev.get("score", 0.0)),
+            "threshold": float(ev.get("threshold", 0.0)),
+            "per_feature": per_feature if isinstance(per_feature, dict) else {},
+            "recent": recent if isinstance(recent, dict) else {},
         }
         payload = json.dumps(payload_obj).encode("utf-8")
 
-        def _call_advisor() -> Optional[Dict[str, Any]]:
-            import urllib.error
+        def _call() -> Optional[Dict[str, Any]]:
             import urllib.request
+            import urllib.error
 
             req = urllib.request.Request(
                 self._advisor_url,
@@ -936,60 +918,75 @@ class AnomalyAdvisor:
                     resp = urllib.request.urlopen(req, timeout=self._timeout_sec)
             except urllib.error.URLError as exc:
                 logger.error(
-                    "Advisor MCP call failed for %s: %r",
+                    "Advisor suggest call failed for %s: %r",
                     equipment_id,
                     exc,
                 )
                 return None
 
             try:
-                raw = resp.read().decode("utf-8", errors="replace")
+                raw = resp.read().decode("utf-8")
             finally:
                 resp.close()
 
             try:
                 data = json.loads(raw)
-            except json.JSONDecodeError as exc:
+            except Exception:
                 logger.warning(
-                    "Advisor backend returned invalid JSON for %s: %s",
+                    "Advisor suggest response for %s was not JSON: %s",
                     equipment_id,
-                    exc,
+                    raw[:200],
                 )
                 return None
+
+            if isinstance(data, dict) and "result" in data and isinstance(data.get("result"), dict):
+                data = data["result"]
 
             if not isinstance(data, dict):
-                logger.warning(
-                    "Advisor backend returned non-object top-level JSON for %s",
-                    equipment_id,
-                )
                 return None
 
-            if not data.get("ok", False):
-                reason = data.get("reason")
-                err = data.get("error", "unknown error")
-                if reason == "LLM_BUSY":
-                    logger.info(
-                        "Advisor backend reports LLM busy for %s: %s",
-                        equipment_id,
-                        err,
-                    )
-                else:
-                    logger.warning(
-                        "Advisor backend returned error for %s: %s (%s)",
-                        equipment_id,
-                        err,
-                        reason or "n/a",
-                    )
+            if data.get("ok") is False:
                 return None
 
-            result = data.get("result")
-            if not isinstance(result, dict):
-                logger.warning(
-                    "Advisor backend result payload invalid for %s",
-                    equipment_id,
-                )
+            if "suggestions" not in data:
                 return None
 
-            return result
+            return data
 
-        return await asyncio.to_thread(_call_advisor)
+        return await asyncio.to_thread(_call)
+
+    def _build_prompt(self, ev: Dict, anomaly_type: str) -> str:
+        """
+        Legacy prompt builder retained for compatibility.
+
+        The current implementation uses /advisor/suggest and does not rely on
+        a raw prompt-based /agent/solve call, but this helper is kept so that
+        downstream code or future switches can reuse it without breaking.
+        """
+        equipment_id = ev.get("equipment_id", "unknown")
+        score = float(ev.get("score", 0.0))
+        threshold = float(ev.get("threshold", 0.0))
+        per_feature = ev.get("per_feature") or {}
+        recent = ev.get("recent") or {}
+
+        sorted_feats = sorted(per_feature.items(), key=lambda kv: float(kv[1]), reverse=True)
+        top_feats = [f"{name}:{val:.4f}" for name, val in sorted_feats[:5]]
+        recent_items = [f"{k}={v}" for k, v in recent.items()]
+        recent_snippet = ", ".join(recent_items[:12])
+
+        available_tags = ", ".join(self.available_tags)
+
+        return (
+            "You are an industrial automation expert assisting an operator on a "
+            "converting and winding machine.\n"
+            f"Equipment id: {equipment_id}\n"
+            f"Inferred anomaly type: {anomaly_type}\n"
+            f"Anomaly score: {score:.6f}\n"
+            f"Detection threshold: {threshold:.6f}\n"
+            f"Top contributing features: {top_feats or 'n/a'}\n"
+            f"Recent process snapshot: {recent_snippet or 'n/a'}\n"
+            "\n"
+            "You must suggest exactly one control tag to adjust and a concrete numeric value.\n"
+            f"Available control tags: {available_tags}\n"
+            "Respond with a single JSON object and nothing else.\n"
+        )

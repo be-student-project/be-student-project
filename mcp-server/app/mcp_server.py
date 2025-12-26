@@ -39,7 +39,7 @@ import time
 import logging
 from collections import deque
 from contextlib import asynccontextmanager
-from typing import Any, Dict, Optional, List
+from typing import Any, Dict, Optional, List, Tuple
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
@@ -71,7 +71,6 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
 
-# reduce log spam from opcua
 logging.getLogger("opcua").setLevel(logging.WARNING)
 
 log = logging.getLogger("mcp.agent")
@@ -86,7 +85,7 @@ TOOL_CALLS = Counter("mcp_tool_calls_total", "MCP tool calls", ["tool", "status"
 TOOL_LATENCY = Histogram("mcp_tool_duration_seconds", "MCP tool duration (seconds)", ["tool"])
 
 AG_LOG_RAW = os.getenv("AGENT_LOG_MODEL", "0") != "0"
-AG_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "2"))
+AG_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "10"))
 AG_SCHEMA_MAX = int(os.getenv("AGENT_SCHEMA_MAX", "200"))
 
 AGENT_LOGGING_ENABLED = os.getenv("AGENT_LOGGING_ENABLED", "true").lower() == "true"
@@ -215,6 +214,132 @@ def _trace_append(entry: dict) -> None:
     print("TOOL_TRACE " + json.dumps(entry, separators=(",", ":")), flush=True)
 
 
+def _tool_schema_defaults(schema: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Build a minimal argument object that satisfies required fields.
+
+    This helper uses simple type-based defaults and is intended to reduce
+    brittle coupling between internal calls and tool schema evolution.
+    """
+    if not isinstance(schema, dict):
+        return {}
+
+    props = schema.get("properties") or {}
+    required = schema.get("required") or []
+    out: Dict[str, Any] = {}
+
+    for key in required:
+        spec = props.get(key) or {}
+        typ = spec.get("type")
+        if isinstance(typ, list):
+            typ = typ[0] if typ else None
+        if typ == "string":
+            out[key] = ""
+        elif typ == "number":
+            out[key] = 0.0
+        elif typ == "integer":
+            out[key] = 0
+        elif typ == "boolean":
+            out[key] = False
+        elif typ == "array":
+            out[key] = []
+        elif typ == "object":
+            out[key] = {}
+        else:
+            out[key] = ""
+    return out
+
+
+async def _call_tool_internal(tool_name: str, overrides: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Call a registered MCP tool internally and return its output.
+
+    The call is schema-validated. Missing required fields are populated with
+    minimal defaults, while overrides provide the desired arguments.
+    """
+    if tool_name not in TOOLS:
+        raise ValueError(f"Unknown tool: {tool_name}")
+
+    tool = TOOLS[tool_name]
+    base = _tool_schema_defaults(tool.input_schema or {})
+    base.update(overrides or {})
+
+    validate_args(tool, base)
+    start = time.perf_counter()
+
+    _trace_append(
+        {
+            "ts": time.time(),
+            "tool": tool_name,
+            "phase": "start",
+            "args": _redact_args(base),
+            "via": "advisor_prefetch",
+        }
+    )
+
+    try:
+        out = await tool.handler(base)
+    finally:
+        dur = time.perf_counter() - start
+        ok = True
+        try:
+            ok = not bool(out.get("isError", False))  # type: ignore[name-defined]
+        except Exception:
+            ok = True
+        TOOL_CALLS.labels(tool_name, "ok" if ok else "error").inc()
+        TOOL_LATENCY.labels(tool_name).observe(dur)
+        _trace_append(
+            {
+                "ts": time.time(),
+                "tool": tool_name,
+                "phase": "end",
+                "ok": ok,
+                "duration_ms": round(dur * 1000, 2),
+                "via": "advisor_prefetch",
+            }
+        )
+
+    return jsonable_encoder(out)
+
+
+def _tool_output_to_context_text(tool_name: str, out: Dict[str, Any]) -> str:
+    """
+    Convert a tool output into compact context text for the advisor prompt.
+
+    The advisor prompt should not embed extremely large payloads. This function
+    prioritizes textual content and lightly includes structured content when
+    it appears small.
+    """
+    if not isinstance(out, dict):
+        return ""
+
+    parts: List[str] = []
+    content = out.get("content") or []
+    if isinstance(content, list):
+        texts = [c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text"]
+        texts = [t for t in texts if isinstance(t, str) and t.strip()]
+        if texts:
+            joined = "\n".join(texts).strip()
+            if len(joined) > 1600:
+                joined = joined[:1600] + "..."
+            parts.append(joined)
+
+    structured = out.get("structuredContent")
+    if isinstance(structured, dict):
+        try:
+            blob = json.dumps(structured, separators=(",", ":"), ensure_ascii=False)
+            if len(blob) <= 1400:
+                parts.append("structuredContent=" + blob)
+        except Exception:
+            pass
+
+    prefix = f"[{tool_name}]"
+    body = "\n".join(parts).strip()
+    if not body:
+        return prefix + " (no content)"
+    return prefix + "\n" + body
+
+
 """
 ═══════════════════════════════════════════════════════════════════════════════
 OPERATIONAL ENDPOINTS
@@ -337,7 +462,6 @@ async def mcp_endpoint(
                 status_code=400,
             )
 
-        # Log the incoming MCP request
         log.info(
             "mcp.request method=%s params=%s",
             method,
@@ -506,6 +630,90 @@ AGENT & ADVISOR - SHARED LLM HELPERS
 
 _AG_PERF_PROFILE = None
 
+def _truncate_text(s: str, max_len: int) -> str:
+    """
+    Truncate text to a bounded length for prompt safety.
+    """
+    if not s:
+        return ""
+    if len(s) <= max_len:
+        return s
+    return s[: max_len - 3] + "..."
+
+
+def _compact_tool_feedback_for_agent(
+    tool_name: str, args: Dict[str, Any], result: Dict[str, Any]
+) -> str:
+    """
+    Build a compact, model-friendly summary of a tool call result.
+
+    The goal is to preserve key fields while staying within tight context
+    budgets for smaller models (e.g., Qwen 8B).
+    """
+    safe = jsonable_encoder(result or {})
+    is_error = bool(safe.get("isError", False))
+    structured = safe.get("structuredContent")
+    content = safe.get("content", [])
+
+    err_text = ""
+    if isinstance(content, list):
+        parts = []
+        for c in content:
+            if isinstance(c, dict) and c.get("type") == "text":
+                t = c.get("text", "")
+                if t:
+                    parts.append(t)
+        err_text = "\n".join(parts)
+
+    payload: Dict[str, Any] = {
+        "tool": tool_name,
+        "args": _redact_args(args or {}),
+        "isError": is_error,
+    }
+
+    if is_error:
+        payload["errorText"] = _truncate_text(err_text, 4000)
+        return json.dumps(payload, separators=(",", ":"))
+
+    if isinstance(structured, dict):
+        payload["structuredContent"] = structured
+        return _truncate_text(json.dumps(payload, separators=(",", ":")), 120000)
+
+    if err_text:
+        payload["text"] = _truncate_text(err_text, 4000)
+        return json.dumps(payload, separators=(",", ":"))
+
+    payload["note"] = "OK"
+    return json.dumps(payload, separators=(",", ":"))
+
+
+def _ask_model_sync_json_messages(
+    llm, messages: List[Dict[str, str]], schema: Dict[str, Any]
+) -> Dict[str, Any]:
+    """
+    Call create_chat_completion with JSON Schema mode using an explicit message list.
+
+    Mirrors _ask_model_sync_json behavior but allows multi-turn agent state.
+    """
+    profile = _get_agent_profile()
+    try:
+        return llm.create_chat_completion(
+            messages=messages,
+            temperature=profile.temp,
+            top_p=profile.top_p,
+            max_tokens=profile.max_tokens,
+            response_format={"type": "json_object", "schema": schema},
+        )
+    except Exception as e:
+        log.warning("agent.schema_mode_fallback reason=%s", str(e))
+        return llm.create_chat_completion(
+            messages=messages,
+            temperature=profile.temp,
+            top_p=profile.top_p,
+            max_tokens=profile.max_tokens,
+            response_format={"type": "json_object"},
+        )
+
 
 def _get_agent_profile():
     """
@@ -537,34 +745,56 @@ _LL_QUEUE_LOCK = asyncio.Lock()
 _LL_ACTIVE = 0
 _LL_WAITING = 0
 
-
 @asynccontextmanager
-async def llm_slot(kind: str, allow_queue: bool) -> None:
+async def llm_slot(kind: str, queue_is_inf: bool) -> None:
     """
     Context manager for LLM concurrency control.
 
-    If allow_queue is True (e.g. advisor), the caller waits its turn.
-    If allow_queue is False (e.g. agent), the caller fails fast if busy.
+    If queue_is_inf is True (e.g. advisor), the caller can always wait its turn.
+    If queue_is_inf is False (e.g. agent), the caller can only queue if no other caller is waiting.
     """
     global _LL_ACTIVE, _LL_WAITING
-    async with _LL_QUEUE_LOCK:
-        if _LL_ACTIVE >= _AG_MAX_CONCURRENT:
-            if not allow_queue:
-                pos = _LL_WAITING + 1
-                raise LlmBusyError(kind=kind, queue_pos=pos)
-            _LL_WAITING += 1
-            pos = _LL_WAITING
 
-    async with _ag_semaphore:
+    is_waiting = False
+    is_active = False
+
+    try:
         async with _LL_QUEUE_LOCK:
-            if _LL_WAITING > 0:
-                _LL_WAITING -= 1
-            _LL_ACTIVE += 1
-        try:
-            yield
-        finally:
+            if _LL_ACTIVE < _AG_MAX_CONCURRENT:
+                _LL_ACTIVE += 1
+                is_active = True
+            else:
+                if not queue_is_inf and _LL_WAITING >= 1:
+                    pos = _LL_WAITING + 1
+                    raise LlmBusyError(kind=kind, queue_pos=pos)
+
+                _LL_WAITING += 1
+                is_waiting = True
+
+        async with _ag_semaphore:
+            if is_waiting:
+                async with _LL_QUEUE_LOCK:
+                    _LL_WAITING -= 1
+                    is_waiting = False
+                    _LL_ACTIVE += 1
+                    is_active = True
+
+            try:
+                yield
+            finally:
+                if is_active:
+                    async with _LL_QUEUE_LOCK:
+                        _LL_ACTIVE -= 1
+                        is_active = False
+
+    finally:
+        if is_active or is_waiting:
             async with _LL_QUEUE_LOCK:
-                _LL_ACTIVE -= 1
+                if is_active:
+                    _LL_ACTIVE -= 1
+                if is_waiting:
+                    _LL_WAITING -= 1
+
 
 _JSON_ANY_RE = re.compile(r"\{.*\}", re.S)
 
@@ -620,16 +850,17 @@ async def _agent_warmup():
     profile = _get_agent_profile()
 
     try:
-        await asyncio.to_thread(
-            llm.create_chat_completion,
-            messages=[
-                {"role": "system", "content": "You are a warmup assistant."},
-                {"role": "user", "content": "Reply with OK."},
-            ],
-            temperature=0.0,
-            top_p=1.0,
-            max_tokens=min(profile.max_tokens, 8),
-        )
+        async with llm_slot(kind="warmup", queue_is_inf=False):
+            await asyncio.to_thread(
+                llm.create_chat_completion,
+                messages=[
+                    {"role": "system", "content": "You are a warmup assistant."},
+                    {"role": "user", "content": "Reply with OK."},
+                ],
+                temperature=0.0,
+                top_p=1.0,
+                max_tokens=min(profile.max_tokens, 8),
+            )
         dur = time.perf_counter() - t0
         log.info("agent.warmup.success duration=%.2fs", dur)
     except Exception as e:
@@ -707,8 +938,17 @@ def _agent_system_text() -> str:
         'A: {"type":"tool","tool":"list_sensors","arguments":{}}\n\n'
         'Q: What is a PLC?\n'
         'A: {"type":"answer","text":"A PLC (Programmable Logic Controller) is an industrial computer used for automation..."}\n\n'
-        "IMPORTANT: When users ask to find, list, or discover items, use the appropriate listing tool. "
-        "When they ask conceptual questions, answer directly. Never use tools for explanations."
+        "IMPORTANT: When users ask to find, list, or discover items, use the appropriate listing tool.\n"
+        "When they ask conceptual questions, answer directly. Never use tools for explanations.\n\n"
+        "QUERY REFINEMENT:\n"
+        "- If a user provides a technical term like 'ion_fault_suspected', search for natural language keywords like 'ionization', 'ion fault', or 'static'.\n"
+        "- Do not search for exact snake_case error codes in the manual unless explicitly asked.\n\n"
+        "STRICT FORMATTING RULES:\n"
+        "- Do NOT use emojis anywhere in your response (e.g., ❌, ⏳, 🛠, 📦).\n"
+        "- Do NOT use markdown bolding or lists in the 'text' field of JSON responses.\n\n"
+        "FAIL-SAFE:\n"
+        "- If a tool returns no results, do NOT retry the exact same arguments.\n"
+        "- You MUST change your query (e.g., broader search) or answer that you found nothing."
     )
 
 
@@ -987,7 +1227,7 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
         usr_text,
     )
 
-    async with llm_slot(kind="agent", allow_queue=False):
+    async with llm_slot(kind="agent", queue_is_inf=False):
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
@@ -1100,7 +1340,7 @@ def _advisor_response_schema() -> Dict[str, Any]:
     JSON schema for the advisor suggestion structured output.
 
     The advisor must return a single object describing one or more parameter
-    adjustments for the PLC/HMI layer.
+    adjustments and/or operator actions.
     """
     return {
         "type": "object",
@@ -1117,15 +1357,14 @@ def _advisor_response_schema() -> Dict[str, Any]:
                     "type": "object",
                     "additionalProperties": False,
                     "properties": {
+                        "title": {"type": "string"},
+                        "short_text": {"type": "string"},
+                        "actions": {"type": "array", "items": {"type": "string"}},
                         "target_tag": {"type": "string"},
-                        "mode": {
-                            "type": "string",
-                            "enum": ["relative", "absolute"],
-                        },
+                        "mode": {"type": "string", "enum": ["relative", "absolute"]},
                         "adjustment": {"type": "number"},
-                        "reason": {"type": "string"},
                     },
-                    "required": ["target_tag", "mode", "adjustment", "reason"],
+                    "required": ["title", "short_text", "actions"],
                 },
             },
         },
@@ -1142,10 +1381,10 @@ def _advisor_system_text() -> str:
     """
     return (
         "You are an industrial automation expert for web handling, converting, and winding machines.\n"
-        "You receive structured anomaly information from an online detector and must suggest small,\n"
-        "safe parameter adjustments or checks that a PLC/HMI advisory function can apply.\n\n"
+        "You receive structured anomaly information plus context snippets from a machine manual search and a tool-based anomaly explanation.\n"
+        "Your job is to propose safe, realistic operator guidance and small, conservative parameter adjustments.\n\n"
         "OUTPUT FORMAT (very important):\n"
-        "Respond ONLY with a single JSON object, no markdown and no extra commentary, with this schema:\n"
+        "Respond ONLY with a single JSON object, no markdown and no extra commentary, matching this schema:\n"
         "{\n"
         '  \"equipment_id\": \"<same equipment id as input>\",\n'
         '  \"anomaly_type\": \"<same anomaly_type as input>\",\n'
@@ -1153,30 +1392,46 @@ def _advisor_system_text() -> str:
         '  \"analysis\": \"<2-3 sentences explaining what is happening and why>\",\n'
         "  \"suggestions\": [\n"
         "    {\n"
-        '      \"target_tag\": \"<short logical tag or parameter name to adjust>\",\n'
+        '      \"title\": \"<short title>\",\n'
+        '      \"short_text\": \"<1-3 sentences, operator-facing>\",\n'
+        '      \"actions\": [\"<bullet action>\", \"<bullet action>\"]\n'
+        "      ,\"target_tag\": \"<optional parameter tag>\",\n"
         '      \"mode\": \"relative\" | \"absolute\",\n'
-        '      \"adjustment\": <number>,\n'
-        '      \"reason\": \"<one or two sentences of operator-facing justification>\"\n'
+        "      \"adjustment\": <number>\n"
         "    }\n"
         "  ]\n"
         "}\n\n"
         "GUIDELINES:\n"
-        "- The user message will include 'Severity bucket: <value>'. Copy that into the 'severity' field.\n"
-        "- Prefer mode=\"relative\" and treat 'adjustment' as a delta from the current value.\n"
-        "- Keep adjustments conservative; avoid extreme changes.\n"
-        "- Use anomaly_type and the top contributing features to decide which parameter (target_tag) to adjust.\n"
-        "- For anomaly_type containing 'lane_drift', focus on register / lateral offset and line speed.\n"
-        "- For anomaly_type containing 'ion', focus on ionization status or related setpoints and line speed.\n"
-        "- Always return at least one suggestion.\n"
+        "- The user message includes 'Severity bucket: <value>'. Copy that value into the 'severity' field.\n"
+        "- Prefer 1-3 suggestions. Keep them specific to the current anomaly_type.\n"
+        "- If you propose a parameter change, prefer mode=\"relative\" with conservative step sizes.\n"
+        "- Do not propose extreme changes or unsafe actions.\n"
+        "- Always include 'actions' as a short checklist; keep each action short.\n"
+        "- Do not use emojis in text fields.\n\n"
+        "PARAMETER BIAS BY anomaly_type:\n"
+        "- lane_drift_suspected: prefer AxisInfeedNip, WaitOffset, SpeedOffset. Start with small deltas.\n"
+        "- registration_issue_suspected: prefer WaitOffset, TapeLength.\n"
+        "- ion_fault_suspected: prioritize checks/actions for ionization status; if adjusting, prefer SpeedOffset small reductions.\n"
+        "- winder_slip_suspected: prefer ChuckSpeedRPM, ChuckSpeedMMs, OnRollPosMMs with small deltas.\n"
+        "- sensor_stuck_suspected: focus on verification actions; avoid aggressive tuning.\n\n"
+        "STEP SIZE EXAMPLES (relative):\n"
+        "- WaitOffset: ±0.1 to ±0.5\n"
+        "- SpeedOffset: ±0.5 to ±2.0\n"
+        "- AxisInfeedNip: ±0.05 to ±0.2\n"
+        "- ChuckSpeedRPM/MMs: ±0.5% to ±2%\n"
     )
 
 
-def _make_advisor_user_text(req: AdvisorRequest) -> str:
+def _make_advisor_user_text(
+    req: AdvisorRequest,
+    manual_ctx: str,
+    explain_ctx: str,
+) -> str:
     """
     Prepare the advisor-specific user message with anomaly context.
 
     The payload includes severity bucket, ratio, top contributing features,
-    and recent tag values as compact JSON.
+    recent tag values, and pre-fetched tool context.
     """
     per = {str(k): float(v) for k, v in (req.per_feature or {}).items()}
     recent = {str(k): float(v) for k, v in (req.recent or {}).items()}
@@ -1185,6 +1440,14 @@ def _make_advisor_user_text(req: AdvisorRequest) -> str:
 
     top_items = sorted(per.items(), key=lambda kv: abs(kv[1]), reverse=True)[:5]
     top_lines = [f"- {name}: {value:.4f}" for name, value in top_items]
+
+    manual_snip = manual_ctx.strip()
+    explain_snip = explain_ctx.strip()
+
+    if len(manual_snip) > 2500:
+        manual_snip = manual_snip[:2500] + "..."
+    if len(explain_snip) > 2500:
+        explain_snip = explain_snip[:2500] + "..."
 
     return (
         f"Equipment id: {req.equipment_id}\n"
@@ -1200,26 +1463,84 @@ def _make_advisor_user_text(req: AdvisorRequest) -> str:
         f"All per-feature scores (JSON): {json.dumps(per, separators=(',', ':'))}\n"
         f"Recent tag values (JSON, may be empty): {json.dumps(recent, separators=(',', ':'))}\n"
         "\n"
-        "Using this information, propose safe parameter adjustments as described in the system instructions."
+        "Context: manual_search (prioritize sections tagged by anomaly_type):\n"
+        + (manual_snip if manual_snip else "(no manual context returned)")
+        + "\n\n"
+        "Context: explain_anomaly tool output:\n"
+        + (explain_snip if explain_snip else "(no explain_anomaly output returned)")
+        + "\n\n"
+        "Using this information, propose safe suggestions as described in the system instructions."
     )
+
+
+def _advisor_manual_query(req: AdvisorRequest) -> Tuple[str, List[str]]:
+    """
+    Build a tag-biased manual_search query for the current anomaly.
+
+    The query includes anomaly_type and a compact set of top contributing features.
+    """
+    per = req.per_feature or {}
+    top_items = sorted(per.items(), key=lambda kv: abs(float(kv[1])), reverse=True)[:6]
+    top_keys = [str(k) for k, _ in top_items]
+    q = f"{req.anomaly_type} " + " ".join(top_keys)
+    tags = [req.anomaly_type]
+    return q.strip(), tags
+
+
+async def _advisor_prefetch_context(req: AdvisorRequest) -> Tuple[str, str]:
+    """
+    Prefetch manual and anomaly explanation context to bias the advisor output.
+
+    This function calls manual_search and explain_anomaly (when available) and
+    returns compact context snippets for the prompt.
+    """
+    manual_text = ""
+    explain_text = ""
+
+    try:
+        if "manual_search" in TOOLS:
+            query, tags = _advisor_manual_query(req)
+            # manual_search schema requires 'scenario_tag' (string) and 'max_results' (int)
+            args = {"query": query, "max_results": 6}
+            if tags:
+                args["scenario_tag"] = tags[0]
+
+            out = await _call_tool_internal("manual_search", args)
+            manual_text = _tool_output_to_context_text("manual_search", out)
+    except Exception as e:
+        log.warning("advisor.prefetch.manual_search_failed error=%s", str(e))
+
+    try:
+        if "explain_anomaly" in TOOLS:
+            overrides: Dict[str, Any] = {
+                "equipment_id": req.equipment_id,
+                # anomaly_type removed: not in explain_anomaly schema
+                "score": req.score,
+                "threshold": req.threshold,
+                "per_feature": req.per_feature or {},
+                "recent": req.recent or {},
+            }
+            out = await _call_tool_internal("explain_anomaly", overrides)
+            explain_text = _tool_output_to_context_text("explain_anomaly", out)
+    except Exception as e:
+        log.warning("advisor.prefetch.explain_anomaly_failed error=%s", str(e))
+
+    return manual_text, explain_text
 
 
 async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
     """
     Run the advisor profile once and return the structured suggestion object.
 
-    The result is a dict with equipment_id, anomaly_type, severity, and a
-    non-empty suggestions list suitable for direct consumption by the advisor
-    service in the insight-backend.
+    The result is a dict with equipment_id, anomaly_type, severity, analysis, and
+    a non-empty suggestions list.
     """
     llm = await _ag_llm_ensure()
     sys_text = _advisor_system_text()
-    usr_text = _make_advisor_user_text(req_model)
+    manual_ctx, explain_ctx = await _advisor_prefetch_context(req_model)
+    usr_text = _make_advisor_user_text(req_model, manual_ctx, explain_ctx)
     schema = _advisor_response_schema()
 
-    preview = usr_text.replace("\n", " ")
-    if len(preview) > 300:
-        preview = preview[:300] + "..."
     log.info(
         "advisor.request equipment_id=%s anomaly_type=%s score=%.6f threshold=%.6f",
         req_model.equipment_id,
@@ -1228,7 +1549,7 @@ async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
         req_model.threshold,
     )
 
-    async with llm_slot(kind="advisor", allow_queue=True):
+    async with llm_slot(kind="advisor", queue_is_inf=True):
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
@@ -1362,8 +1683,11 @@ async def agent_solve_stream(req: Request):
     """
     Streaming SSE agent endpoint.
 
-    Emits proposal, tool, result-size, result, and done events for each step,
-    allowing a UI to progressively display tool decisions and results.
+    Emits proposal, tool, result-size, result, and done events for each step.
+
+    Unlike the single-step endpoint, this streaming endpoint maintains a short
+    message history and feeds compact tool results back into the model so it can
+    decide the next tool call or finalize an answer.
     """
     body = await req.json()
     prompt = str(body.get("prompt") or "")
@@ -1376,24 +1700,129 @@ async def agent_solve_stream(req: Request):
     )
 
     async def _gen():
-        steps = max(1, max_steps)
-        for i in range(steps):
-            try:
-                step_prompt = prompt if i == 0 else "Repeat with next logical step"
-                step = await _agent_one_step(step_prompt)
-                proposal = step["proposal"]
-                result = step["result"]
-                size = _infer_size(result)
+        llm = await _ag_llm_ensure()
+        schema = _agent_response_schema()
 
+        sys_text = _agent_system_text()
+        usr_text = _make_agent_user_text(prompt)
+
+        messages: List[Dict[str, str]] = [
+            {"role": "system", "content": sys_text},
+            {"role": "user", "content": usr_text},
+        ]
+
+        steps = max(1, max_steps)
+
+        for i in range(steps):
+            use_inf_queue = (i > 0)
+            try:
+                async with llm_slot(kind="agent", queue_is_inf=use_inf_queue):
+                    raw = await asyncio.to_thread(
+                        _ask_model_sync_json_messages, llm, messages, schema
+                    )
+
+                content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
+                if AGENT_LOGGING_ENABLED or AG_LOG_RAW:
+                    log.info("agent.stream.response.raw content=%s", content)
+
+                obj: Optional[Dict[str, Any]] = None
+                try:
+                    obj = json.loads(content)
+                except Exception:
+                    obj = _extract_json(content)
+
+                if not isinstance(obj, dict) or "type" not in obj:
+                    raise ValueError("no valid JSON response found")
+
+                response_type = obj.get("type")
+
+                if response_type == "answer":
+                    text = str(obj.get("text", "") or "").strip()
+                    if not text:
+                        raise ValueError("answer type requires non-empty text field")
+
+                    proposal = {"type": "answer"}
+                    result = {"content": [{"type": "text", "text": text}], "isError": False}
+                    size = _infer_size(result)
+
+                    yield f"event: proposal\ndata: {json.dumps(jsonable_encoder(proposal))}\n\n"
+                    yield f"event: tool\ndata: {json.dumps(jsonable_encoder(proposal))}\n\n"
+                    yield f"event: result-size\ndata: {json.dumps({'ok': True, 'size': size})}\n\n"
+                    yield f"event: result\ndata: {json.dumps(jsonable_encoder(result))}\n\n"
+
+                    log.info("agent.stream.answer text=%s", text)
+                    break
+
+                if response_type != "tool":
+                    raise ValueError(f"Unknown response type: {response_type}")
+
+                tool_name = str(obj.get("tool") or "")
+                args = obj.get("arguments") or {}
+                if not tool_name:
+                    raise ValueError("tool type requires tool name")
+                if tool_name not in TOOLS:
+                    raise ValueError(f"Unknown tool: {tool_name}")
+
+                validate_args(TOOLS[tool_name], args)
+
+                proposal = {"type": "tool", "tool": tool_name, "arguments": args}
                 yield f"event: proposal\ndata: {json.dumps(jsonable_encoder(proposal))}\n\n"
                 yield f"event: tool\ndata: {json.dumps(jsonable_encoder(proposal))}\n\n"
-                yield f"event: result-size\ndata: {json.dumps({'ok': True, 'size': size})}\n\n"
-                yield f"event: result\ndata: {json.dumps(jsonable_encoder(result))}\n\n"
-            except LlmBusyError as e:
-                log.warning(
-                    "agent.stream.busy kind=%s position=%d",
-                    e.kind, e.queue_pos
+
+                redacted = _redact_args(args)
+                _trace_append(
+                    {
+                        "ts": time.time(),
+                        "tool": tool_name,
+                        "phase": "start",
+                        "args": redacted,
+                        "via": "agent.stream",
+                    }
                 )
+
+                start = time.perf_counter()
+                out = await TOOLS[tool_name].handler(args)
+                dur = time.perf_counter() - start
+                ok = not out.get("isError", False)
+
+                TOOL_CALLS.labels(tool_name, "ok" if ok else "error").inc()
+                TOOL_LATENCY.labels(tool_name).observe(dur)
+
+                _trace_append(
+                    {
+                        "ts": time.time(),
+                        "tool": tool_name,
+                        "phase": "end",
+                        "ok": ok,
+                        "duration_ms": round(dur * 1000, 2),
+                        "via": "agent.stream",
+                    }
+                )
+
+                safe = jsonable_encoder(out)
+                size = _infer_size(safe)
+
+                yield f"event: result-size\ndata: {json.dumps({'ok': True, 'size': size})}\n\n"
+                yield f"event: result\ndata: {json.dumps(jsonable_encoder(safe))}\n\n"
+
+                messages.append({"role": "assistant", "content": json.dumps(obj, separators=(",", ":"))})
+
+                compact = _compact_tool_feedback_for_agent(tool_name, args, safe)
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "Tool result received:\n"
+                            f"{compact}\n\n"
+                            "If the result was empty or irrelevant, do NOT retry the same arguments. Try a different query or stop.\n"
+                            "If more data is needed, call ONE next tool. Otherwise return an answer.\n"
+                            "Return ONLY JSON with the required schema. Do not use emojis."
+                        ),
+                    }
+                )
+
+            except LlmBusyError as e:
+                log.warning("agent.stream.busy kind=%s position=%d", e.kind, e.queue_pos)
                 payload = {
                     "ok": False,
                     "reason": "LLM_BUSY",
@@ -1406,13 +1835,10 @@ async def agent_solve_stream(req: Request):
                 yield f"event: error\ndata: {json.dumps(payload)}\n\n"
                 break
             except Exception as e:
-                log.error(
-                    "agent.stream.error message=%s",
-                    str(e),
-                    exc_info=True,
-                )
+                log.error("agent.stream.error message=%s", str(e), exc_info=True)
                 yield f"event: error\ndata: {json.dumps({'message': str(e)})}\n\n"
                 break
+
         yield f"event: done\ndata: {json.dumps({'ok': True})}\n\n"
         log.info("agent.stream.done")
 
@@ -1423,6 +1849,7 @@ async def agent_solve_stream(req: Request):
         "Content-Type": "text/event-stream",
     }
     return StreamingResponse(_gen(), headers=headers)
+
 
 
 """
@@ -1460,7 +1887,7 @@ async def advisor_suggest(body: AdvisorRequest):
             body.anomaly_type,
             count,
         )
-        return JSONResponse({"ok": True, "result": result_obj})
+        return JSONResponse(result_obj)
     except LlmBusyError as e:
         code_label = "503"
         log.warning(

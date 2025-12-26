@@ -1,0 +1,19 @@
+[
+  {"name": "MachineRunning", "group": "Production", "node": "MachineRunning", "type": "bool"},
+  {"name": "BagCount", "group": "Production", "node": "BagCount", "type": "int"},
+  {"name": "SpeedOffset", "group": "Production", "node": "SpeedOffset", "type": "float"},
+  {"name": "AxisInfeedNip", "group": "Axes", "node": "AxisInfeedNip", "type": "float"},
+  {"name": "AxisSeparationNip", "group": "Axes", "node": "AxisSeparationNip", "type": "float"},
+  {"name": "AxisWindingBelt", "group": "Axes", "node": "AxisWindingBelt", "type": "float"},
+  {"name": "OnRollPosMM", "group": "Winding", "node": "OnRollPosMM", "type": "float"},
+  {"name": "OnRollPosMMs", "group": "Winding", "node": "OnRollPosMMs", "type": "float"},
+  {"name": "ChuckSpeedRPM", "group": "Winding", "node": "ChuckSpeedRPM", "type": "float"},
+  {"name": "ChuckSpeedMMs", "group": "Winding", "node": "ChuckSpeedMMs", "type": "float"},
+  {"name": "Web1", "group": "Sensors", "node": "Web1", "type": "int"},
+  {"name": "Web2", "group": "Sensors", "node": "Web2", "type": "int"},
+  {"name": "DiffBetwLanes", "group": "Sensors", "node": "DiffBetwLanes", "type": "int"},
+  {"name": "MissingRegMarks", "group": "Sensors", "node": "MissingRegMarks", "type": "int"},
+  {"name": "IonizationStatus", "group": "Sensors", "node": "IonizationStatus", "type": "int"},
+  {"name": "AlarmsActive", "group": "Alarms", "node": "AlarmsActive", "type": "bool"},
+  {"name": "AlarmsUnacknowledged", "group": "Alarms", "node": "AlarmsUnacknowledged", "type": "bool"}
+]

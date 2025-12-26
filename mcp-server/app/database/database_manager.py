@@ -220,12 +220,9 @@ def get_database_schema_tables() -> List[Dict[str, Any]]:
             for col in insp.get_columns(t, schema=schema):
                 out.append(
                     {
-                        "schema": schema or "",
                         "table": t,
                         "column": col.get("name"),
                         "type": str(col.get("type")),
-                        "nullable": bool(col.get("nullable")),
-                        "default": col.get("default"),
                     }
                 )
     return out
