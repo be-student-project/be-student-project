@@ -94,9 +94,9 @@ cpu_only = PerfProfile(
     rope_freq_base=10000.0,
 
     # OPTIMIZED: Inference params for agent-style interactions
-    temp=0.7,        # Higher temp for more varied, natural responses
-    top_p=0.95,
-    max_tokens=512,  # Allow longer, more complete answers
+    temp=0.3,        # Lower temp for clearer and more concise answers
+    top_p=0.5,
+    max_tokens=1024,  # Allow longer, more complete answers
 )
 
 
@@ -135,9 +135,9 @@ gpu_accel = PerfProfile(
     rope_freq_base=10000.0,
 
     # Same conservative inference params
-    temp=0.2,
-    top_p=0.95,
-    max_tokens=512,
+    temp=0.3,
+    top_p=0.5,
+    max_tokens=1024,
 )
 
 
