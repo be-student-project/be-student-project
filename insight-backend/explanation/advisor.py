@@ -177,24 +177,24 @@ class AnomalyAdvisor:
         is not yet running. The loop will keep retrying until a connection
         and node discovery succeed.
         """
-        print(f"=== ADVISOR.start() called, _ready={self._ready}, _connect_task={self._connect_task} ===", flush=True)
+        # print(f"=== ADVISOR.start() called, _ready={self._ready}, _connect_task={self._connect_task} ===", flush=True)
         async with self._opc_lock:
             if self._connect_task is not None:
-                print("=== ADVISOR.start(): _connect_task already exists, returning ===", flush=True)
+                # print("=== ADVISOR.start(): _connect_task already exists, returning ===", flush=True)
                 return
             self._stop_event.clear()
-            print(f"=== ADVISOR.start(): Creating _connect_task for {OPCUA_ENDPOINT} ===", flush=True)
+            # print(f"=== ADVISOR.start(): Creating _connect_task for {OPCUA_ENDPOINT} ===", flush=True)
             self._connect_task = asyncio.create_task(
                 self._connect_loop(), name="advisor-opc-connect"
             )
-        print("=== ADVISOR.start(): Task created, returning ===", flush=True)
+        # print("=== ADVISOR.start(): Task created, returning ===", flush=True)
 
     async def _connect_loop(self) -> None:
         """
         Background loop that attempts OPC UA connection + node discovery
         with a small backoff if the endpoint is not yet available.
         """
-        print(f"=== ADVISOR._connect_loop(): Starting, endpoint={OPCUA_ENDPOINT} ===", flush=True)
+        # print(f"=== ADVISOR._connect_loop(): Starting, endpoint={OPCUA_ENDPOINT} ===", flush=True)
         host, port = _parse_endpoint()
         told_unresolvable = False
 
@@ -202,7 +202,7 @@ class AnomalyAdvisor:
             try:
                 if not _host_resolves(host, port):
                     if not told_unresolvable:
-                        print(f"=== ADVISOR._connect_loop(): Host {host}:{port} not resolvable yet ===", flush=True)
+                        # print(f"=== ADVISOR._connect_loop(): Host {host}:{port} not resolvable yet ===", flush=True)
                         logger.info(
                             "Advisor: OPC UA endpoint not resolvable yet: %s (will retry)",
                             OPCUA_ENDPOINT,
@@ -211,7 +211,7 @@ class AnomalyAdvisor:
                     await asyncio.sleep(ADVISOR_RESOLVE_BACKOFF_SEC)
                     continue
 
-                print(f"=== ADVISOR._connect_loop(): Connecting to {OPCUA_ENDPOINT} ===", flush=True)
+                # print(f"=== ADVISOR._connect_loop(): Connecting to {OPCUA_ENDPOINT} ===", flush=True)
                 logger.info("Advisor: connecting to OPC UA endpoint: %s", OPCUA_ENDPOINT)
                 client = Client(OPCUA_ENDPOINT)
                 client.uaclient._timeout = 10  # Increase connection timeout to 10 seconds
@@ -440,15 +440,15 @@ class AnomalyAdvisor:
 
         This coroutine implements the K/L hysteresis logic.
         """
-        print(f"=== ADVISOR.handle_event(): Received event type={ev.get('type')}, equipment_id={ev.get('equipment_id')}, anomaly={ev.get('anomaly')}, score={ev.get('score')} ===", flush=True)
+        # print(f"=== ADVISOR.handle_event(): Received event type={ev.get('type')}, equipment_id={ev.get('equipment_id')}, anomaly={ev.get('anomaly')}, score={ev.get('score')} ===", flush=True)
         
         if ev.get("type") != "score":
-            print(f"=== ADVISOR.handle_event(): Ignoring event (type != score) ===", flush=True)
+            # print(f"=== ADVISOR.handle_event(): Ignoring event (type != score) ===", flush=True)
             return
 
         equipment_id = ev.get("equipment_id")
         if not equipment_id:
-            print(f"=== ADVISOR.handle_event(): Ignoring event (no equipment_id) ===", flush=True)
+            # print(f"=== ADVISOR.handle_event(): Ignoring event (no equipment_id) ===", flush=True)
             return
 
         state = self._states.setdefault(equipment_id, EquipmentState())
@@ -459,7 +459,7 @@ class AnomalyAdvisor:
         state.last_score = score
 
         strong_anomaly = is_anom and (threshold <= 0.0 or score > threshold * self.score_margin)
-        print(f"=== ADVISOR.handle_event(): equipment_id={equipment_id}, score={score:.2f}, threshold={threshold:.2f}, is_anom={is_anom}, strong_anomaly={strong_anomaly}, consec_anom={state.consec_anom}, consec_normal={state.consec_normal}, active={state.active} ===", flush=True)
+        # print(f"=== ADVISOR.handle_event(): equipment_id={equipment_id}, score={score:.2f}, threshold={threshold:.2f}, is_anom={is_anom}, strong_anomaly={strong_anomaly}, consec_anom={state.consec_anom}, consec_normal={state.consec_normal}, active={state.active} ===", flush=True)
 
         if strong_anomaly:
             state.consec_anom += 1
@@ -472,22 +472,22 @@ class AnomalyAdvisor:
             if state.consec_normal >= self.clear_consec:
                 state.active = False
                 await self._clear_equipment_anomaly(equipment_id)
-            print(f"=== ADVISOR.handle_event(): Already active, checking clear condition (consec_normal={state.consec_normal}, clear_consec={self.clear_consec}) ===", flush=True)
+            # print(f"=== ADVISOR.handle_event(): Already active, checking clear condition (consec_normal={state.consec_normal}, clear_consec={self.clear_consec}) ===", flush=True)
             return
 
         if not strong_anomaly:
-            print(f"=== ADVISOR.handle_event(): Not a strong anomaly, ignoring ===", flush=True)
+            # print(f"=== ADVISOR.handle_event(): Not a strong anomaly, ignoring ===", flush=True)
             return
 
         if state.consec_anom < self.trigger_consec:
-            print(f"=== ADVISOR.handle_event(): Not enough consecutive anomalies (consec_anom={state.consec_anom}, trigger_consec={self.trigger_consec}) ===", flush=True)
+            # print(f"=== ADVISOR.handle_event(): Not enough consecutive anomalies (consec_anom={state.consec_anom}, trigger_consec={self.trigger_consec}) ===", flush=True)
             return
 
         if now - state.last_trigger_ts < self.cooldown_sec:
-            print(f"=== ADVISOR.handle_event(): Still in cooldown period ===", flush=True)
+            # print(f"=== ADVISOR.handle_event(): Still in cooldown period ===", flush=True)
             return
 
-        print(f"=== ADVISOR.handle_event(): TRIGGERING ADVISOR for {equipment_id}! ===", flush=True)
+        # print(f"=== ADVISOR.handle_event(): TRIGGERING ADVISOR for {equipment_id}! ===", flush=True)
         state.active = True
         state.last_trigger_ts = now
 
@@ -724,17 +724,17 @@ class AnomalyAdvisor:
         This keeps the legacy Advisor mailbox nodes intact for UI compatibility,
         and also writes to Anomalies/Suggestions slots when present.
         """
-        print(f"=== _handle_suggestion(): Called for {equipment_id}, _ready={self._ready}, has_equipment_nodes={equipment_id in self._equipment_nodes} ===", flush=True)
+        # print(f"=== _handle_suggestion(): Called for {equipment_id}, _ready={self._ready}, has_equipment_nodes={equipment_id in self._equipment_nodes} ===", flush=True)
         if not self._ready or equipment_id not in self._equipment_nodes:
-            print(f"=== _handle_suggestion(): Early return (not ready or equipment not found) ===", flush=True)
+            # print(f"=== _handle_suggestion(): Early return (not ready or equipment not found) ===", flush=True)
             return
 
-        print(f"=== _handle_suggestion(): Fetching suggestion from MCP for {equipment_id}, anomaly_type={anomaly_type} ===", flush=True)
+        # print(f"=== _handle_suggestion(): Fetching suggestion from MCP for {equipment_id}, anomaly_type={anomaly_type} ===", flush=True)
         resp = await self._fetch_suggestion(equipment_id, anomaly_type, ev)
         if not resp:
-            print(f"=== _handle_suggestion(): No response from MCP, returning ===", flush=True)
+            # print(f"=== _handle_suggestion(): No response from MCP, returning ===", flush=True)
             return
-        print(f"=== _handle_suggestion(): Got MCP response with {len(resp.get('suggestions', []))} suggestions ===", flush=True)
+        # print(f"=== _handle_suggestion(): Got MCP response with {len(resp.get('suggestions', []))} suggestions ===", flush=True)
 
         severity_str = str(resp.get("severity") or "")
         analysis = str(resp.get("analysis") or "")
@@ -742,10 +742,10 @@ class AnomalyAdvisor:
 
         if not isinstance(suggestions, list) or not suggestions:
             logger.warning("Advisor suggest response missing suggestions for %s: %s", equipment_id, resp)
-            print(f"=== _handle_suggestion(): No valid suggestions list, returning ===", flush=True)
+            # print(f"=== _handle_suggestion(): No valid suggestions list, returning ===", flush=True)
             return
         
-        print(f"=== _handle_suggestion(): severity='{severity_str}', suggestions={len(suggestions)}, starting OPC UA writes ===", flush=True)
+        # print(f"=== _handle_suggestion(): severity='{severity_str}', suggestions={len(suggestions)}, starting OPC UA writes ===", flush=True)
         
         # Get current timestamp for last_updated field
         import datetime
@@ -868,21 +868,21 @@ class AnomalyAdvisor:
                     len(suggestions),
                     len(slots),
                 )
-                print(f"=== _handle_suggestion(): OPC UA writes completed, checking for anomaly_id ===", flush=True)
+                # print(f"=== _handle_suggestion(): OPC UA writes completed, checking for anomaly_id ===", flush=True)
                 
                 # Update database with advisor suggestions if anomaly_id is available
                 # Note: ev may have _anomaly_row_id set by anomaly store, but there's a race condition
                 # If not present, query the database for the most recent active anomaly for this equipment
                 anomaly_id = ev.get("_anomaly_row_id")
-                print(f"=== _handle_suggestion(): anomaly_id from event: {anomaly_id} ===", flush=True)
+                # print(f"=== _handle_suggestion(): anomaly_id from event: {anomaly_id} ===", flush=True)
                 
                 if not anomaly_id:
                     # Query database for most recent unclosed anomaly for this equipment
-                    print(f"=== _handle_suggestion(): No anomaly_id in event, querying database for {equipment_id} ===", flush=True)
+                    # print(f"=== _handle_suggestion(): No anomaly_id in event, querying database for {equipment_id} ===", flush=True)
                     try:
                         from anomalies import store as anomaly_store
                         anomaly_id = anomaly_store.get_latest_active_anomaly_id(equipment_id)
-                        print(f"=== _handle_suggestion(): Found anomaly_id from database: {anomaly_id} ===", flush=True)
+                        # print(f"=== _handle_suggestion(): Found anomaly_id from database: {anomaly_id} ===", flush=True)
                     except Exception as query_exc:
                         logger.warning(
                             "Failed to query latest anomaly ID for %s: %s",
@@ -891,7 +891,7 @@ class AnomalyAdvisor:
                         )
                 
                 if anomaly_id:
-                    print(f"=== _handle_suggestion(): Attempting database update for anomaly {anomaly_id} ===", flush=True)
+                    # print(f"=== _handle_suggestion(): Attempting database update for anomaly {anomaly_id} ===", flush=True)
                     try:
                         from anomalies import store as anomaly_store
                         
@@ -902,7 +902,7 @@ class AnomalyAdvisor:
                         primary_actions_raw = primary.get("actions") or []
                         primary_actions = [str(a).strip() for a in primary_actions_raw if str(a).strip()]
                         
-                        print(f"=== _handle_suggestion(): Calling update_anomaly_with_advisor (id={anomaly_id}, severity={severity_str}, title='{primary_title}') ===", flush=True)
+                        # print(f"=== _handle_suggestion(): Calling update_anomaly_with_advisor (id={anomaly_id}, severity={severity_str}, title='{primary_title}') ===", flush=True)
                         anomaly_store.update_anomaly_with_advisor(
                             anomaly_id=int(anomaly_id),
                             severity_advisor=severity_str,
@@ -912,7 +912,7 @@ class AnomalyAdvisor:
                             primary_short=primary_short or None,
                             primary_actions=primary_actions or None,
                         )
-                        print(f"=== _handle_suggestion(): DATABASE UPDATE SUCCESS for anomaly {anomaly_id} ===", flush=True)
+                        # print(f"=== _handle_suggestion(): DATABASE UPDATE SUCCESS for anomaly {anomaly_id} ===", flush=True)
                         logger.info(
                             "Updated database anomaly %d with advisor suggestions",
                             anomaly_id
@@ -962,15 +962,15 @@ class AnomalyAdvisor:
                 headers={"Content-Type": "application/json"},
             )
 
-            print(f"=== _fetch_suggestion(): Calling MCP at {self._advisor_url}, timeout={self._timeout_sec}s ===", flush=True)
+            # print(f"=== _fetch_suggestion(): Calling MCP at {self._advisor_url}, timeout={self._timeout_sec}s ===", flush=True)
             try:
                 if self._timeout_sec is None:
                     resp = urllib.request.urlopen(req)
                 else:
                     resp = urllib.request.urlopen(req, timeout=self._timeout_sec)
-                print(f"=== _fetch_suggestion(): MCP responded with status {resp.status} ===", flush=True)
+                # print(f"=== _fetch_suggestion(): MCP responded with status {resp.status} ===", flush=True)
             except urllib.error.URLError as exc:
-                print(f"=== _fetch_suggestion(): URLError: {exc} ===", flush=True)
+                # print(f"=== _fetch_suggestion(): URLError: {exc} ===", flush=True)
                 logger.error(
                     "Advisor suggest call failed for %s: %r",
                     equipment_id,

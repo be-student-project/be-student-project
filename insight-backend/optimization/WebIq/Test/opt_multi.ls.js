@@ -184,8 +184,9 @@
 
                 const data = await response.json();
 
-                // Hide loading, show content
+                // Hide loading and errors, show content
                 this.hideElement(".opt-loading");
+                this.hideElement(".opt-error");
                 this.showElement(".opt-content");
 
                 // Update connection status
