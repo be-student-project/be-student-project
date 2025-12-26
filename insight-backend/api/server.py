@@ -200,6 +200,95 @@ def status() -> Dict[str, object]:
     }
 
 
+@app.get("/optimization/capabilities")
+async def optimization_capabilities() -> Dict[str, object]:
+    """
+    Discover and return optimizable parameters from OPC UA server.
+    
+    Returns writable parameters with metadata including data types,
+    current values, and inferred safety limits. Results are cached
+    for 5 minutes to avoid repeated OPC UA browsing.
+    """
+    from optimization.backend import OpcuaEpisodeBackend
+    from optimization.capabilities import get_cache
+    from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX
+    
+    cache = get_cache()
+    
+    # Try to return cached data first
+    cached_capabilities = cache.get_capabilities()
+    cached_limits = cache.get_safety_limits()
+    
+    if cached_capabilities is not None and cached_limits is not None:
+        return {
+            "success": True,
+            "cached": True,
+            "equipment_id": "Machine1",
+            "parameters": cached_capabilities,
+            "safety_limits": cached_limits,
+            "timestamp": time.time()
+        }
+    
+    # Cache miss or expired - perform discovery
+    try:
+        backend = OpcuaEpisodeBackend(
+            equipment_id="Machine1",
+            endpoint=OPCUA_ENDPOINT,
+            ns_index=OPCUA_NS_INDEX
+        )
+        
+        # Connect and discover
+        backend.connect(wait_for_available=False)
+        
+        discovered_params = backend.discover_writable_parameters()
+        
+        if not discovered_params:
+            logger.warning("No writable parameters discovered")
+            return {
+                "success": False,
+                "error": "No writable parameters found",
+                "equipment_id": "Machine1",
+                "parameters": {},
+                "safety_limits": {},
+                "timestamp": time.time()
+            }
+        
+        # Infer safety limits
+        safety_limits = backend.infer_safety_limits_from_discovered(discovered_params)
+        
+        # Build tag group map for compatibility
+        tag_group_map = {
+            name: (meta["group"], meta["data_type"])
+            for name, meta in discovered_params.items()
+        }
+        
+        # Update cache
+        cache.update(discovered_params, safety_limits, tag_group_map)
+        
+        # Disconnect
+        backend.disconnect()
+        
+        return {
+            "success": True,
+            "cached": False,
+            "equipment_id": "Machine1",
+            "parameters": discovered_params,
+            "safety_limits": safety_limits,
+            "timestamp": time.time()
+        }
+        
+    except Exception as e:
+        logger.exception("Failed to discover optimization capabilities")
+        return {
+            "success": False,
+            "error": str(e),
+            "equipment_id": "Machine1",
+            "parameters": {},
+            "safety_limits": {},
+            "timestamp": time.time()
+        }
+
+
 @app.get("/optimization/status")
 def optimization_status() -> Dict[str, object]:
     """
@@ -232,24 +321,44 @@ async def optimization_tags() -> Dict[str, object]:
         
         nodes = OPTIMIZER._advisor_nodes["Machine1"]
         
-        # Read values from cached node references
+        # Read values from cached node references with connection error handling
         def read_values():
-            return {
-                "available": nodes["available"].get_value(),
-                "targetTag": nodes["target_tag"].get_value(),
-                "targetId": nodes["target_id"].get_value(),
-                "suggestedValue": nodes["value"].get_value(),
-                "suggestionMessage": nodes["message"].get_value(),
-                "confidence": nodes["confidence"].get_value(),
-                "severity": nodes["severity"].get_value(),
-                "episodeCount": nodes["episode_count"].get_value(),
-                "bestReward": nodes["best_reward"].get_value(),
-                "timestamp": time.time()
-            }
+            try:
+                return {
+                    "available": nodes["available"].get_value(),
+                    "targetTag": nodes["target_tag"].get_value(),
+                    "targetId": nodes["target_id"].get_value(),
+                    "suggestedValue": nodes["value"].get_value(),
+                    "suggestionMessage": nodes["message"].get_value(),
+                    "confidence": nodes["confidence"].get_value(),
+                    "severity": nodes["severity"].get_value(),
+                    "episodeCount": nodes["episode_count"].get_value(),
+                    "bestReward": nodes["best_reward"].get_value(),
+                    "timestamp": time.time()
+                }
+            except (BrokenPipeError, ConnectionError, OSError) as e:
+                # Connection lost - log and raise to outer handler
+                logger.warning(f"OPC UA connection lost while reading tags: {e}")
+                raise
         
         data = await asyncio.to_thread(read_values)
         return data
-            
+    
+    except (BrokenPipeError, ConnectionError, OSError):
+        # Return graceful response when connection is lost (optimizer will reconnect)
+        logger.warning("OPC UA connection temporarily unavailable, returning default response")
+        return {
+            "available": False,
+            "targetTag": "",
+            "targetId": 0,
+            "suggestedValue": 0.0,
+            "suggestionMessage": "OPC UA connection temporarily unavailable - reconnecting...",
+            "confidence": 0.0,
+            "severity": "none",
+            "episodeCount": 0,
+            "bestReward": 0.0,
+            "timestamp": time.time()
+        }
     except Exception as e:
         logger.exception("Failed to read OPC UA Optimizer tags")
         return {
@@ -577,6 +686,181 @@ async def explain_stream(req: ExplainStreamRequest) -> StreamingResponse:
                 yield chunk
 
     return StreamingResponse(_relay(), headers=headers)
+
+
+# ============================================================================
+# Database Integration Endpoints
+# ============================================================================
+
+@app.get("/optimization/suggestions/pending")
+def get_pending_suggestions_endpoint(equipment_id: str = "Machine1", limit: int = 10):
+    """
+    Get pending optimization suggestions from database.
+    
+    Returns suggestions that operators haven't accepted/rejected yet.
+    """
+    try:
+        from optimization.database_integration import get_pending_suggestions
+        suggestions = get_pending_suggestions(equipment_id, limit)
+        return {"suggestions": suggestions, "count": len(suggestions)}
+    except Exception as e:
+        logger.error(f"Failed to fetch pending suggestions: {e}")
+        return {"suggestions": [], "count": 0, "error": str(e)}
+
+
+@app.post("/optimization/suggestions/{suggestion_id}/accept")
+def accept_suggestion_endpoint(suggestion_id: int, comment: Optional[str] = None):
+    """
+    Mark a suggestion as accepted by operator.
+    
+    Args:
+        suggestion_id: Database ID of suggestion
+        comment: Optional operator comment
+    """
+    try:
+        from optimization.database_integration import accept_suggestion
+        accept_suggestion(suggestion_id, comment)
+        return {"success": True, "suggestion_id": suggestion_id, "status": "accepted"}
+    except Exception as e:
+        logger.error(f"Failed to accept suggestion {suggestion_id}: {e}")
+        return {"success": False, "error": str(e)}
+
+
+@app.post("/optimization/suggestions/{suggestion_id}/reject")
+def reject_suggestion_endpoint(suggestion_id: int, comment: Optional[str] = None):
+    """
+    Mark a suggestion as rejected by operator.
+    
+    Args:
+        suggestion_id: Database ID of suggestion
+        comment: Optional operator comment explaining why rejected
+    """
+    try:
+        from database.connection import get_db_connection
+        query = '''
+            UPDATE optimization_suggestions
+            SET status = 'rejected',
+                operator_comment = %s,
+                rejected_at = NOW()
+            WHERE id = %s
+        '''
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(query, (comment, suggestion_id))
+        conn.commit()
+        cursor.close()
+        conn.close()
+        
+        return {"success": True, "suggestion_id": suggestion_id, "status": "rejected"}
+    except Exception as e:
+        logger.error(f"Failed to reject suggestion {suggestion_id}: {e}")
+        return {"success": False, "error": str(e)}
+
+
+@app.get("/optimization/episodes/recent")
+def get_recent_episodes(equipment_id: str = "Machine1", limit: int = 20):
+    """
+    Get recent optimization episodes from database.
+    
+    Returns episode history with rewards, metrics, and setpoints.
+    """
+    try:
+        from database.connection import get_db_connection
+        query = '''
+            SELECT 
+                episode_number,
+                reward,
+                throughput_per_min,
+                avg_anomaly_score,
+                setpoints,
+                completed_at
+            FROM optimization_episodes
+            WHERE equipment_id = %s
+            ORDER BY episode_number DESC
+            LIMIT %s
+        '''
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(query, (equipment_id, limit))
+        episodes = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        
+        # Convert datetime to string
+        for ep in episodes:
+            if 'completed_at' in ep and ep['completed_at']:
+                ep['completed_at'] = ep['completed_at'].isoformat()
+            if 'setpoints' in ep and isinstance(ep['setpoints'], str):
+                ep['setpoints'] = json.loads(ep['setpoints'])
+        
+        return {"episodes": episodes, "count": len(episodes)}
+    except Exception as e:
+        logger.error(f"Failed to fetch recent episodes: {e}")
+        return {"episodes": [], "count": 0, "error": str(e)}
+
+
+@app.get("/optimization/statistics")
+def get_optimization_statistics(equipment_id: str = "Machine1", days_back: int = 7):
+    """
+    Get optimization performance statistics.
+    
+    Returns aggregated metrics like average reward, total episodes, best config, etc.
+    """
+    try:
+        from database.connection import get_db_connection
+        query = '''
+            SELECT 
+                COUNT(*) as total_episodes,
+                AVG(reward) as avg_reward,
+                MAX(reward) as best_reward,
+                MIN(reward) as worst_reward,
+                AVG(throughput_per_min) as avg_throughput,
+                AVG(avg_anomaly_score) as avg_anomaly
+            FROM optimization_episodes
+            WHERE equipment_id = %s
+              AND completed_at >= DATE_SUB(NOW(), INTERVAL %s DAY)
+        '''
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(query, (equipment_id, days_back))
+        stats = cursor.fetchone()
+        
+        # Get best configuration
+        query_best = '''
+            SELECT setpoints, reward, throughput_per_min, avg_anomaly_score
+            FROM optimization_episodes
+            WHERE equipment_id = %s
+            ORDER BY reward DESC
+            LIMIT 1
+        '''
+        cursor.execute(query_best, (equipment_id,))
+        best_config = cursor.fetchone()
+        
+        if best_config and 'setpoints' in best_config and isinstance(best_config['setpoints'], str):
+            best_config['setpoints'] = json.loads(best_config['setpoints'])
+        
+        cursor.close()
+        conn.close()
+        
+        return {
+            "statistics": stats,
+            "best_configuration": best_config,
+            "period_days": days_back,
+        }
+    except Exception as e:
+        logger.error(f"Failed to fetch optimization statistics: {e}")
+        return {"error": str(e)}
+
+
+@app.get("/database/test")
+def test_database_connection():
+    """Test database connection."""
+    try:
+        from database.connection import test_connection
+        success = test_connection()
+        return {"connected": success, "message": "✅ Database connection working!" if success else "❌ Connection failed"}
+    except Exception as e:
+        return {"connected": False, "error": str(e)}
 
 
 def _b64json_decode(s: str) -> dict:

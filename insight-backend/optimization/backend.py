@@ -169,6 +169,7 @@ class OpcuaEpisodeBackend:
         ns_index: Optional[int] = None,
         baseline_setpoints: Optional[Dict[str, float]] = None,
         safety_limits: Optional[Dict[str, Dict[str, float]]] = None,
+        use_discovered_params: bool = True, # Whether to discover writable params from OPC UA server VERY IMPORTANT
     ):
         """
         Initialize the backend.
@@ -187,6 +188,9 @@ class OpcuaEpisodeBackend:
             Reference setpoints for computing change penalties.
         safety_limits :
             Per-variable min/max bounds for clipping setpoints.
+        use_discovered_params :
+            If True, attempt to discover writable parameters from OPC UA server
+            and merge with hardcoded defaults. If False, use only hardcoded values.
         """
         self.endpoint = endpoint or OPCUA_ENDPOINT
         self.engine = engine
@@ -194,6 +198,7 @@ class OpcuaEpisodeBackend:
         self.ns_index = ns_index if ns_index is not None else OPCUA_NS_INDEX
         self.baseline_setpoints = baseline_setpoints or DEFAULT_BASELINE_SETPOINTS
         self.safety_limits = safety_limits or DEFAULT_SAFETY_LIMITS
+        self.use_discovered_params = use_discovered_params
         self._client: Optional[Client] = None
         self._connected = False
         # Cache for discovered nodes: (group, tag_name) -> node
@@ -259,6 +264,8 @@ class OpcuaEpisodeBackend:
             logger.info("Connected to OPC UA server: %s", self.endpoint)
             # Discover and cache the equipment node
             self._discover_nodes()
+            # Attempt to discover and merge writable parameters
+            self.merge_discovered_with_defaults()
         except Exception as e:
             logger.error("Failed to connect to OPC UA server: %s", e)
             raise
@@ -281,6 +288,189 @@ class OpcuaEpisodeBackend:
             logger.warning("Failed to discover equipment node: %s", e)
             self._machines_folder = None
             self._equipment_node = None
+
+    def discover_writable_parameters(self) -> Dict[str, Dict[str, Any]]:
+        """
+        Browse the equipment node tree and discover all writable variables.
+        
+        Returns
+        -------
+        Dict[str, Dict[str, Any]]
+            Mapping of tag names to metadata:
+            {
+                "tag_name": {
+                    "group": "GroupName",
+                    "data_type": ua.VariantType,
+                    "current_value": value,
+                    "writable": True,
+                    "node_id": "ns=2;s=Machine1.Group.Tag"
+                }
+            }
+        """
+        if not self._client or not self._equipment_node:
+            logger.warning("Cannot discover parameters: not connected or equipment node not found")
+            return {}
+
+        writable_params = {}
+        
+        try:
+            # Browse all child nodes (groups) of the equipment
+            for group_node in self._equipment_node.get_children():
+                try:
+                    group_name = group_node.get_browse_name().Name
+                    
+                    # Skip special nodes like Advisor, Optimizer, Anomalies
+                    if group_name in ("Advisor", "Optimizer", "Anomalies", "Suggestions"):
+                        continue
+                    
+                    # Browse variables within this group
+                    for var_node in group_node.get_children():
+                        try:
+                            tag_name = var_node.get_browse_name().Name
+                            
+                            # Check AccessLevel attribute (bit 1 = CurrentWrite)
+                            access_level_attr = var_node.get_attribute(ua.AttributeIds.AccessLevel)
+                            access_level = access_level_attr.Value.Value if access_level_attr.Value else 0
+                            
+                            is_writable = bool(access_level & 0x02)  # Check writable bit
+                            
+                            if is_writable:
+                                # Get data type
+                                data_type_node = var_node.get_data_type()
+                                data_type = var_node.get_data_type_as_variant_type()
+                                
+                                # Get current value
+                                try:
+                                    current_value = var_node.get_value()
+                                except Exception:
+                                    current_value = None
+                                
+                                writable_params[tag_name] = {
+                                    "group": group_name,
+                                    "data_type": data_type,
+                                    "data_type_name": str(data_type),
+                                    "current_value": current_value,
+                                    "writable": is_writable,
+                                    "node_id": str(var_node.nodeid)
+                                }
+                                
+                                logger.debug(
+                                    "Discovered writable parameter: %s.%s (type=%s, value=%s)",
+                                    group_name, tag_name, data_type, current_value
+                                )
+                                
+                        except Exception as e:
+                            logger.debug("Failed to inspect variable %s: %s", tag_name if 'tag_name' in locals() else '?', e)
+                            continue
+                            
+                except Exception as e:
+                    logger.debug("Failed to inspect group %s: %s", group_name if 'group_name' in locals() else '?', e)
+                    continue
+                    
+        except Exception as e:
+            logger.error("Failed to discover writable parameters: %s", e)
+            
+        logger.info("Discovered %d writable parameters", len(writable_params))
+        return writable_params
+
+    def infer_safety_limits_from_discovered(
+        self, 
+        discovered_params: Dict[str, Dict[str, Any]], 
+        default_margin: float = 0.5
+    ) -> Dict[str, Dict[str, float]]:
+        """
+        Infer safety limits from discovered parameters.
+        
+        Parameters
+        ----------
+        discovered_params :
+            Output from discover_writable_parameters()
+        default_margin :
+            Percentage margin for numeric types (0.5 = ±50% of current value)
+            
+        Returns
+        -------
+        Dict[str, Dict[str, float]]
+            Safety limits in format: {"tag_name": {"min": x, "max": y}}
+        """
+        limits = {}
+        
+        for tag_name, metadata in discovered_params.items():
+            data_type = metadata.get("data_type")
+            current_value = metadata.get("current_value")
+            
+            if data_type == ua.VariantType.Boolean:
+                limits[tag_name] = {"min": 0.0, "max": 1.0}
+                
+            elif data_type in (ua.VariantType.Double, ua.VariantType.Float):
+                if current_value is not None and current_value > 0:
+                    limits[tag_name] = {
+                        "min": max(0.0, current_value * (1 - default_margin)),
+                        "max": current_value * (1 + default_margin)
+                    }
+                else:
+                    # Fallback for zero or negative values
+                    limits[tag_name] = {"min": 0.0, "max": 200.0}
+                    
+            elif data_type in (ua.VariantType.Int16, ua.VariantType.Int32, ua.VariantType.Int64):
+                if current_value is not None:
+                    margin = int(abs(current_value) * default_margin)
+                    limits[tag_name] = {
+                        "min": float(max(0, current_value - margin)),
+                        "max": float(current_value + margin)
+                    }
+                else:
+                    limits[tag_name] = {"min": 0.0, "max": 200.0}
+                    
+        return limits
+
+    def merge_discovered_with_defaults(self) -> None:
+        """
+        Discover writable parameters and merge with hardcoded defaults.
+        
+        This provides backward compatibility while enabling dynamic discovery.
+        Discovered parameters are merged into baseline_setpoints and safety_limits.
+        """
+        if not self.use_discovered_params or not self._connected:
+            logger.info("Skipping parameter discovery (disabled or not connected)")
+            return
+            
+        try:
+            discovered = self.discover_writable_parameters()
+            
+            if not discovered:
+                logger.info("No writable parameters discovered, using defaults only")
+                return
+                
+            # Merge discovered safety limits with defaults
+            discovered_limits = self.infer_safety_limits_from_discovered(discovered)
+            
+            for tag_name, limits in discovered_limits.items():
+                if tag_name not in self.safety_limits:
+                    self.safety_limits[tag_name] = limits
+                    logger.info("Added discovered parameter: %s (limits: %s)", tag_name, limits)
+                    
+            # Merge discovered baseline setpoints with defaults
+            for tag_name, metadata in discovered.items():
+                if tag_name not in self.baseline_setpoints:
+                    current_value = metadata.get("current_value")
+                    if current_value is not None:
+                        self.baseline_setpoints[tag_name] = float(current_value)
+                        logger.info("Added discovered baseline: %s = %s", tag_name, current_value)
+                        
+            # Update TAG_GROUP_MAP for discovered parameters
+            for tag_name, metadata in discovered.items():
+                if tag_name not in TAG_GROUP_MAP:
+                    TAG_GROUP_MAP[tag_name] = (metadata["group"], metadata["data_type"])
+                    
+            logger.info(
+                "Merged discovered parameters: %d total setpoints, %d total limits",
+                len(self.baseline_setpoints),
+                len(self.safety_limits)
+            )
+            
+        except Exception as e:
+            logger.warning("Failed to discover and merge parameters: %s", e)
 
     def disconnect(self) -> None:
         """Disconnect from the OPC UA server."""

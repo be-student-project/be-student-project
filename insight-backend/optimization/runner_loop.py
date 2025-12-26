@@ -40,6 +40,9 @@ from .suggestions import (
     TAG_REGISTRY,
 )
 
+# Import database logger for automatic persistence
+from .database_logger import get_logger
+
 # Import Bayesian optimizer (optional dependency)
 try:
     from .bayesian import (
@@ -214,6 +217,10 @@ class OptimizationRunner:
                 "Bayesian optimization requested but scikit-optimize not installed. "
                 "Install with: pip install scikit-optimize"
             )
+        
+        # Initialize database logger for automatic persistence
+        equipment_id = OPCUA_EQUIPMENT[0] if OPCUA_EQUIPMENT else "Machine1"
+        self._db_logger = get_logger(equipment_id=equipment_id)
 
     @property
     def state(self) -> OptimizationState:
@@ -460,6 +467,14 @@ class OptimizationRunner:
         # Record result in state
         self._state.add_episode(result)
 
+        # Log episode to database
+        self._db_logger.log_episode(
+            episode=result,
+            episode_number=self._state.episodes_run,
+            optimizer_observations=self._bayesian_optimizer.n_observations if self._bayesian_optimizer else 0,
+            exploration_mode=OPTIMIZATION_MODE,
+        )
+
         # Update Bayesian optimizer with observation
         if self._bayesian_optimizer is not None:
             self._bayesian_optimizer.tell_episode(result)
@@ -468,6 +483,11 @@ class OptimizationRunner:
             if self._state.episodes_run % 5 == 0:
                 try:
                     self._bayesian_optimizer.save_state()
+                    # Also save to database
+                    self._db_logger.save_optimizer_state(
+                        optimizer=self._bayesian_optimizer,
+                        notes=f"Auto-save after episode {self._state.episodes_run}"
+                    )
                 except Exception as e:
                     logger.debug("Failed to save optimizer state: %s", e)
 
@@ -513,6 +533,23 @@ class OptimizationRunner:
                 if suggestions.suggestions:
                     await self._write_suggestions(equipment_id, suggestions)
                     self._state.last_suggestion_ts = now
+                    
+                    # Log suggestions to database
+                    for sug in suggestions.suggestions:
+                        # Calculate expected reward (simple estimate)
+                        expected_reward = result.reward + (sug.confidence * 10.0)
+                        
+                        self._db_logger.log_suggestion(
+                            target_parameter=sug.target_tag,
+                            suggested_value=sug.suggested_value,
+                            confidence=sug.confidence,
+                            severity=suggestions.severity,  # From parent OptimizationSuggestions
+                            reason=sug.rationale,  # SetpointSuggestion uses 'rationale' not 'reason'
+                            analysis=sug.short_text,  # Use short_text as analysis
+                            current_value=sug.current_value or setpoints.get(sug.target_tag),
+                            episode_id=result.episode_id,
+                            expected_reward=expected_reward,
+                        )
 
     def _generate_setpoints(self) -> Dict[str, float]:
         """
