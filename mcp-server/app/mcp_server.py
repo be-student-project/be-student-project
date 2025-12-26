@@ -1553,6 +1553,11 @@ async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
         raw = await asyncio.to_thread(_ask_model_sync_json, llm, sys_text, usr_text, schema)
 
     content = (raw.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
+
+    log.info("DEBUG: Raw LLM output length: %d chars", len(content))
+    if len(content) > 0:
+        log.info("DEBUG: Last 100 chars: ...%s", content[-100:])
+
     log.info("advisor.response.raw content=%s", content)
 
     obj: Optional[Dict[str, Any]] = None
