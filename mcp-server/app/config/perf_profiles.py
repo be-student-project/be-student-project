@@ -95,14 +95,13 @@ cpu_only = PerfProfile(
 
     # OPTIMIZED: Inference params for agent-style interactions
     temp=0.3,        # Lower temp for clearer and more concise answers
-    top_p=0.5,
+    top_p=0.75,      # Medium top p for less text randomness
     max_tokens=1024,  # Allow longer, more complete answers
 )
 
 
 # Preset: GPU-accelerated profile
 # Optimized for NVIDIA GPUs with 8-24 GB VRAM (e.g., RTX 3060, 4060 Ti, 4070)
-# Also works with AMD GPUs via ROCm
 # Prioritizes GPU offload while maintaining stability
 gpu_accel = PerfProfile(
     profile_name="gpu_accel",
@@ -136,7 +135,7 @@ gpu_accel = PerfProfile(
 
     # Same conservative inference params
     temp=0.3,
-    top_p=0.5,
+    top_p=0.75,
     max_tokens=1024,
 )
 
