@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<div id="optimization-details-popup" class="opt-details-popup-overlay" style="display: none;">
+    <style>
+        .opt-details-popup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            animation: fadeIn 0.2s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .opt-details-popup {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 16px;
+            max-width: 700px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(40px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        /* Popup Header */
+        .opt-popup-header {
+            padding: 24px;
+            border-bottom: 2px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .opt-popup-title-section {
+            flex: 1;
+        }
+
+        .opt-popup-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #f1f5f9;
+            margin: 0 0 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .opt-popup-subtitle {
+            font-size: 14px;
+            color: #94a3b8;
+            margin: 0;
+        }
+
+        .opt-popup-close {
+            background: #334155;
+            border: none;
+            color: #f1f5f9;
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .opt-popup-close:hover {
+            background: #475569;
+            transform: rotate(90deg);
+        }
+
+        /* Popup Body */
+        .opt-popup-body {
+            padding: 24px;
+        }
+
+        /* Suggestion Header */
+        .opt-suggestion-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding: 16px;
+            background: #0f172a;
+            border-radius: 10px;
+            border: 2px solid #10b981;
+        }
+
+        .opt-suggestion-icon {
+            font-size: 36px;
+        }
+
+        .opt-suggestion-header-text {
+            flex: 1;
+        }
+
+        .opt-suggestion-param {
+            font-size: 18px;
+            font-weight: 700;
+            color: #10b981;
+            margin: 0 0 4px 0;
+        }
+
+        .opt-suggestion-value-change {
+            font-size: 14px;
+            color: #e2e8f0;
+            margin: 0;
+        }
+
+        .opt-value-arrow {
+            color: #64748b;
+            margin: 0 8px;
+        }
+
+        .opt-new-value {
+            color: #10b981;
+            font-weight: 700;
+        }
+
+        /* Metrics Section */
+        .opt-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .opt-metric-card {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 14px;
+        }
+
+        .opt-metric-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
+            margin: 0 0 6px 0;
+            font-weight: 600;
+        }
+
+        .opt-metric-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #60a5fa;
+            margin: 0;
+        }
+
+        .opt-metric-value.positive {
+            color: #10b981;
+        }
+
+        .opt-metric-value.negative {
+            color: #f87171;
+        }
+
+        /* Info Sections */
+        .opt-info-section {
+            margin-bottom: 24px;
+        }
+
+        .opt-info-header {
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #94a3b8;
+            margin: 0 0 12px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .opt-info-content {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 16px;
+            color: #e2e8f0;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .opt-info-content ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .opt-info-content li {
+            margin: 6px 0;
+        }
+
+        /* Severity Badge */
+        .opt-severity-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .severity-low {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+
+        .severity-medium {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+        }
+
+        .severity-high {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+
+        .severity-critical {
+            background: linear-gradient(135deg, #991b1b 0%, #7f1d1d 100%);
+            color: white;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        /* Confidence Meter */
+        .opt-confidence-container {
+            margin-bottom: 24px;
+        }
+
+        .opt-confidence-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .opt-confidence-label {
+            font-size: 14px;
+            font-weight: 700;
+            color: #94a3b8;
+        }
+
+        .opt-confidence-value {
+            font-size: 16px;
+            font-weight: 700;
+            color: #10b981;
+        }
+
+        .opt-confidence-bar {
+            height: 12px;
+            background: #0f172a;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #334155;
+        }
+
+        .opt-confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+            transition: width 0.3s ease-out;
+        }
+
+        /* Action Buttons */
+        .opt-popup-actions {
+            display: flex;
+            gap: 12px;
+            padding: 20px 24px;
+            border-top: 2px solid #334155;
+            background: #1e293b;
+        }
+
+        .opt-action-btn {
+            flex: 1;
+            padding: 14px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .opt-btn-accept {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+
+        .opt-btn-accept:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .opt-btn-reject {
+            background: #334155;
+            color: #e2e8f0;
+        }
+
+        .opt-btn-reject:hover {
+            background: #475569;
+        }
+
+        .opt-btn-chat {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+        }
+
+        .opt-btn-chat:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        /* Scrollbar */
+        .opt-details-popup::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        .opt-details-popup::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        .opt-details-popup::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 5px;
+        }
+
+        .opt-details-popup::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .opt-metrics-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .opt-popup-actions {
+                flex-direction: column;
+            }
+        }
+    </style>
+
+    <div class="opt-details-popup">
+        <!-- Header -->
+        <div class="opt-popup-header">
+            <div class="opt-popup-title-section">
+                <h2 class="opt-popup-title">
+                    <span>💡</span>
+                    <span>Optimization Suggestion</span>
+                </h2>
+                <p class="opt-popup-subtitle" id="opt-popup-subtitle">Generated by AI-powered analysis</p>
+            </div>
+            <button class="opt-popup-close" id="opt-popup-close-btn">✕</button>
+        </div>
+
+        <!-- Body -->
+        <div class="opt-popup-body">
+            <!-- Suggestion Header -->
+            <div class="opt-suggestion-header">
+                <span class="opt-suggestion-icon">🎯</span>
+                <div class="opt-suggestion-header-text">
+                    <h3 class="opt-suggestion-param" id="opt-popup-param-name">ChuckSpeedRPM</h3>
+                    <p class="opt-suggestion-value-change">
+                        <span id="opt-popup-current-value">100.0</span>
+                        <span class="opt-value-arrow">→</span>
+                        <span class="opt-new-value" id="opt-popup-suggested-value">105.5</span>
+                        <span id="opt-popup-unit">RPM</span>
+                    </p>
+                </div>
+                <div class="opt-severity-badge severity-medium" id="opt-popup-severity">
+                    <span>⚠</span>
+                    <span>Medium</span>
+                </div>
+            </div>
+
+            <!-- Confidence Meter -->
+            <div class="opt-confidence-container">
+                <div class="opt-confidence-header">
+                    <span class="opt-confidence-label">Confidence Level</span>
+                    <span class="opt-confidence-value" id="opt-popup-confidence-text">85%</span>
+                </div>
+                <div class="opt-confidence-bar">
+                    <div class="opt-confidence-fill" id="opt-popup-confidence-bar" style="width: 85%;"></div>
+                </div>
+            </div>
+
+            <!-- Expected Impact Metrics -->
+            <div class="opt-info-section">
+                <h4 class="opt-info-header">
+                    <span>📈</span>
+                    <span>Expected Impact</span>
+                </h4>
+                <div class="opt-metrics-grid" id="opt-popup-metrics">
+                    <div class="opt-metric-card">
+                        <p class="opt-metric-label">Throughput</p>
+                        <p class="opt-metric-value positive" id="opt-metric-throughput">+5.2%</p>
+                    </div>
+                    <div class="opt-metric-card">
+                        <p class="opt-metric-label">Reward</p>
+                        <p class="opt-metric-value positive" id="opt-metric-reward">+8.5</p>
+                    </div>
+                    <div class="opt-metric-card">
+                        <p class="opt-metric-label">Anomaly Score</p>
+                        <p class="opt-metric-value negative" id="opt-metric-anomaly">-12%</p>
+                    </div>
+                    <div class="opt-metric-card">
+                        <p class="opt-metric-label">Scrap Rate</p>
+                        <p class="opt-metric-value negative" id="opt-metric-scrap">-3.1%</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reason -->
+            <div class="opt-info-section">
+                <h4 class="opt-info-header">
+                    <span>💬</span>
+                    <span>Recommendation Reason</span>
+                </h4>
+                <div class="opt-info-content" id="opt-popup-reason">
+                    Increasing chuck speed will improve throughput while maintaining quality standards...
+                </div>
+            </div>
+
+            <!-- Detailed Analysis -->
+            <div class="opt-info-section">
+                <h4 class="opt-info-header">
+                    <span>🔍</span>
+                    <span>Detailed Analysis</span>
+                </h4>
+                <div class="opt-info-content" id="opt-popup-analysis">
+                    <ul>
+                        <li>Current performance is stable but below optimal range</li>
+                        <li>Historical data shows positive correlation with throughput</li>
+                        <li>Safety margins validated</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="opt-popup-actions">
+            <button class="opt-action-btn opt-btn-accept" id="opt-popup-accept-btn">
+                <span>✓</span>
+                <span>Accept & Apply</span>
+            </button>
+            <button class="opt-action-btn opt-btn-reject" id="opt-popup-reject-btn">
+                <span>✕</span>
+                <span>Reject</span>
+            </button>
+            <button class="opt-action-btn opt-btn-chat" id="opt-popup-chat-btn">
+                <span>💬</span>
+                <span>Ask AI</span>
+            </button>
+        </div>
+    </div>
+</div>

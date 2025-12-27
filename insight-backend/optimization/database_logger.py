@@ -143,6 +143,17 @@ class OptimizationLogger:
         if not self.enabled:
             return None
         
+        # Validate required fields
+        if suggested_value is None:
+            logger.warning(
+                f"Skipping suggestion for {target_parameter}: suggested_value is None"
+            )
+            return None
+        
+        if not target_parameter:
+            logger.warning("Skipping suggestion: target_parameter is empty")
+            return None
+        
         try:
             from .database_integration import save_suggestion_to_db
             

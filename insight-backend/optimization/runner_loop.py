@@ -536,6 +536,13 @@ class OptimizationRunner:
                     
                     # Log suggestions to database
                     for sug in suggestions.suggestions:
+                        # Skip suggestions with NULL suggested_value
+                        if sug.suggested_value is None:
+                            logger.warning(
+                                f"Skipping suggestion for {sug.target_tag}: suggested_value is None"
+                            )
+                            continue
+                        
                         # Calculate expected reward (simple estimate)
                         expected_reward = result.reward + (sug.confidence * 10.0)
                         

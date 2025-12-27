@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<div id="optimization-settings-widget" class="opt-settings-widget">
+    <style>
+        .opt-settings-widget {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            color: #f1f5f9;
+            padding: 20px;
+            border-radius: 12px;
+            height: 100%;
+            min-height: 600px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Header */
+        .opt-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #334155;
+        }
+
+        .opt-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #60a5fa;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .opt-title-icon {
+            font-size: 28px;
+        }
+
+        .opt-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-running {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .status-idle {
+            background: #475569;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        /* Toolbar */
+        .opt-toolbar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .opt-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .opt-btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+        }
+
+        .opt-btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+
+        .opt-btn-secondary {
+            background: #334155;
+            color: #e2e8f0;
+        }
+
+        .opt-btn-secondary:hover {
+            background: #475569;
+        }
+
+        .opt-btn-success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+
+        /* Search Bar */
+        .opt-search {
+            flex: 1;
+            max-width: 300px;
+            position: relative;
+        }
+
+        .opt-search-input {
+            width: 100%;
+            padding: 8px 12px 8px 36px;
+            border: 2px solid #334155;
+            border-radius: 6px;
+            background: #1e293b;
+            color: #f1f5f9;
+            font-size: 13px;
+        }
+
+        .opt-search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+
+        .opt-search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            font-size: 16px;
+        }
+
+        /* Parameters Grid */
+        .opt-parameters-container {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding-right: 8px;
+        }
+
+        .opt-parameters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 16px;
+        }
+
+        /* Parameter Card */
+        .opt-param-card {
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 8px;
+            padding: 16px;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .opt-param-card:hover {
+            border-color: #475569;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .opt-param-card.can-optimize {
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 1px #f59e0b40;
+        }
+
+        .opt-param-card.has-suggestion {
+            border-color: #10b981;
+            box-shadow: 0 0 0 1px #10b98140;
+            animation: glow 2s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+
+            0%,
+            100% {
+                box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
+            }
+
+            50% {
+                box-shadow: 0 0 16px rgba(16, 185, 129, 0.6);
+            }
+        }
+
+        /* Optimization Indicator */
+        .opt-indicator {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            background: #334155;
+            color: #94a3b8;
+        }
+
+        .opt-indicator.can-optimize {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            animation: rotate 3s linear infinite;
+        }
+
+        .opt-indicator.has-suggestion {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            animation: bounce 1s ease-in-out infinite;
+        }
+
+        @keyframes rotate {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes bounce {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-4px);
+            }
+        }
+
+        /* Parameter Header */
+        .opt-param-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .opt-param-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: #e2e8f0;
+            line-height: 1.4;
+            max-width: 200px;
+            word-break: break-word;
+        }
+
+        /* Parameter Value Display */
+        .opt-param-value-display {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .opt-current-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #60a5fa;
+        }
+
+        .opt-unit {
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        /* Adjustment Controls */
+        .opt-adjustment-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .opt-input-wrapper {
+            flex: 1;
+            position: relative;
+        }
+
+        .opt-param-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 2px solid #334155;
+            border-radius: 6px;
+            background: #0f172a;
+            color: #f1f5f9;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .opt-param-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .opt-param-input:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .opt-apply-btn {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .opt-apply-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        }
+
+        .opt-apply-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Range Limits */
+        .opt-limits {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* Suggestion Badge */
+        .opt-suggestion-badge {
+            margin-top: 12px;
+            padding: 10px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .opt-suggestion-badge:hover {
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        }
+
+        .opt-suggestion-text {
+            flex: 1;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        .opt-suggestion-arrow {
+            font-size: 18px;
+        }
+
+        /* Loading State */
+        .opt-loading {
+            text-align: center;
+            padding: 40px;
+            color: #64748b;
+        }
+
+        .opt-spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #334155;
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Empty State */
+        .opt-empty {
+            text-align: center;
+            padding: 60px 20px;
+            color: #64748b;
+        }
+
+        .opt-empty-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.3;
+        }
+
+        /* Scrollbar Styling */
+        .opt-parameters-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .opt-parameters-container::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+
+        .opt-parameters-container::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+
+        .opt-parameters-container::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .opt-parameters-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+
+    <!-- Header -->
+    <div class="opt-header">
+        <div class="opt-title">
+            <span class="opt-title-icon">⚙️</span>
+            <span>Optimization Settings</span>
+        </div>
+        <div class="opt-status-badge status-idle" id="opt-status-badge">
+            <span>●</span>
+            <span id="opt-status-text">Idle</span>
+        </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="opt-toolbar">
+        <button class="opt-btn opt-btn-primary" id="opt-refresh-btn">
+            <span>🔄</span>
+            <span>Refresh</span>
+        </button>
+        <button class="opt-btn opt-btn-secondary" id="opt-history-btn">
+            <span>📊</span>
+            <span>History</span>
+        </button>
+        <div class="opt-search">
+            <span class="opt-search-icon">🔍</span>
+            <input type="text" class="opt-search-input" id="opt-search-input" placeholder="Search parameters...">
+        </div>
+        <button class="opt-btn opt-btn-success" id="opt-ai-chat-btn">
+            <span>💬</span>
+            <span>AI Assist</span>
+        </button>
+    </div>
+
+    <!-- Parameters Container -->
+    <div class="opt-parameters-container" id="opt-parameters-container">
+        <!-- Loading State -->
+        <div class="opt-loading" id="opt-loading">
+            <div class="opt-spinner"></div>
+            <p style="margin-top: 16px;">Loading parameters...</p>
+        </div>
+
+        <!-- Parameters Grid (populated by LiveScript) -->
+        <div class="opt-parameters-grid" id="opt-parameters-grid" style="display: none;">
+            <!-- Parameter cards will be generated here -->
+        </div>
+
+        <!-- Empty State -->
+        <div class="opt-empty" id="opt-empty" style="display: none;">
+            <div class="opt-empty-icon">🔧</div>
+            <h3 style="margin: 0 0 8px 0; color: #e2e8f0;">No Parameters Found</h3>
+            <p style="margin: 0;">No optimizable parameters discovered. Check your OPC UA connection.</p>
+        </div>
+    </div>
+</div>

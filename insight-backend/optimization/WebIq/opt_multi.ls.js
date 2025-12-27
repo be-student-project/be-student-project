@@ -38,6 +38,9 @@
             this.root = rootElement;
             this.paramName = rootElement.getAttribute('data-param') || this.extractParamFromId();
             this.pollTimer = null;
+            this.isConnected = false;
+            this.connectionAttempts = 0;
+            this.maxConnectionAttempts = 5;
 
             if (!this.paramName) {
                 log("ERROR: Could not determine parameter name for widget", rootElement.id);
@@ -176,13 +179,22 @@
 
         async fetchOptimization() {
             try {
-                const response = await fetch(`${API_BASE_URL}/optimization/tags`);
+                const response = await fetch(`${API_BASE_URL}/optimization/tags`, {
+                    timeout: 5000 // 5 second timeout
+                });
 
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                 }
 
                 const data = await response.json();
+
+                // Mark as connected on first success
+                if (!this.isConnected) {
+                    this.isConnected = true;
+                    this.connectionAttempts = 0;
+                    log(`[${this.paramName}] Successfully connected to optimization system`);
+                }
 
                 // Hide loading and errors, show content
                 this.hideElement(".opt-loading");
@@ -205,7 +217,20 @@
 
             } catch (error) {
                 log(`[${this.paramName}] Error fetching optimization:`, error);
-                this.showError(`Failed to fetch optimization data:\n${error.message}`);
+
+                this.connectionAttempts++;
+
+                // If we've never connected or exceeded max attempts, show error
+                if (!this.isConnected && this.connectionAttempts >= this.maxConnectionAttempts) {
+                    this.showError(`Failed to connect to optimization system after ${this.maxConnectionAttempts} attempts.\n\nPlease check:\n1. Backend containers are running\n2. API is accessible at ${API_BASE_URL}\n3. Network connectivity`);
+                } else if (this.isConnected) {
+                    // If previously connected, just log and keep trying
+                    log(`[${this.paramName}] Temporary connection issue, retrying...`);
+                    this.setText(".opt-connection", "⚠ Reconnecting...");
+                } else {
+                    // Still trying to establish initial connection
+                    log(`[${this.paramName}] Connection attempt ${this.connectionAttempts}/${this.maxConnectionAttempts}`);
+                }
             }
         }
 
@@ -268,6 +293,12 @@
         }
 
         init() {
+            log(`[${this.paramName}] Initializing widget...`);
+
+            // Reset connection state
+            this.isConnected = false;
+            this.connectionAttempts = 0;
+
             // Attach accept button listener
             const acceptBtn = this.qs(".opt-accept");
             if (acceptBtn) {
@@ -293,9 +324,14 @@
 
         roots.forEach(root => {
             const id = root.id;
-            if (!widgets[id]) {
-                widgets[id] = new OptimizationWidget(root);
+
+            // Destroy and recreate if already exists (handles page reloads)
+            if (widgets[id]) {
+                log(`Reinitializing existing widget: ${id}`);
+                widgets[id].destroy();
             }
+
+            widgets[id] = new OptimizationWidget(root);
         });
     }
 
