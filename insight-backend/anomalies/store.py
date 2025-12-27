@@ -591,7 +591,7 @@ def _map_severity_from_ratio(ratio: float) -> int:
     """
     if ratio < 1.05:
         return 1
-    if ratio < 1.3:
+    if ratio < 1.5:
         return 2
     return 3
 
