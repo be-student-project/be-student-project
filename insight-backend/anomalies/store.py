@@ -587,15 +587,13 @@ def _dominant_feature(per_feature: Dict[str, float]) -> Optional[str]:
 
 def _map_severity_from_ratio(ratio: float) -> int:
     """
-    Map score/threshold ratio to numeric severity bucket [1..4].
+    Map score/threshold ratio to numeric severity bucket [1..3].
     """
-    if ratio < 1.1:
+    if ratio < 1.2:
         return 1
-    if ratio < 1.3:
+    if ratio < 1.6:
         return 2
-    if ratio < 1.7:
-        return 3
-    return 4
+    return 3
 
 
 async def handle_event(ev: Dict[str, Any]) -> None:
@@ -624,7 +622,7 @@ async def handle_event(ev: Dict[str, Any]) -> None:
 
     state = _EPISODES.setdefault(equipment_id, _EpisodeState())
 
-    strong_anom = anomaly_flag and ratio >= 1.05
+    strong_anom = anomaly_flag and ratio >= 1.05 # strong anomaly condition, if you want to get more anomalies lower ratio
 
     if strong_anom:
         state.consec_anom += 1

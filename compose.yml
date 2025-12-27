@@ -114,7 +114,8 @@ services:
     ports:
       - "8088:8088"
     depends_on:
-      - mcp
+      mcp:
+        condition: service_healthy
     healthcheck:
       test:
         [

@@ -1326,13 +1326,11 @@ def _advisor_severity(score: float, threshold: float) -> str:
     if score < threshold:
         return "none"
     ratio = score / threshold
-    if ratio < 1.15:
+    if ratio < 1.2:
         return "low"
-    if ratio < 1.35:
+    if ratio < 1.6:
         return "moderate"
-    if ratio < 1.75:
-        return "high"
-    return "critical"
+    return "high"
 
 
 def _advisor_response_schema() -> Dict[str, Any]:

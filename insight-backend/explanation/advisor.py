@@ -540,7 +540,7 @@ class AnomalyAdvisor:
             return 1
         if s == "moderate":
             return 2
-        if s in ("high", "critical"):
+        if s in ("high"):
             return 3
         return 0
 

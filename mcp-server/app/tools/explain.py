@@ -27,22 +27,6 @@ def _rank_features(per_feature: Dict[str, float], k: int = 3) -> List[Tuple[str,
     return items[: max(0, k)]
 
 
-def _severity(score: float, threshold: float) -> str:
-    """
-    Classify severity from score and threshold.
-    """
-    if score < threshold:
-        return "none"
-    ratio = score / threshold if threshold > 0 else 0.0
-    if ratio < 1.15:
-        return "low"
-    if ratio < 1.35:
-        return "moderate"
-    if ratio < 1.75:
-        return "high"
-    return "critical"
-
-
 def _cause_hints(feature: str) -> List[str]:
     """
     Provide domain-agnostic hints for a feature name.
@@ -158,7 +142,7 @@ def register(tools: Dict[str, Any], ToolSpec: Any) -> None:
         per_feature = {str(k): float(v) for k, v in (args.get("per_feature") or {}).items()}
         recent = {str(k): float(v) for k, v in (args.get("recent") or {}).items()} if args.get("recent") else {}
 
-        sev = _severity(score, threshold)
+        sev = int(args["severity"])
         top = _rank_features(per_feature, 3)
         top_names = [n for n, _ in top]
         top_struct = [{"name": n, "contribution": float(c)} for n, c in top]
