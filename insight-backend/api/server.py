@@ -297,6 +297,50 @@ def optimization_status() -> Dict[str, object]:
     return OPTIMIZER.get_status()
 
 
+@app.post("/optimization/setpoint")
+async def optimization_setpoint(request: Request) -> Dict[str, object]:
+    """
+    Set a parameter value via OPC UA.
+    
+    Expects JSON: {"equipment_id": str, "parameter": str, "value": float}
+    """
+    try:
+        data = await request.json()
+        equipment_id = data.get("equipment_id", "Machine1")
+        parameter = data.get("parameter")
+        value = data.get("value")
+        
+        if not parameter or value is None:
+            return {"success": False, "error": "Missing parameter or value"}
+        
+        # Use the optimizer's backend to set the value
+        from optimization.backend import OpcuaEpisodeBackend
+        from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX
+        
+        backend = OpcuaEpisodeBackend(
+            equipment_id=equipment_id,
+            endpoint=OPCUA_ENDPOINT,
+            ns_index=OPCUA_NS_INDEX
+        )
+        
+        backend.connect(wait_for_available=False)
+        
+        # Set the parameter value
+        success = backend.set_parameter_value(parameter, float(value))
+        
+        backend.disconnect()
+        
+        if success:
+            logger.info(f"Set {parameter} = {value} for {equipment_id}")
+            return {"success": True, "parameter": parameter, "value": value}
+        else:
+            return {"success": False, "error": f"Failed to set {parameter}"}
+            
+    except Exception as e:
+        logger.exception("Failed to set setpoint")
+        return {"success": False, "error": str(e)}
+
+
 @app.get("/optimization/tags")
 async def optimization_tags() -> Dict[str, object]:
     """

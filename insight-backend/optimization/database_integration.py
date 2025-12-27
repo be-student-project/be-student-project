@@ -489,6 +489,10 @@ def get_pending_suggestions(
             suggested_value,
             confidence,
             severity,
+            reason,
+            analysis,
+            expected_improvement,
+            expected_reward,
             created_at,
             expires_at
         FROM optimization_suggestions

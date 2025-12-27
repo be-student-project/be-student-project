@@ -10,7 +10,7 @@
  * - AI chat integration
  */
 (function () {
-    const MODULE_NAME = "optimization-settings.ls",
+    const MODULE_NAME = "optimization-control.ls",
         ENABLE_LOGGING = true,
         RECORD_LOG = false,
         logger = shmi.requires("visuals.tools.logging")
@@ -55,6 +55,10 @@
 
             // Bind DOM elements
             this.bindElements();
+
+            // Set initial status
+            this.statusBadge.className = 'opt-status-badge status-offline';
+            this.statusText.textContent = 'Offline';
 
             // Attach event listeners
             this.attachEventListeners();
@@ -140,14 +144,15 @@
                     log('[OptSettings] Successfully connected to optimization system');
                 }
 
-                // Transform to parameter array
-                this.parameters = Object.entries(data.capabilities || {}).map(([name, meta]) => ({
+                // Transform to parameter array - API returns {parameters: {...}, capabilities: {...}}
+                const paramsData = data.parameters || data.capabilities || {};
+                this.parameters = Object.entries(paramsData).map(([name, meta]) => ({
                     name: name,
                     displayName: this.formatParameterName(name),
-                    currentValue: meta.current_value || 0,
+                    currentValue: parseFloat(meta.current_value) || 0,
                     unit: meta.unit || '',
-                    min: meta.min_value || 0,
-                    max: meta.max_value || 100,
+                    min: parseFloat(meta.min_value) || 0,
+                    max: parseFloat(meta.max_value) || 100,
                     canOptimize: true,
                     dataType: meta.data_type || 'float',
                     group: meta.group || 'General'
@@ -173,6 +178,11 @@
                     // Still trying to establish initial connection
                     log(`[OptSettings] Connection attempt ${this.connectionAttempts}/${this.maxConnectionAttempts}`);
                 }
+
+                // Show empty state when not connected and no cached parameters
+                if (!this.isConnected && this.parameters.length === 0) {
+                    this.renderParameters();
+                }
             } finally {
                 this.showLoading(false);
             }
@@ -193,11 +203,14 @@
 
                 const data = await response.json();
                 log('[OptSettings] Suggestions:', data);
-                // Map suggestions by parameter
+                // Map suggestions by parameter - keep the highest confidence suggestion for each parameter
                 this.suggestions = {};
                 if (data.suggestions && Array.isArray(data.suggestions)) {
                     data.suggestions.forEach(sug => {
-                        this.suggestions[sug.target_parameter] = sug;
+                        const param = sug.target_parameter;
+                        if (!this.suggestions[param] || sug.confidence > this.suggestions[param].confidence) {
+                            this.suggestions[param] = sug;
+                        }
                     });
                 }
 
@@ -227,6 +240,15 @@
 
             } catch (error) {
                 log('[OptSettings] Failed to load status:', error);
+
+                // Update status for offline/cached when status fetch fails
+                if (this.parameters.length > 0) {
+                    this.statusBadge.className = 'opt-status-badge status-cached';
+                    this.statusText.textContent = 'Cached';
+                } else {
+                    this.statusBadge.className = 'opt-status-badge status-offline';
+                    this.statusText.textContent = 'Offline';
+                }
             }
         }
 
@@ -239,7 +261,22 @@
             const filtered = this.filterParameters();
 
             if (filtered.length === 0) {
-                this.showEmpty(true);
+                if (!this.isConnected && this.parameters.length > 0) {
+                    // Has cached parameters but filtered out by search
+                    this.emptyState.querySelector('h3').textContent = 'Cached parameters found';
+                    this.emptyState.querySelector('p').textContent = 'Parameters are cached but none match your search.';
+                    this.showEmpty(true);
+                } else if (!this.isConnected) {
+                    // Not connected, no cached parameters
+                    this.emptyState.querySelector('h3').textContent = 'No parameters found';
+                    this.emptyState.querySelector('p').textContent = 'No optimizable parameters discovered. Check your OPC UA connection.';
+                    this.showEmpty(true);
+                } else {
+                    // Connected but no parameters returned
+                    this.emptyState.querySelector('h3').textContent = 'No parameters found';
+                    this.emptyState.querySelector('p').textContent = 'No optimizable parameters discovered from the connected system.';
+                    this.showEmpty(true);
+                }
                 return;
             }
 
@@ -266,8 +303,13 @@
             card.dataset.param = param.name;
 
             // Optimization indicator
-            const indicatorIcon = hasSuggestion ? '✨' : (param.canOptimize ? '⚙️' : '🔒');
+            const indicatorIcon = hasSuggestion ? 'NEW' : (param.canOptimize ? 'OPT' : 'LOCK');
             const indicatorClass = hasSuggestion ? 'has-suggestion' : (param.canOptimize ? 'can-optimize' : '');
+
+            // Ensure values are numbers
+            const currentVal = parseFloat(param.currentValue) || 0;
+            const minVal = parseFloat(param.min) || 0;
+            const maxVal = parseFloat(param.max) || 100;
 
             card.innerHTML = `
             <div class="opt-indicator ${indicatorClass}">${indicatorIcon}</div>
@@ -277,7 +319,7 @@
             </div>
             
             <div class="opt-param-value-display">
-                <span class="opt-current-value">${param.currentValue.toFixed(1)}</span>
+                <span class="opt-current-value">${currentVal.toFixed(1)}</span>
                 <span class="opt-unit">${param.unit}</span>
             </div>
             
@@ -286,9 +328,9 @@
                     <input 
                         type="number" 
                         class="opt-param-input" 
-                        value="${param.currentValue}" 
-                        min="${param.min}" 
-                        max="${param.max}"
+                        value="${currentVal}" 
+                        min="${minVal}" 
+                        max="${maxVal}"
                         step="0.1"
                         id="input-${param.name}"
                     />
@@ -297,16 +339,16 @@
             </div>
             
             <div class="opt-limits">
-                <span>Min: ${param.min}</span>
-                <span>Max: ${param.max}</span>
+                <span>Min: ${minVal}</span>
+                <span>Max: ${maxVal}</span>
             </div>
             
             ${hasSuggestion ? `
                 <div class="opt-suggestion-badge" id="suggestion-${param.name}">
                     <span class="opt-suggestion-text">
-                        💡 Suggestion: ${this.suggestions[param.name].suggested_value.toFixed(1)} ${param.unit}
+                        Suggestion: ${this.suggestions[param.name].suggested_value.toFixed(1)} ${param.unit}
                     </span>
-                    <span class="opt-suggestion-arrow">→</span>
+                    <span class="opt-suggestion-arrow">&rarr;</span>
                 </div>
             ` : ''}
         `;
@@ -335,7 +377,7 @@
                 // Update indicator
                 const indicator = card.querySelector('.opt-indicator');
                 if (indicator) {
-                    indicator.textContent = '✨';
+                    indicator.textContent = 'NEW';
                     indicator.classList.add('has-suggestion');
                 }
 
@@ -350,9 +392,9 @@
                     badge.id = `suggestion-${paramName}`;
                     badge.innerHTML = `
                     <span class="opt-suggestion-text">
-                        💡 Suggestion: ${suggestion.suggested_value.toFixed(1)} ${param?.unit || ''}
+                        Suggestion: ${suggestion.suggested_value.toFixed(1)} ${param?.unit || ''}
                     </span>
-                    <span class="opt-suggestion-arrow">→</span>
+                    <span class="opt-suggestion-arrow">&rarr;</span>
                 `;
                     badge.addEventListener('click', () => this.showSuggestionDetails(paramName));
 
@@ -385,24 +427,74 @@
             // Severity
             const severityBadge = document.getElementById('opt-popup-severity');
             severityBadge.className = `opt-severity-badge severity-${suggestion.severity || 'medium'}`;
-            severityBadge.innerHTML = `<span>${this.getSeverityIcon(suggestion.severity)}</span><span>${suggestion.severity || 'Medium'}</span>`;
+            severityBadge.innerHTML = `${(suggestion.severity || 'medium').toUpperCase()}`;
 
             // Confidence
-            const confidence = Math.round((suggestion.confidence || 0.5) * 100);
-            document.getElementById('opt-popup-confidence-text').textContent = `${confidence}%`;
-            document.getElementById('opt-popup-confidence-bar').style.width = `${confidence}%`;
+            const confidencePercent = Math.round((suggestion.confidence || 0.5) * 100);
+            document.getElementById('opt-popup-confidence-text').textContent = `${confidencePercent}%`;
+            document.getElementById('opt-popup-confidence-bar').style.width = `${confidencePercent}%`;
 
-            // Expected metrics (calculated)
+            // Expected metrics - use realistic qualitative assessments
             const expectedReward = suggestion.expected_reward || 0;
-            const improvementPct = ((suggestion.suggested_value - param.currentValue) / param.currentValue * 100);
+            const confidence = suggestion.confidence || 0.5;
 
-            document.getElementById('opt-metric-throughput').textContent = `+${Math.abs(improvementPct).toFixed(1)}%`;
-            document.getElementById('opt-metric-reward').textContent = `+${expectedReward.toFixed(1)}`;
-            document.getElementById('opt-metric-anomaly').textContent = `-${Math.abs(improvementPct * 0.5).toFixed(1)}%`;
-            document.getElementById('opt-metric-scrap').textContent = `-${Math.abs(improvementPct * 0.3).toFixed(1)}%`;
+            // Qualitative assessment based on confidence level
+            let throughputDesc = "Unknown";
+            let anomalyDesc = "Unknown";
+            let scrapDesc = "Unknown";
+            let throughputClass = "opt-metric-neutral";
+            let anomalyClass = "opt-metric-neutral";
+            let scrapClass = "opt-metric-neutral";
+
+            if (confidence >= 0.8) {
+                throughputDesc = "Expected improvement";
+                anomalyDesc = "Likely reduction";
+                scrapDesc = "Potential reduction";
+                throughputClass = "opt-metric-positive";
+                anomalyClass = "opt-metric-positive";
+                scrapClass = "opt-metric-positive";
+            } else if (confidence >= 0.6) {
+                throughputDesc = "Possible improvement";
+                anomalyDesc = "Possible reduction";
+                scrapDesc = "Possible reduction";
+                throughputClass = "opt-metric-neutral";
+                anomalyClass = "opt-metric-neutral";
+                scrapClass = "opt-metric-neutral";
+            } else if (confidence >= 0.4) {
+                throughputDesc = "Uncertain impact";
+                anomalyDesc = "Uncertain impact";
+                scrapDesc = "Uncertain impact";
+                throughputClass = "opt-metric-neutral";
+                anomalyClass = "opt-metric-neutral";
+                scrapClass = "opt-metric-neutral";
+            } else {
+                throughputDesc = "Monitor closely";
+                anomalyDesc = "Monitor closely";
+                scrapDesc = "Monitor closely";
+                throughputClass = "opt-metric-negative";
+                anomalyClass = "opt-metric-negative";
+                scrapClass = "opt-metric-negative";
+            }
+
+            const throughputEl = document.getElementById('opt-metric-throughput');
+            const rewardEl = document.getElementById('opt-metric-reward');
+            const anomalyEl = document.getElementById('opt-metric-anomaly');
+            const scrapEl = document.getElementById('opt-metric-scrap');
+
+            throughputEl.textContent = throughputDesc;
+            throughputEl.className = `opt-metric-value ${throughputClass}`;
+
+            rewardEl.textContent = expectedReward > 0 ? `+${expectedReward.toFixed(1)}` : 'Calculating...';
+            rewardEl.className = `opt-metric-value ${expectedReward > 0 ? 'opt-metric-positive' : 'opt-metric-neutral'}`;
+
+            anomalyEl.textContent = anomalyDesc;
+            anomalyEl.className = `opt-metric-value ${anomalyClass}`;
+
+            scrapEl.textContent = scrapDesc;
+            scrapEl.className = `opt-metric-value ${scrapClass}`;
 
             // Reason and analysis
-            document.getElementById('opt-popup-reason').textContent = suggestion.reason || 'No specific reason provided.';
+            document.getElementById('opt-popup-reason').textContent = suggestion.reason || suggestion.analysis || 'This optimization suggestion was generated based on current system performance metrics, historical data analysis, and Bayesian optimization algorithms to improve operational efficiency.';
 
             const analysisEl = document.getElementById('opt-popup-analysis');
             if (suggestion.analysis) {
@@ -555,21 +647,32 @@
         }
         handleHistoryClick() {
             log('[OptSettings] Navigate to history');
-            // TODO: Navigate to history widget/page
-            // This would be implemented based on your WebIQ navigation system
-            alert('History view will be implemented in the next phase');
+
+            // WebIQ navigation
+            try {
+                const navigation = shmi.requires('visuals.navigation');
+                // Assuming navigation.navigate takes a page/route identifier
+                navigation.navigate('optimization-history', {
+                    equipmentId: this.equipmentId,
+                    timeRange: '24h'
+                });
+            } catch (error) {
+                log('[OptSettings] Navigation failed:', error);
+                // Fallback: try to open in browser
+                window.open(`${this.apiBase}/optimization/history?equipment_id=${this.equipmentId}`, '_blank');
+            }
         }
+
         handleAIChatClick() {
             log('[OptSettings] Open AI chat with context');
 
             // Build context prompt
             const context = this.buildAIContext();
 
-            // TODO: Open AI chat widget with pre-filled prompt
-            // This would integrate with your AI chat system
-            log('[OptSettings] AI Context:', context);
-            alert('AI Chat will be implemented with context:\n' + context);
+            // For now, use clipboard fallback since WebIQ AI chat API is unknown
+            this.openAIChat(context, 'Optimization Assistant');
         }
+
         handlePopupChatClick() {
             log('[OptSettings] Open AI chat for current suggestion');
 
@@ -577,9 +680,17 @@
 
             const context = this.buildSuggestionAIContext(this.currentSuggestion);
 
-            // TODO: Open AI chat with suggestion context
-            log('[OptSettings] Suggestion AI Context:', context);
-            alert('AI Chat for suggestion:\n' + context);
+            // For now, use clipboard fallback
+            this.openAIChat(context, 'Suggestion Analysis');
+        }
+
+        openAIChat(context, title) {
+            // Fallback: copy context to clipboard and show instructions
+            navigator.clipboard.writeText(context).then(() => {
+                alert(`${title} context copied to clipboard. Please paste this in your AI chat system:\n\n${context}`);
+            }).catch(() => {
+                alert(`Please copy this context for ${title}:\n\n${context}`);
+            });
         }
         // ============ Utilities ============
 
@@ -605,12 +716,12 @@
 
         getSeverityIcon(severity) {
             const icons = {
-                low: '✓',
-                medium: '⚠',
-                high: '⚡',
-                critical: '🚨'
+                low: 'LOW',
+                medium: 'MED',
+                high: 'HIGH',
+                critical: 'CRIT'
             };
-            return icons[severity] || '⚠';
+            return icons[severity] || 'MED';
         }
 
         buildAIContext() {

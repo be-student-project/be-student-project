@@ -431,3 +431,7 @@ FodyWeavers.xsd
 /insight/models/lstm_ae.pt
 .fake
 /mcp-server/models/Qwen3-8B-Q4_K_M.gguf
+
+# Ignore generated historical data with anomalies
+/insight-backend/data/hist_with_anoms.csv
+*/hist_with_anoms.csv
