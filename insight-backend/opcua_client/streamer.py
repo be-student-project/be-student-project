@@ -105,7 +105,7 @@ class Streamer:
         self._node_to_meta: Dict[str, Tuple[str, str]] = {}
         self._latest: Dict[str, Dict[str, float]] = {}
         self._anom_nodes: Dict[str, Dict[str, Any]] = {}
-        self._last_written_state: Dict[str, bool] = {}
+        self._last_written_state: Dict[str, Tuple[bool, str, str]] = {}
 
     def subscribe(self, cb: Callable[[dict], Awaitable[None]]):
         """
@@ -326,10 +326,6 @@ class Streamer:
         if not ANOMALY_WRITE_BACK:
             return
 
-        last_active = self._last_written_state.get(equipment_id, False)
-        if anomaly == last_active:
-            return
-
         nodes = self._anom_nodes.get(equipment_id)
         if not nodes:
             return
@@ -339,6 +335,16 @@ class Streamer:
             if anomaly
             else self._build_clear_payload()
         )
+
+        current_identity = (
+            bool(payload["Active"]),
+            str(payload["Type"]),
+            str(payload["AffectedTag"])
+        )
+
+        last_identity = self._last_written_state.get(equipment_id)
+        if current_identity == last_identity:
+            return
 
         try:
             nodes["Active"].set_value(
@@ -360,7 +366,7 @@ class Streamer:
                 ua.Variant(int(payload["ErrorCode"]), ua.VariantType.Int16)
             )
 
-            self._last_written_state[equipment_id] = anomaly
+            self._last_written_state[equipment_id] = current_identity
 
         except Exception:
             logger.exception(
