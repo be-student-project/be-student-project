@@ -5,6 +5,7 @@
 3.2 Implement visualization in HMI for historical performance as in a list 
 4. Allow operators to review past suggestions and outcomes
 5. Clean up screen in HMI
+6. Fix anomaly list to show better severity
 
 ---
 
