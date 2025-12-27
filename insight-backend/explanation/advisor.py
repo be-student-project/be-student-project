@@ -632,9 +632,9 @@ class AnomalyAdvisor:
         else:
             ratio = 1.0
 
-        if ratio < 1.2:
+        if ratio < 1.05:
             severity = 1
-        elif ratio < 1.6:
+        elif ratio < 1.3:
             severity = 2
         else:
             severity = 3

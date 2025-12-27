@@ -1326,9 +1326,9 @@ def _advisor_severity(score: float, threshold: float) -> str:
     if score < threshold:
         return "none"
     ratio = score / threshold
-    if ratio < 1.2:
+    if ratio < 1.05:
         return "low"
-    if ratio < 1.6:
+    if ratio < 1.3:
         return "moderate"
     return "high"
 
