@@ -105,6 +105,7 @@ class Streamer:
         self._node_to_meta: Dict[str, Tuple[str, str]] = {}
         self._latest: Dict[str, Dict[str, float]] = {}
         self._anom_nodes: Dict[str, Dict[str, Any]] = {}
+        self._last_written_state: Dict[str, bool] = {}
 
     def subscribe(self, cb: Callable[[dict], Awaitable[None]]):
         """
@@ -325,6 +326,10 @@ class Streamer:
         if not ANOMALY_WRITE_BACK:
             return
 
+        last_active = self._last_written_state.get(equipment_id, False)
+        if anomaly == last_active:
+            return
+
         nodes = self._anom_nodes.get(equipment_id)
         if not nodes:
             return
@@ -354,6 +359,9 @@ class Streamer:
             nodes["ErrorCode"].set_value(
                 ua.Variant(int(payload["ErrorCode"]), ua.VariantType.Int16)
             )
+
+            self._last_written_state[equipment_id] = anomaly
+
         except Exception:
             logger.exception(
                 "Failed to write anomaly state to OPC UA for equipment %s",
