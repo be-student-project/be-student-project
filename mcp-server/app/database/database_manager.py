@@ -260,7 +260,7 @@ class TruncatingString(TypeDecorator):
             return value[:self.length]
         return value
 
-SQL_NUMBER_TYPE_MAPPING : Dict[type, TypeEngine] = {
+SQL_TYPE_MAPPING : Dict[type, TypeEngine] = {
     int: Integer,
     float: Double,
     bool: Boolean,
@@ -280,7 +280,7 @@ def _build_table(row_schema: Dict[str, type]) -> List[Column]:
     columns = [Column("id", Integer, primary_key=True, autoincrement=True)]
 
     for k, v in row_schema.items():
-        columns.append(Column(k, SQL_NUMBER_TYPE_MAPPING.get(v, Text)))
+        columns.append(Column(k, SQL_TYPE_MAPPING.get(v, Text)))
 
     return columns
 
