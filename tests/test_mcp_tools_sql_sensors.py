@@ -202,9 +202,12 @@ async def _llama_chat_local(messages: List[Dict[str, str]]) -> str:
         return json.dumps(out, separators=(",", ":"))[:1000]
 
 def _severity_from_ratio(r: float) -> str:
-    if r >= 1.25: return "high"
-    if r >= 0.90: return "medium"
-    return "low"
+    if r < 1.05:
+        return "low"
+    elif r < 1.5:
+        return "medium"
+    else:
+        return "high"
 
 def _top_k(per_feature: Dict[str, float], k: int = 3) -> List[Dict[str, Any]]:
     items = sorted(per_feature.items(), key=lambda kv: kv[1], reverse=True)
@@ -382,7 +385,7 @@ class TestExplainAnomalyTool(TestMCPAndSQLTools):
         self.mock_llm_instance.create_chat_completion.assert_called_once()
         
         explanation = result["structuredContent"]["explanation"]
-        self.assertEqual(explanation["severity"], "high")
+        self.assertEqual(explanation["severity"], "medium")
         self.assertEqual(explanation["top_features"][0]["name"], "temp")
         self.assertIn("inspect temperature sensor seating", explanation["actions"])
         self.assertEqual(result["content"][0]["text"], "Anomaly detected due to high temperature.")

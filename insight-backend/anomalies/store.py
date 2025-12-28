@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 import MySQLdb
 
 from config import DB_CONFIG
+from explanation.advisor import calculate_anomaly_severity
 
 logger = logging.getLogger("insight.anomalies.store")
 
@@ -585,17 +586,6 @@ def _dominant_feature(per_feature: Dict[str, float]) -> Optional[str]:
     return max(per_feature.items(), key=lambda kv: abs(kv[1]))[0]
 
 
-def _map_severity_from_ratio(ratio: float) -> int:
-    """
-    Map score/threshold ratio to numeric severity bucket [1..3].
-    """
-    if ratio < 1.05:
-        return 1
-    if ratio < 1.5:
-        return 2
-    return 3
-
-
 async def handle_event(ev: Dict[str, Any]) -> None:
     """
     OPC UA streamer callback to maintain episode state and write DB rows.
@@ -656,7 +646,7 @@ async def handle_event(ev: Dict[str, Any]) -> None:
     per_feature = ev.get("per_feature") or {}
     anomaly_type = _guess_anomaly_type(per_feature)
     affected_tag = _dominant_feature(per_feature)
-    severity_model = _map_severity_from_ratio(ratio)
+    severity_model = calculate_anomaly_severity(score, threshold)
 
     description_model = (
         f"Model detected {anomaly_type.replace('_', ' ')} "

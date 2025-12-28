@@ -6,7 +6,7 @@ import base64
 import time
 import logging
 from contextlib import asynccontextmanager
-from typing import List, Dict, Optional, AsyncIterator
+from typing import List, Dict, Optional, AsyncIterator, Union
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,7 +18,7 @@ from config import FEATURES, EXPLAIN_PROVIDER
 from inference.engine import AnomalyEngine
 from explanation.mcp_client import generate_explanation_async, stream_explanation_sse
 from opcua_client.streamer import Streamer
-from explanation.advisor import AnomalyAdvisor
+from explanation.advisor import AnomalyAdvisor, calculate_anomaly_severity
 from optimization.runner_loop import OptimizationRunner
 from anomalies import store as anomaly_store
 from api import anomalies as anomalies_api
@@ -144,6 +144,7 @@ class ExplainRequest(BaseModel):
     score: float
     threshold: float
     recent: Optional[Dict[str, float]] = None
+    severity: Optional[Union[int, str]] = None
 
 
 class ExplainStreamRequest(ExplainRequest):
@@ -614,12 +615,21 @@ async def explain_endpoint(req: ExplainRequest) -> Dict[str, object]:
                 "error": "misconfigured_provider",
             }
 
+        # Calculate severity if not provided
+        severity = req.severity
+        if severity is None:
+            model_severity = calculate_anomaly_severity(req.score, req.threshold)
+            # Map model severity (1-3) to explain tool severity strings
+            severity_map = {1: "low", 2: "medium", 3: "high"}
+            severity = severity_map.get(model_severity, "medium")
+
         txt = await generate_explanation_async(
             req.equipment_id,
             req.per_feature,
             req.score,
             req.threshold,
             req.recent,
+            severity,
         )
         EXPLAIN_COUNTER.labels("mcp", "ok").inc()
         return {

@@ -27,11 +27,31 @@ from .models import EpisodeResult, EpisodeMetrics
 from .adaptive_suggestions import (
     compute_adaptive_thresholds,
     compute_optimal_return_factor,
-    infer_severity_from_metrics,
     get_confidence_from_history,
-)
+) 
 
 logger = logging.getLogger("insight.optimization.suggestions")
+
+# Use canonical severity calculation from explanation package when available,
+# otherwise fall back to a local implementation to keep tests and non-container
+# imports working.
+try:
+    from insight_backend.explanation.severity import calculate_anomaly_severity
+except Exception:
+    def calculate_anomaly_severity(score: float, threshold: float) -> int:
+        """
+        Fallback implementation (identical behavior to the canonical function).
+        """
+        if threshold <= 0:
+            return 1  # Default to low if invalid threshold
+        ratio = score / threshold
+        if ratio < 1.05:
+            return 1
+        elif ratio < 1.5:
+            return 2
+        else:
+            return 3
+
 
 
 async def _fetch_optimization_suggestion_from_llm(
@@ -50,11 +70,16 @@ async def _fetch_optimization_suggestion_from_llm(
     )
     
     # Build payload for LLM
+    score = optimization_context["current_episode"]["avg_anomaly_score"]
+    threshold = optimization_context["adaptive_thresholds"]["high_anomaly_threshold"]
+    severity = calculate_anomaly_severity(score, threshold)
+
     payload = {
         "equipment_id": equipment_id,
         "anomaly_type": "bayesian_optimization",
-        "score": optimization_context["current_episode"]["avg_anomaly_score"],
-        "threshold": optimization_context["adaptive_thresholds"]["high_anomaly_threshold"],
+        "score": score,
+        "threshold": threshold,
+        "severity": severity,
         "per_feature": optimization_context["current_episode"]["setpoints"],
         "recent": optimization_context["current_episode"]["setpoints"],
         "optimization_context": optimization_context,
@@ -99,6 +124,9 @@ async def _fetch_optimization_suggestion_from_llm(
             else:
                 result = data
             
+            # Debug: log the raw response
+            logger.info("DEBUG: Raw advisor response: %s", result)
+            
             # Check for error in either format
             if data.get("ok") is False:
                 logger.warning("LLM advisor returned error: %s", data.get("error", "unknown"))
@@ -114,6 +142,9 @@ async def _fetch_optimization_suggestion_from_llm(
         
         suggestions = []
         for idx, s in enumerate(suggestions_raw, 1):
+            # Debug: log each suggestion
+            logger.info("DEBUG: Processing suggestion %d: %s", idx, s)
+            
             # Handle both formats: old format (title/rationale) and new format (reason/adjustment)
             target_tag_raw = s.get("target_tag")
             
@@ -126,6 +157,12 @@ async def _fetch_optimization_suggestion_from_llm(
             
             # Handle value vs adjustment field
             suggested_value = s.get("value") or s.get("adjustment")
+            logger.info("DEBUG: suggestion %d - target_tag: %s, suggested_value: %s", idx, target_tag, suggested_value)
+            
+            # Skip suggestions without a valid suggested value
+            if suggested_value is None:
+                logger.debug("Skipping suggestion %d with missing suggested_value", idx)
+                continue
             
             # If adjustment is 0 and mode is absolute, skip this suggestion
             if suggested_value == 0 and s.get("mode") == "absolute":
@@ -349,8 +386,9 @@ async def _analyze_metrics_with_llm(
             return llm_suggestions
     except Exception as e:
         logger.warning("LLM suggestion generation failed: %s. Using fallback heuristics.", e)
+
     
-    # Fallback to basic heuristics if LLM fails
+    # Use fallback heuristics for optimization suggestions
     return _generate_fallback_suggestions(
         current_metrics, current_setpoints, baseline_setpoints, 
         best_result, thresholds, episode_history
@@ -569,11 +607,15 @@ async def generate_suggestions_llm(
     )
 
     # Build context for LLM
+    threshold = 1.0
+    severity = calculate_anomaly_severity(current_metrics.avg_anomaly_score, threshold)
+
     payload = {
         "equipment_id": equipment_id,
         "anomaly_type": f"optimization_{optimization_goal}",
         "score": current_metrics.avg_anomaly_score,
-        "threshold": 1.0,
+        "threshold": threshold,
+        "severity": severity,
         "per_feature": current_metrics.extra or {},
         "recent": current_setpoints,
         # Additional optimization context
@@ -755,7 +797,8 @@ async def generate_suggestions_local(
     # Determine severity using adaptive thresholds
     if episode_history and len(episode_history) >= 5:
         thresholds = compute_adaptive_thresholds(episode_history)
-        severity = infer_severity_from_metrics(current_metrics, thresholds)
+        sev_int = calculate_anomaly_severity(current_metrics.avg_anomaly_score, thresholds.get("high_anomaly_threshold", 0.6))
+        severity = {1: "low", 2: "medium", 3: "high"}.get(sev_int, "none")
     else:
         # Fallback to hardcoded severity for first episodes
         if current_metrics.avg_anomaly_score > 1.0 or current_metrics.alarm_fraction > 0.3:

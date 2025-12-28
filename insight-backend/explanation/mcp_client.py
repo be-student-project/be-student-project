@@ -98,6 +98,7 @@ async def generate_explanation_async(
     score: float,
     threshold: float,
     recent: Optional[Dict[str, float]] = None,
+    severity: Optional[Any] = None,
 ) -> str:
     """
     Generate a concise human-readable anomaly explanation via the MCP tool.
@@ -110,6 +111,7 @@ async def generate_explanation_async(
       • threshold: float
       • per_feature: map[str, float]
       • recent: optional map[str, float]
+      • severity: optional any (int, str, or float)
     """
     try:
         payload = {
@@ -118,6 +120,7 @@ async def generate_explanation_async(
             "threshold": float(threshold),
             "per_feature": per_feature,
             "recent": recent or {},
+            "severity": severity,
         }
         result = await call_tool(_EXPLAIN_TOOL, payload)
         text = _text_from_result(result)
@@ -139,6 +142,7 @@ async def stream_explanation_sse(
     score: float,
     threshold: float,
     recent: Optional[Dict[str, float]] = None,
+    severity: Optional[Any] = None,
 ) -> AsyncIterator[bytes]:
     """
     Produce a minimal SSE stream for API compatibility.
@@ -146,6 +150,6 @@ async def stream_explanation_sse(
     The explanation tool call is non-streaming; this function emits a single
     'message' event with the final text payload.
     """
-    text = await generate_explanation_async(equipment_id, per_feature, score, threshold, recent)
+    text = await generate_explanation_async(equipment_id, per_feature, score, threshold, recent, severity)
     yield b"event: message\n"
     yield f"data: {json.dumps({'text': text})}\n\n".encode("utf-8")

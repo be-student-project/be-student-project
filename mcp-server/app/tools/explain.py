@@ -77,6 +77,7 @@ def register(tools: Dict[str, Any], ToolSpec: Any) -> None:
       threshold: number
       per_feature: object<string, number>
       recent: optional object<string, number>
+      severity: optional int|string (1-5 scale, "low"/"medium"/"high"/"critical", or numeric multiplier)
 
     The tool returns:
       content: list of text segments
@@ -97,8 +98,15 @@ def register(tools: Dict[str, Any], ToolSpec: Any) -> None:
                 "type": "object",
                 "additionalProperties": {"type": "number"},
             },
+            "severity": {
+                "oneOf": [
+                    {"type": "integer", "minimum": 1, "maximum": 5},
+                    {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+                    {"type": "number", "not": {"type": "integer"}}
+                ]
+            },
         },
-        "required": ["equipment_id", "score", "threshold", "per_feature"],
+        "required": ["equipment_id", "score", "threshold", "per_feature", "severity"],
     }
 
     output_schema = {
@@ -142,7 +150,36 @@ def register(tools: Dict[str, Any], ToolSpec: Any) -> None:
         per_feature = {str(k): float(v) for k, v in (args.get("per_feature") or {}).items()}
         recent = {str(k): float(v) for k, v in (args.get("recent") or {}).items()} if args.get("recent") else {}
 
-        sev = int(args["severity"])
+        # Parse severity from args (now required)
+        severity_input = args["severity"]
+        if isinstance(severity_input, str):
+            # String severity
+            sev = severity_input.lower()
+            if sev not in ["low", "medium", "high", "critical"]:
+                sev = "medium"  # default fallback
+        elif isinstance(severity_input, int):
+            # Integer severity (1-5 scale)
+            if severity_input >= 4:
+                sev = "critical"
+            elif severity_input >= 3:
+                sev = "high"
+            elif severity_input >= 2:
+                sev = "medium"
+            else:
+                sev = "low"
+        elif isinstance(severity_input, (int, float)):
+            # Numeric severity - assume it's a score multiplier
+            if severity_input >= 2.0:
+                sev = "critical"
+            elif severity_input >= 1.5:
+                sev = "high"
+            elif severity_input >= 1.0:
+                sev = "medium"
+            else:
+                sev = "low"
+        else:
+            sev = "medium"  # fallback
+
         top = _rank_features(per_feature, 3)
         top_names = [n for n, _ in top]
         top_struct = [{"name": n, "contribution": float(c)} for n, c in top]

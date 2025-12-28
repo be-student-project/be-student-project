@@ -44,6 +44,12 @@ class EquipmentState:
     last_score: float = 0.0
 
 
+from .severity import calculate_anomaly_severity
+
+# NOTE: The implementation was moved to `insight-backend/explanation/severity.py` to
+# centralize the calculation. Import the canonical function above.
+
+
 def _host_resolves(host: str, port: int) -> bool:
     """
     Check whether endpoint host:port is currently resolvable.
@@ -632,12 +638,7 @@ class AnomalyAdvisor:
         else:
             ratio = 1.0
 
-        if ratio < 1.05:
-            severity = 1
-        elif ratio < 1.5:
-            severity = 2
-        else:
-            severity = 3
+        severity = calculate_anomaly_severity(score, threshold)
 
         description = (
             f"Model detected {anomaly_type.replace('_', ' ')} "

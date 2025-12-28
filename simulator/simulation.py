@@ -874,31 +874,52 @@ class MachineSimulator:
         if scenario_type is None:
             return
 
+        # Clear scenario if machine is not running (stopped or in error recovery)
+        if self.state not in (ProductionState.RUNNING, ProductionState.ERROR):
+            logger.info(
+                "[%s] Clearing anomaly scenario '%s' due to state change to %s",
+                self.name,
+                scenario_type,
+                self.state.name,
+            )
+            self._active_scenario = None
+            self.current_anomaly_label = "normal"
+            self.anom_active.set_value(ua.Variant(False, ua.VariantType.Boolean))
+            self.anom_type.set_value(ua.Variant("", ua.VariantType.String))
+            self.anom_affected_tag.set_value(ua.Variant("", ua.VariantType.String))
+            self.anom_severity.set_value(ua.Variant(0, ua.VariantType.Int16))
+            self.anom_description.set_value(ua.Variant("", ua.VariantType.String))
+            self.anom_error_code.set_value(ua.Variant(0, ua.VariantType.Int16))
+            return
+
         self.current_anomaly_label = scenario_type
 
-        if scenario_type == "lane_drift" and self.state == ProductionState.RUNNING:
-            base = float(self.axis_infeed_right.get_value())
-            new_val = base * 1.01
-            self.axis_infeed_right.set_value(
-                ua.Variant(new_val, ua.VariantType.Double)
-            )
-            avg_infeed = (
-                float(self.axis_infeed_left.get_value()) + new_val
-            ) / 2.0
-            self.axis_infeed_avg.set_value(
-                ua.Variant(avg_infeed, ua.VariantType.Double)
-            )
+        if scenario_type == "lane_drift":
+            if self.state == ProductionState.RUNNING:
+                base = float(self.axis_infeed_right.get_value())
+                new_val = base * 1.01
+                self.axis_infeed_right.set_value(
+                    ua.Variant(new_val, ua.VariantType.Double)
+                )
+                avg_infeed = (
+                    float(self.axis_infeed_left.get_value()) + new_val
+                ) / 2.0
+                self.axis_infeed_avg.set_value(
+                    ua.Variant(avg_infeed, ua.VariantType.Double)
+                )
 
-            self._web2_mm += new_val * dt * 0.05
-            self.web2.set_value(
-                ua.Variant(int(self._web2_mm), ua.VariantType.Int32)
-            )
+                self._web2_mm += new_val * dt * 0.05
+                self.web2.set_value(
+                    ua.Variant(int(self._web2_mm), ua.VariantType.Int32)
+                )
+                diff_mm = self._web1_mm - self._web2_mm
+                diff_clamped = max(-35, min(35, int(diff_mm)))
+                self.diff_lanes.set_value(
+                    ua.Variant(diff_clamped, ua.VariantType.Int16)
+                )
+
+            # Check for error condition - use current diff_mm value
             diff_mm = self._web1_mm - self._web2_mm
-            diff_clamped = max(-35, min(35, int(diff_mm)))
-            self.diff_lanes.set_value(
-                ua.Variant(diff_clamped, ua.VariantType.Int16)
-            )
-
             if abs(diff_mm) > self.diff_threshold_mm and self.state != ProductionState.ERROR:
                 self.state = ProductionState.ERROR
                 self.error_reason = "lane drift"
@@ -911,8 +932,6 @@ class MachineSimulator:
                 self.alarms_unack.set_value(
                     ua.Variant(True, ua.VariantType.Boolean)
                 )
-
-        if scenario_type == "registration_issue" and self.state == ProductionState.RUNNING:
             if random.random() < 0.3:
                 self.missing_marks.set_value(
                     ua.Variant(

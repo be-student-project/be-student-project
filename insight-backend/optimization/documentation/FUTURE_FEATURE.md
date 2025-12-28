@@ -1,8 +1,8 @@
 1. ✅ **DONE**: Create history generation for optimizer → See `historical_pretraining.py`
-2. ⏳ **READY**: Save values to database for future analysis → Templates in `database_integration.py`
-3.0 Make the widget or script able to show dynamic parameters for optimization
-3.1 Fix for IX
-3.2 Implement visualization in HMI for historical performance as in a list 
+2. ✅ **DONE**: Save values to database for future analysis
+3.0 ✅ **DONE**: Make the widget or script able to show dynamic parameters for optimization
+3.1 Postponed - Fix for IX
+3.2 Next step- Implement visualization in HMI for historical performance as in a list 
 4. Allow operators to review past suggestions and outcomes
 5. Clean up screen in HMI
 6. Fix anomaly list to show better severity

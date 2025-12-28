@@ -1,0 +1,145 @@
+<style>
+    /* ===== Global font match (HMI-friendly) ===== */
+    .ai-panel,
+    .ai-panel textarea,
+    .ai-panel button {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont,
+            "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .ai-panel {
+        height: 100%;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        /* något tightare */
+        padding: 10px;
+        box-sizing: border-box;
+    }
+
+    .ai-card {
+        background: rgba(20, 26, 36, 0.85);
+        border-radius: 10px;
+        padding: 12px;
+        /* något tightare */
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        /* mindre luft mellan element */
+        min-height: 0;
+    }
+
+    .ai-header {
+        display: flex;
+        align-items: center;
+        color: #fff;
+        font-weight: 600;
+        opacity: 0.95;
+    }
+
+    .ai-title {
+        font-size: 1rem;
+    }
+
+    .ai-prompt {
+        width: 100%;
+        box-sizing: border-box;
+        min-height: 140px;
+        max-height: 200px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: #fff;
+        color: #111;
+        font-size: 1.1rem;
+        line-height: 1.35;
+        resize: vertical;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .ai-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px;
+        margin-bottom: -4px;
+        /* MINDRE avstånd mot nederkant */
+    }
+
+    .ai-btn {
+        border: 0;
+        border-radius: 999px;
+        padding: 8px 10px;
+        /* lite tightare knappar */
+        font-weight: 700;
+        font-size: 0.9rem;
+        cursor: pointer;
+        background: #18e1d3;
+        color: #083a36;
+        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25) inset;
+    }
+
+    .ai-btn:active {
+        transform: translateY(1px);
+    }
+
+    .ai-status {
+        min-height: 14px;
+        /* mindre statusrad */
+        margin-top: -2px;
+        font-size: 0.8rem;
+        color: rgba(255, 255, 255, 0.75);
+    }
+
+    .ai-card-answer {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .ai-answer {
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: #fff;
+        color: #111;
+        font-size: 1.1rem;
+        line-height: 1.35;
+        resize: none;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+</style>
+
+<div class="ai-panel" id="ai-panel">
+    <div class="ai-card">
+        <div class="ai-header">
+            <span class="ai-title">Prompt</span>
+        </div>
+
+        <textarea class="ai-prompt" placeholder="Enter your question"></textarea>
+
+        <div class="ai-actions">
+            <button class="ai-btn ai-ask" type="button">Ask</button>
+            <button class="ai-btn ai-stream" type="button">Stream</button>
+            <button class="ai-btn ai-stop" type="button">Stop</button>
+        </div>
+
+        <div class="ai-status"></div>
+    </div>
+
+    <div class="ai-card ai-card-answer">
+        <div class="ai-header">
+            <span class="ai-title">Assistant</span>
+        </div>
+
+        <textarea class="ai-answer" readonly placeholder="Response will appear here"></textarea>
+    </div>
+</div>

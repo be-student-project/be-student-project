@@ -55,6 +55,30 @@ from config.load_perf import load_performance_profile
 
 from recorder import start_background_recorder, stop_background_recorder
 
+# Add parent directory to path for insight-backend imports
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
+
+# Prefer importing canonical severity implementation; fall back to a local
+# implementation if import fails (this keeps mcp_server resilient in dev
+# and test environments where insight-backend package may not be importable).
+try:
+    from insight_backend.explanation.severity import calculate_anomaly_severity  # type: ignore
+except Exception:
+    def calculate_anomaly_severity(score: float, threshold: float) -> int:
+        """
+        Fallback implementation (identical behavior to the canonical function).
+        """
+        if threshold <= 0:
+            return 1
+        ratio = score / threshold
+        if ratio < 1.05:
+            return 1
+        elif ratio < 1.5:
+            return 2
+        else:
+            return 3
+
 """
 ═══════════════════════════════════════════════════════════════════════════════
 CONFIGURATION
@@ -1320,6 +1344,13 @@ ADVISOR - CORE LOGIC
 def _advisor_severity(score: float, threshold: float) -> str:
     """
     Classify anomaly severity from score and threshold ratio.
+    
+    Returns string severity for advisor suggestions:
+    - "none": score < threshold (no anomaly)
+    - "low": threshold <= score < 1.05 * threshold
+    - "moderate": 1.05 * threshold <= score < 1.5 * threshold  
+    - "high": score >= 1.5 * threshold
+    - "unknown": invalid threshold
     """
     if threshold <= 0:
         return "unknown"
@@ -1411,7 +1442,8 @@ def _advisor_system_text() -> str:
         "- registration_issue_suspected: prefer WaitOffset, TapeLength.\n"
         "- ion_fault_suspected: prioritize checks/actions for ionization status; if adjusting, prefer SpeedOffset small reductions.\n"
         "- winder_slip_suspected: prefer ChuckSpeedRPM, ChuckSpeedMMs, OnRollPosMMs with small deltas.\n"
-        "- sensor_stuck_suspected: focus on verification actions; avoid aggressive tuning.\n\n"
+        "- sensor_stuck_suspected: focus on verification actions; avoid aggressive tuning.\n"
+        "- bayesian_optimization: analyze current setpoints and suggest parameter adjustments to optimize performance. Always include target_tag, mode, and adjustment fields. Use mode=\"relative\" for conservative changes (±1-5%). Focus on parameters that affect throughput and stability.\n\n"
         "STEP SIZE EXAMPLES (relative):\n"
         "- WaitOffset: ±0.1 to ±0.5\n"
         "- SpeedOffset: ±0.5 to ±2.0\n"
@@ -1510,6 +1542,9 @@ async def _advisor_prefetch_context(req: AdvisorRequest) -> Tuple[str, str]:
 
     try:
         if "explain_anomaly" in TOOLS:
+            # Calculate severity using the centralized function
+            severity_int = calculate_anomaly_severity(req.score, req.threshold)
+            
             overrides: Dict[str, Any] = {
                 "equipment_id": req.equipment_id,
                 # anomaly_type removed: not in explain_anomaly schema
@@ -1517,6 +1552,7 @@ async def _advisor_prefetch_context(req: AdvisorRequest) -> Tuple[str, str]:
                 "threshold": req.threshold,
                 "per_feature": req.per_feature or {},
                 "recent": req.recent or {},
+                "severity": severity_int,  # Pass calculated severity
             }
             out = await _call_tool_internal("explain_anomaly", overrides)
             explain_text = _tool_output_to_context_text("explain_anomaly", out)

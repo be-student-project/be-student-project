@@ -144,6 +144,20 @@
             lines.push("Description:");
             lines.push(desc);
 
+            // Include per_feature data from context_snapshot for AI analysis
+            if (item.context_snapshot && item.context_snapshot.per_feature) {
+                lines.push("");
+                lines.push("Feature contributions:");
+                const perFeature = item.context_snapshot.per_feature;
+                const sortedFeatures = Object.keys(perFeature)
+                    .map(key => ({ name: key, value: perFeature[key] }))
+                    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+
+                sortedFeatures.forEach(function(feature) {
+                    lines.push(feature.name + ": " + feature.value.toFixed(3));
+                });
+            }
+
             const actions =
                 item.advisor_actions ||
                 item.actions ||
