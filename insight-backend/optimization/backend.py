@@ -250,8 +250,16 @@ class OpcuaEpisodeBackend:
             If True, wait for the endpoint to become DNS-resolvable before
             attempting to connect (like Advisor behavior).
         """
-        if self._connected:
-            return
+        # Always attempt to connect, even if already connected
+        # This handles cases where the connection was broken
+        if self._connected and self._client:
+            try:
+                # Try a simple operation to check if connection is alive
+                self._client.get_root_node()
+                return  # Connection is still good
+            except Exception:
+                # Connection is broken, disconnect and reconnect
+                self.disconnect()
 
         if wait_for_available and not self.is_endpoint_available():
             if not self.wait_for_endpoint():
@@ -570,6 +578,18 @@ class OpcuaEpisodeBackend:
                     typed_value = float(value)
                 node.set_value(ua.Variant(typed_value, vtype))
                 logger.debug("Set %s.%s = %s", group, name, typed_value)
+            except (BrokenPipeError, ConnectionError, OSError) as e:
+                # Connection broken, try to reconnect and retry once
+                logger.warning("Connection broken while writing setpoint %s: %s", name, e)
+                try:
+                    self.disconnect()
+                    self.connect(wait_for_available=False)
+                    # Retry the write
+                    node = self._get_node(group, name)
+                    node.set_value(ua.Variant(typed_value, vtype))
+                    logger.debug("Retried and set %s.%s = %s", group, name, typed_value)
+                except Exception as retry_e:
+                    logger.error("Failed to write setpoint %s even after reconnect: %s", name, retry_e)
             except Exception as e:
                 logger.warning("Failed to write setpoint %s: %s", name, e)
 
