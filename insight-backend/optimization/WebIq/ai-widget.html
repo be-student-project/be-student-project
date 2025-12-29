@@ -5,6 +5,10 @@
     .ai-panel button {
         font-family: system-ui, -apple-system, BlinkMacSystemFont,
             "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 500;
+        letter-spacing: 0.025em;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
     }
 
     .ai-panel {
@@ -12,86 +16,191 @@
         min-height: 0;
         display: flex;
         flex-direction: column;
-        gap: 12px;
-        /* något tightare */
-        padding: 10px;
+        gap: 16px;
+        padding: 16px;
         box-sizing: border-box;
+        background: #161b24;
+        color: #f9fafb;
+        border-radius: 12px;
+        animation: fadeIn 0.5s ease-in-out;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
     }
 
     .ai-card {
-        background: rgba(20, 26, 36, 0.85);
-        border-radius: 10px;
-        padding: 12px;
-        /* något tightare */
+        background: #0f172a;
+        border-radius: 8px;
+        padding: 16px;
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        /* mindre luft mellan element */
+        gap: 12px;
         min-height: 0;
+        border: 1px solid #1f2937;
     }
 
     .ai-header {
         display: flex;
         align-items: center;
-        color: #fff;
+        color: #f9fafb;
         font-weight: 600;
         opacity: 0.95;
+        margin-bottom: 4px;
     }
 
     .ai-title {
-        font-size: 1rem;
+        font-size: 1.1rem;
+        color: #00e0c6;
     }
 
     .ai-prompt {
         width: 100%;
         box-sizing: border-box;
-        min-height: 140px;
-        max-height: 200px;
-        padding: 10px 12px;
+        min-height: 120px;
+        max-height: 180px;
+        padding: 12px 16px;
         border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        background: #fff;
-        color: #111;
-        font-size: 1.1rem;
-        line-height: 1.35;
+        border: 1px solid #374151;
+        background: #0f172a;
+        color: #f3f4f6;
+        font-size: 1rem;
+        line-height: 1.5;
         resize: vertical;
         overflow-y: auto;
         white-space: pre-wrap;
         word-break: break-word;
+        transition: border-color 0.2s ease;
+        font-family: inherit;
+    }
+
+    .ai-prompt:focus {
+        outline: none;
+        border-color: #00e0c6;
+        box-shadow: 0 0 0 1px rgba(0, 224, 198, 0.25);
+    }
+
+    .ai-prompt::placeholder {
+        color: #6b7280;
     }
 
     .ai-actions {
         display: grid;
-        grid-template-columns: 1fr 1fr 1fr;
-        gap: 10px;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
         margin-bottom: -4px;
-        /* MINDRE avstånd mot nederkant */
     }
 
     .ai-btn {
-        border: 0;
+        border: none;
         border-radius: 999px;
-        padding: 8px 10px;
-        /* lite tightare knappar */
-        font-weight: 700;
+        padding: 10px 16px;
+        font-weight: 600;
         font-size: 0.9rem;
         cursor: pointer;
-        background: #18e1d3;
-        color: #083a36;
-        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25) inset;
+        background: #00e0c6;
+        color: #042326;
+        box-shadow: 0 0 0 1px rgba(0, 224, 198, 0.25);
+        transition: transform 0.05s ease, box-shadow 0.1s ease, background-color 0.1s ease;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        outline: none;
+    }
+
+    .ai-btn:hover {
+        background: #00c7ae;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(0, 224, 198, 0.35);
     }
 
     .ai-btn:active {
-        transform: translateY(1px);
+        transform: translateY(0);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 1px 0 rgba(0, 0, 0, 0.1) inset;
+    }
+
+    .ai-btn.ai-clear {
+        background: #ef4444;
+        color: #fff;
+        box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25);
+    }
+
+    .ai-btn.ai-clear:hover {
+        background: #dc2626;
+        box-shadow: 0 4px 10px rgba(239, 68, 68, 0.35);
+    }
+
+
+
+    .ai-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none !important;
+    }
+
+    .ai-btn:disabled:hover {
+        background: #00e0c6;
+        box-shadow: 0 0 0 1px rgba(0, 224, 198, 0.25);
     }
 
     .ai-status {
-        min-height: 14px;
-        /* mindre statusrad */
-        margin-top: -2px;
-        font-size: 0.8rem;
-        color: rgba(255, 255, 255, 0.75);
+        min-height: 20px;
+        margin-top: 8px;
+        padding: 6px 12px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-align: center;
+        border-radius: 6px;
+        background: rgba(0, 224, 198, 0.1);
+        color: #00e0c6;
+        border: 1px solid rgba(0, 224, 198, 0.2);
+        transition: all 0.2s ease;
+    }
+
+    .ai-status.status-idle {
+        background: rgba(107, 114, 128, 0.1);
+        color: #6b7280;
+        border-color: rgba(107, 114, 128, 0.2);
+    }
+
+    .ai-status.status-busy {
+        background: rgba(245, 158, 11, 0.1);
+        color: #f59e0b;
+        border-color: rgba(245, 158, 11, 0.2);
+        animation: pulse 2s infinite;
+    }
+
+    .ai-status.status-working {
+        background: rgba(34, 197, 94, 0.1);
+        color: #22c55e;
+        border-color: rgba(34, 197, 94, 0.2);
+    }
+
+    .ai-status.status-error {
+        background: rgba(239, 68, 68, 0.1);
+        color: #ef4444;
+        border-color: rgba(239, 68, 68, 0.2);
+    }
+
+    @keyframes pulse {
+
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.7;
+        }
     }
 
     .ai-card-answer {
@@ -104,17 +213,18 @@
         min-height: 0;
         width: 100%;
         box-sizing: border-box;
-        padding: 12px;
+        padding: 12px 16px;
         border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        background: #fff;
-        color: #111;
-        font-size: 1.1rem;
-        line-height: 1.35;
+        border: 2px solid rgba(24, 225, 211, 0.2);
+        background: #f8fafc;
+        color: #1a2332;
+        font-size: 1rem;
+        line-height: 1.5;
         resize: none;
         overflow-y: auto;
         white-space: pre-wrap;
         word-break: break-word;
+        font-family: inherit;
     }
 </style>
 
@@ -127,9 +237,8 @@
         <textarea class="ai-prompt" placeholder="Enter your question"></textarea>
 
         <div class="ai-actions">
-            <button class="ai-btn ai-ask" type="button">Ask</button>
-            <button class="ai-btn ai-stream" type="button">Stream</button>
-            <button class="ai-btn ai-stop" type="button">Stop</button>
+            <button class="ai-btn ai-stream" type="button">Ask</button>
+            <button class="ai-btn ai-clear" type="button">Clear</button>
         </div>
 
         <div class="ai-status"></div>
