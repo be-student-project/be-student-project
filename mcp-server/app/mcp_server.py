@@ -117,6 +117,10 @@ AGENT_LOG_PATH = os.getenv("AGENT_LOG_PATH", "/logs/agent.log")
 
 AGENT_WARMUP_ENABLED = os.getenv("AGENT_WARMUP_ENABLED", "true").lower() == "true"
 
+# Global state for background initialization
+_db_ready = False
+_warmup_complete = False
+
 if AGENT_LOGGING_ENABLED:
     try:
         log_dir = os.path.dirname(AGENT_LOG_PATH)
@@ -150,20 +154,49 @@ async def lifespan(app: FastAPI):
     and a minimal completion is executed so that the first external prompt can
     be answered without incurring long initialization latency.
     """
-    dbm.ensure_llm_user_with_retry(timeout=180.0, interval=2.0)
+    global _db_ready, _warmup_complete
+
+    # Start background tasks immediately without blocking request handling
     try:
         start_background_recorder()
         log.info("recorder.started")
     except Exception as e:
         log.error("recorder.start_failed error=%s", str(e))
 
+    # Start warmup tasks in background
+    warmup_task = None
     if AGENT_WARMUP_ENABLED:
+        async def _complete_warmup():
+            global _warmup_complete
+            try:
+                await _agent_warmup()
+                _warmup_complete = True
+                log.info("agent.warmup.background_complete")
+            except Exception as e:
+                log.error("agent.warmup.background_error message=%s", str(e), exc_info=True)
+
+        warmup_task = asyncio.create_task(_complete_warmup())
+
+    # Start database initialization in background
+    async def _complete_db_init():
+        global _db_ready
         try:
-            await _agent_warmup()
+            await asyncio.to_thread(dbm.ensure_llm_user_with_retry, 180.0, 2.0)
+            _db_ready = True
+            log.info("database.init.background_complete")
         except Exception as e:
-            log.error("agent.warmup.unhandled_error message=%s", str(e), exc_info=True)
+            log.error("database.init.background_error message=%s", str(e), exc_info=True)
+
+    db_task = asyncio.create_task(_complete_db_init())
+
     yield
+
+    # Cleanup on shutdown
     stop_background_recorder()
+    if warmup_task and not warmup_task.done():
+        warmup_task.cancel()
+    if db_task and not db_task.done():
+        db_task.cancel()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -389,18 +422,18 @@ def metrics() -> PlainTextResponse:
     return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-@app.get("/db/ready")
-def db_ready() -> JSONResponse:
+@app.get("/warmup/status")
+def warmup_status() -> JSONResponse:
     """
-    Database readiness probe for the LLM read-only account.
+    Check the status of background initialization tasks.
+    """
+    global _db_ready, _warmup_complete
 
-    Returns HTTP 503 when the dedicated LLM database user cannot be used
-    successfully, allowing orchestrators to gate traffic on database health.
-    """
-    ok, detail = dbm.ping_llm()
-    if ok:
-        return JSONResponse({"ok": True})
-    return JSONResponse({"ok": False, "detail": detail}, status_code=503)
+    return JSONResponse({
+        "database_ready": _db_ready,
+        "warmup_complete": _warmup_complete,
+        "ready": _db_ready  # Consider ready when DB is ready, warmup is optional
+    })
 
 
 @app.get("/traces")

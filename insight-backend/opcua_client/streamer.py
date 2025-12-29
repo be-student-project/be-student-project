@@ -19,6 +19,8 @@ SUB_INTERVAL_MS = int(float(os.getenv("OPCUA_SUB_INTERVAL", "500")))
 
 OPCUA_MODE = os.getenv("OPCUA_MODE", "auto").lower()
 RESOLVE_BACKOFF_SEC = float(os.getenv("OPCUA_RESOLVE_BACKOFF_SEC", "2.0"))
+MAX_CONNECT_RETRIES = int(os.getenv("OPCUA_MAX_CONNECT_RETRIES", "10"))
+CONNECT_RETRY_BACKOFF_SEC = float(os.getenv("OPCUA_CONNECT_RETRY_BACKOFF_SEC", "5.0"))
 
 ANOMALY_WRITE_BACK = os.getenv("INSIGHT_WRITE_BACK", "on").lower() in ("on", "true", "1")
 
@@ -413,11 +415,30 @@ class Streamer:
             client.uaclient._timeout = 10  # Increase connection timeout to 10 seconds
             sub = None
             handles = None
+            connect_retry_count = 0
             try:
-                logger.info("Connecting to OPC UA: %s", OPCUA_ENDPOINT)
-                await asyncio.to_thread(client.connect)
-                logger.info("Connected to OPC UA.")
-                told_unresolvable = False
+                while connect_retry_count < MAX_CONNECT_RETRIES:
+                    try:
+                        logger.info("Connecting to OPC UA: %s (attempt %d/%d)", 
+                                  OPCUA_ENDPOINT, connect_retry_count + 1, MAX_CONNECT_RETRIES)
+                        await asyncio.to_thread(client.connect)
+                        logger.info("Connected to OPC UA.")
+                        told_unresolvable = False
+                        break  # Connection successful
+                    except (ConnectionRefusedError, OSError) as conn_e:
+                        connect_retry_count += 1
+                        if connect_retry_count >= MAX_CONNECT_RETRIES:
+                            logger.error("Failed to connect to OPC UA after %d attempts: %s", 
+                                       MAX_CONNECT_RETRIES, conn_e)
+                            raise
+                        backoff_time = CONNECT_RETRY_BACKOFF_SEC * (2 ** (connect_retry_count - 1))
+                        logger.warning("OPC UA connection failed (attempt %d/%d): %s. Retrying in %.1f seconds", 
+                                     connect_retry_count, MAX_CONNECT_RETRIES, conn_e, backoff_time)
+                        await asyncio.sleep(backoff_time)
+                    except Exception as e:
+                        # For non-connection errors, don't retry
+                        logger.error("Unexpected error connecting to OPC UA: %s", e)
+                        raise
 
                 handler = _Handler(q)
                 sub = await asyncio.to_thread(

@@ -561,37 +561,46 @@ class OpcuaEpisodeBackend:
         if not self._client:
             raise RuntimeError("Not connected to OPC UA server")
 
+        max_retries = 10
         for name, value in setpoints.items():
             if name not in TAG_GROUP_MAP:
                 logger.warning("Unknown setpoint tag: %s", name)
                 continue
 
             group, vtype = TAG_GROUP_MAP[name]
-            try:
-                node = self._get_node(group, name)
-                # Convert value to appropriate type
-                if vtype == ua.VariantType.Boolean:
-                    typed_value = bool(value > 0.5)  # Treat > 0.5 as True
-                elif vtype in (ua.VariantType.Int16, ua.VariantType.Int32):
-                    typed_value = int(value)
-                else:
-                    typed_value = float(value)
-                node.set_value(ua.Variant(typed_value, vtype))
-                logger.debug("Set %s.%s = %s", group, name, typed_value)
-            except (BrokenPipeError, ConnectionError, OSError) as e:
-                # Connection broken, try to reconnect and retry once
-                logger.warning("Connection broken while writing setpoint %s: %s", name, e)
+            retry_count = 0
+            while retry_count < max_retries:
                 try:
-                    self.disconnect()
-                    self.connect(wait_for_available=False)
-                    # Retry the write
                     node = self._get_node(group, name)
+                    # Convert value to appropriate type
+                    if vtype == ua.VariantType.Boolean:
+                        typed_value = bool(value > 0.5)  # Treat > 0.5 as True
+                    elif vtype in (ua.VariantType.Int16, ua.VariantType.Int32):
+                        typed_value = int(value)
+                    else:
+                        typed_value = float(value)
                     node.set_value(ua.Variant(typed_value, vtype))
-                    logger.debug("Retried and set %s.%s = %s", group, name, typed_value)
-                except Exception as retry_e:
-                    logger.error("Failed to write setpoint %s even after reconnect: %s", name, retry_e)
-            except Exception as e:
-                logger.warning("Failed to write setpoint %s: %s", name, e)
+                    logger.debug("Set %s.%s = %s", group, name, typed_value)
+                    break  # Success, exit retry loop
+                except (BrokenPipeError, ConnectionError, OSError) as e:
+                    retry_count += 1
+                    if retry_count >= max_retries:
+                        logger.error("Failed to write setpoint %s after %d retries: %s", name, max_retries, e)
+                        break
+                    # Exponential backoff: 1s, 2s, 4s
+                    backoff_time = 2 ** (retry_count - 1)
+                    logger.warning("Connection error writing setpoint %s (attempt %d/%d): %s. Retrying in %d seconds", 
+                                 name, retry_count, max_retries, e, backoff_time)
+                    time.sleep(backoff_time)
+                    # Try to reconnect
+                    try:
+                        self.disconnect()
+                        self.connect(wait_for_available=False)
+                    except Exception as reconn_e:
+                        logger.warning("Failed to reconnect: %s", reconn_e)
+                except Exception as e:
+                    logger.warning("Failed to write setpoint %s: %s", name, e)
+                    break  # Don't retry for other types of errors
 
     def _read_telemetry(self) -> Dict[str, float]:
         """Read current telemetry values from the simulator."""
