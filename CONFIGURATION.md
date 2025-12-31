@@ -1,0 +1,51 @@
+# Configuration Reference
+
+This document lists the environment variables used to configure the Insight Stack services. These variables are typically set in `compose.yml`, `sim.env`, or `.env`.
+
+## MCP Server
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MODEL` | `/models/Qwen3-8B-Q4_K_M.gguf` | Path to the GGUF model file within the container. |
+| `PROFILE` | `auto` | Performance profile: `cpu_only`, `gpu_accel`, or `auto`. |
+| `LOG_LEVEL` | `INFO` | Logging verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
+| `MCP_TRACE` | `1` | Enable MCP tool tracing (`1` to enable). |
+| `MCP_TRACES_MAX` | `200` | Maximum number of traces to keep in memory. |
+| `AGENT_LOGGING_ENABLED` | `true` | Enable logging of agent interactions. |
+| `DB_LLM_AUTH_PLUGIN` | `caching_sha2_password` | MySQL authentication plugin for the LLM user. |
+
+## Insight Backend
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `EXPLAIN_PROVIDER` | `mcp` | Provider for explanations (`mcp` is the standard integration). |
+| `MCP_BASE_URL` | `http://mcp:8090` | URL of the MCP server. |
+| `MCP_MODEL` | `/models/Qwen3-8B-Q4_K_M.gguf` | Model path sent in MCP requests (must match MCP Side). |
+| `MODEL_FEATURES` | *(See config.py)* | Comma-separated list of features expected by the LSTM model. |
+| `INSIGHT_ADVISOR_URL` | `http://mcp:8090/advisor/suggest` | Endpoint for the anomaly advisor. |
+| `DB_HOST` | `db` | Database hostname. |
+| `DB_USER` | *(Required)* | Database username (from `.env`). |
+| `DB_PSW` | *(Required)* | Database password (from `.env`). |
+
+## Simulator
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `EQUIP` | `3` | Number of machines to simulate in live mode. |
+| `INTERVAL` | `1.0` | Simulation step interval in seconds. |
+| `HIST_FORCE_REGEN` | `false` | Force regeneration of historical data on startup. |
+| `HIST_STEPS` | `7200` | Number of steps for historical data generation. |
+
+## Database
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MYSQL_ROOT_PASSWORD` | *(Required)* | Root password for MySQL. |
+| `MYSQL_DATABASE` | `insight` | Name of the application database. |
+| `DB_BIND_PORT` | `8082` | Host port to bind MySQL to. |
+
+## Shared
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `LLM_MODEL_PATH` | *(User env)* | Local path to the GGUF model to mount into containers. |
