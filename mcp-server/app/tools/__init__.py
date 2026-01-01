@@ -1,21 +1,32 @@
 """
 Tools package containing discrete MCP tool implementations.
 """
-from __future__ import annotations
-
+"""
+Tool registry initialization.
+"""
 from typing import Dict
-
-from .spec import ToolSpec, validate_args
-from . import explain
-from . import manual
-from . import mcp_tools
+from .spec import ToolSpec
+from . import mcp_tools, explain, manual
 
 TOOLS: Dict[str, ToolSpec] = {}
 
-explain.register(TOOLS, ToolSpec)
-manual.register(TOOLS, ToolSpec)
 
-for t in mcp_tools.get_tools():
-    TOOLS[t.name] = t
+def register_all():
+    for tool in mcp_tools.get_tools():
+        TOOLS[tool.name] = tool
 
-__all__ = ["TOOLS", "ToolSpec", "validate_args"]
+    if hasattr(explain, "register"):
+        explain.register(TOOLS, ToolSpec)
+
+    if hasattr(manual, "register"):
+        manual.register(TOOLS, ToolSpec)
+
+from jsonschema import validate
+
+
+def validate_args(tool: ToolSpec, args: dict):
+    if tool.input_schema:
+        validate(instance=args, schema=tool.input_schema)
+
+
+register_all()

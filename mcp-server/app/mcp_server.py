@@ -1239,7 +1239,11 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
         obj = _extract_json(content)
 
     if not isinstance(obj, dict) or "type" not in obj:
-        raise ValueError("no valid JSON response found")
+        log.warning("agent.response.invalid_json content=%s", content)
+        if content and content.strip():
+            obj = {"type": "answer", "text": content.strip()}
+        else:
+            raise ValueError("Empty or invalid response from model")
 
     response_type = obj.get("type")
 
@@ -1574,8 +1578,12 @@ async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
     except Exception:
         obj = _extract_json(content)
 
-    if not isinstance(obj, dict):
-        raise ValueError("advisor response contains no JSON object")
+    if not isinstance(obj, dict) or "type" not in obj:
+        log.warning("advisor.response.invalid_json content=%s", content)
+        if content and content.strip():
+            obj = {"type": "answer", "text": content.strip()}
+        else:
+            raise ValueError("Empty or invalid response from model")
 
     obj.setdefault("equipment_id", req_model.equipment_id)
     obj.setdefault("anomaly_type", req_model.anomaly_type)
@@ -1745,7 +1753,11 @@ async def agent_solve_stream(req: Request):
                     obj = _extract_json(content)
 
                 if not isinstance(obj, dict) or "type" not in obj:
-                    raise ValueError("no valid JSON response found")
+                    log.warning("agent.response.invalid_json content=%s", content)
+                    if content and content.strip():
+                        obj = {"type": "answer", "text": content.strip()}
+                    else:
+                        raise ValueError("Empty or invalid response from model")
 
                 response_type = obj.get("type")
 
