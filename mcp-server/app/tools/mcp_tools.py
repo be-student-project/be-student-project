@@ -65,7 +65,7 @@ async def _sql_select_query(args: Dict[str, Any]) -> Dict[str, Any]:
         }
     except Exception as e:
         return {
-            "content": [{"type": "text", "text": f"SQL Error: {str(e)}\nHint: Check table schema with get_table_schema."}],
+            "content": [{"type": "text", "text": f"SQL Error: {str(e)}\nHint: Check available tables with list_tables and a specific table schema with get_table_schema."}],
             "isError": True
         }
 

@@ -964,10 +964,10 @@ def _agent_system_text() -> str:
         "Available tools:\n"
         f"{tools_desc}\n\n"
         "MANDATORY SQL WORKFLOW:\n"
-        "1. CALL list_tables to find the table name.\n"
-        "2. CALL get_table_schema with the specific table_name to see actual columns (e.g. 'created_at' vs 'timestamp').\n"
-        "3. CALL select_query ONLY after you have verified the columns exist.\n"
-        "CRITICAL: Do NOT guess column names (like 'timestamp', 'time', 'date'). You must see them in the schema first.\n\n"
+        "1. CALL list_tables to find table names.\n"
+        "2. CALL get_table_schema with the specific table_name to see actual columns.\n"
+        "3. CALL select_query ONLY after you have verified the table and columns exist.\n"
+        "CRITICAL: Do NOT guess table and column names (like 'anomalies', 'timestamp', 'time', 'date'). You must see them in the schema first.\n\n"
         "Respond in JSON format:\n"
         '- Answer mode: {"type":"answer","text":"detailed explanation here"}\n'
         '- Tool mode: {"type":"tool","tool":"tool_name","arguments":{...}}\n\n'
