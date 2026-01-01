@@ -1363,7 +1363,6 @@ def _advisor_response_schema() -> Dict[str, Any]:
             "analysis": {"type": "string"},
             "suggestions": {
                 "type": "array",
-                "minItems": 1,
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
@@ -1593,8 +1592,9 @@ async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
     obj.setdefault("anomaly_type", req_model.anomaly_type)
 
     suggestions = obj.get("suggestions")
-    if not isinstance(suggestions, list) or not suggestions:
-        raise ValueError("advisor response did not include a non-empty 'suggestions' array")
+    if not isinstance(suggestions, list):
+        # We allow empty list now, but it must be a list
+        obj["suggestions"] = []
 
     return obj
 
