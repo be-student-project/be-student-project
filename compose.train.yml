@@ -6,7 +6,7 @@ services:
     container_name: insight_trainer
 
     env_file:
-      - sim.env
+      - .env
 
     environment:
       # Default training parameters, can be overridden by env vars
