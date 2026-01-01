@@ -91,7 +91,7 @@ cpu_only = PerfProfile(
     # Flash attention not useful on CPU
     flash_attn=False,
     rope_freq_scale=1.0,
-    rope_freq_base=10000.0,
+    rope_freq_base=1000000.0,
 
     # OPTIMIZED: Inference params for agent-style interactions
     temp=0.3,        # Lower temp for clearer and more concise answers
@@ -109,7 +109,7 @@ gpu_accel = PerfProfile(
     chat_format=None,
 
     # Larger context window when GPU is available
-    n_ctx=16384,
+    n_ctx=32768,
     n_batch=512,
     n_ubatch=512,
 
@@ -131,7 +131,7 @@ gpu_accel = PerfProfile(
     # Flash attention can improve performance on supported GPUs
     flash_attn=True,
     rope_freq_scale=1.0,
-    rope_freq_base=10000.0,
+    rope_freq_base=1000000.0,
 
     # Same conservative inference params
     temp=0.3,

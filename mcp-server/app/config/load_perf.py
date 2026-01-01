@@ -66,33 +66,31 @@ def _detect_gpu() -> bool:
     """
     Attempt to detect a usable GPU for llama-cpp-python.
 
-    Returns True if:
-    - GPU device files are present and accessible
-    - CUDA runtime is available via llama-cpp-python
-    - nvidia-smi or rocm-smi confirms GPU availability
+    Detection Methods (in order):
+    1. Check `CUDA_VISIBLE_DEVICES` env var (returns False if set to -1).
+    2. Check for NVIDIA device files in `/dev` (container passthrough).
+    3. Check for AMD DRI devices in `/dev/dri`.
+    4. Check `llama_cpp.llama_supports_gpu_offload()` availability.
+    5. Run `nvidia-smi` (if installed).
+    6. Run `rocm-smi` (if installed).
 
-    This approach works inside containers where nvidia-smi may not be installed.
-    Never crashes - logs and returns False on any error.
+    Returns:
+        bool: True if a GPU is detected and accessible, False otherwise.
     """
-    # Check CUDA_VISIBLE_DEVICES for explicit disable
     cuda_devices = os.getenv("CUDA_VISIBLE_DEVICES", "").strip()
     if cuda_devices == "-1":
         log.info("CUDA_VISIBLE_DEVICES=-1, GPU detection explicitly disabled")
         return False
 
-    # Method 1: Check for NVIDIA GPU device files (works in containers with GPU passthrough)
-    # This is the most reliable method for Docker containers
+    # 1. NVIDIA Device Files
     try:
         if os.path.exists("/dev"):
             nvidia_devices = [f for f in os.listdir("/dev") if f.startswith("nvidia")]
             if nvidia_devices:
                 log.info(f"Detected NVIDIA GPU device files: {nvidia_devices}")
-                # Verify we can actually access them (not just that they exist)
                 try:
-                    # Try to open nvidia0 to confirm access
                     if os.path.exists("/dev/nvidia0"):
                         with open("/dev/nvidia0", "rb") as f:
-                            # Just try to open, don't read
                             pass
                         log.info("Confirmed GPU device access")
                         return True
@@ -103,7 +101,7 @@ def _detect_gpu() -> bool:
     except Exception as e:
         log.debug(f"Device file check failed: {e}")
 
-    # Method 2: Check for AMD GPU device files (ROCm)
+    # 2. AMD Device Files
     try:
         if os.path.exists("/dev/dri"):
             dri_devices = [f for f in os.listdir("/dev/dri") if f.startswith("render")]
@@ -113,13 +111,11 @@ def _detect_gpu() -> bool:
     except Exception as e:
         log.debug(f"DRI device check failed: {e}")
 
-    # Method 3: Check if llama-cpp-python was built with GPU support
-    # This only works after llama_cpp is imported, so it may not be available yet
+    # 3. Library Support Check
     try:
         from llama_cpp import llama_cpp
         if hasattr(llama_cpp, 'llama_supports_gpu_offload'):
-            supports_gpu = llama_cpp.llama_supports_gpu_offload()
-            if supports_gpu:
+            if llama_cpp.llama_supports_gpu_offload():
                 log.info("Detected GPU support via llama-cpp-python (CUDA/ROCm backend available)")
                 return True
             else:
@@ -129,7 +125,7 @@ def _detect_gpu() -> bool:
     except (AttributeError, Exception) as e:
         log.debug(f"llama-cpp-python GPU check failed: {e}")
 
-    # Method 4: Try nvidia-smi if available (may not be in minimal containers)
+    # 4. nvidia-smi
     try:
         result = subprocess.run(
             ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
@@ -147,7 +143,7 @@ def _detect_gpu() -> bool:
     except (subprocess.TimeoutExpired, Exception) as e:
         log.debug(f"nvidia-smi check failed: {e}")
 
-    # Method 5: Try rocm-smi for AMD GPUs
+    # 5. rocm-smi
     try:
         result = subprocess.run(
             ["rocm-smi", "--showid"],
@@ -166,6 +162,85 @@ def _detect_gpu() -> bool:
 
     log.info("No suitable GPU detected, using CPU-only profile")
     return False
+
+
+def _detect_vram_mib() -> int:
+    """
+    Attempt to detect available VRAM in MiB using system tools.
+
+    Methods:
+    1. `nvidia-smi` query for `memory.total`.
+    2. `rocm-smi` (placeholder/fallback).
+
+    Returns:
+        int: Detected VRAM in MiB, or 0 if detection failed.
+    """
+    # 1. nvidia-smi
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            vram_lines = result.stdout.strip().split('\n')
+            if vram_lines:
+                vram_mib = int(vram_lines[0])
+                log.info(f"Detected NVIDIA GPU VRAM: {vram_mib} MiB")
+                return vram_mib
+    except Exception as e:
+        log.debug(f"nvidia-smi VRAM check failed: {e}")
+
+    # 2. rocm-smi / Other
+    try:
+        if os.path.exists("/dev/kfd"):
+             # Placeholder for future AMD VRAM logic
+            pass
+    except Exception:
+        pass
+
+    log.debug("Could not detect VRAM size, returning 0")
+    return 0
+
+
+def _calculate_safe_context(vram_mib: int) -> int:
+    """
+    Calculate a safe context window size based on available VRAM.
+
+    Formula:
+      Safe Context = (VRAM - Model Size - Overhead) / Cache Per Token
+
+    Constants (Qwen2.5/3 8B Q4_K_M):
+    - Model Loaded Size: ~6000 MiB
+    - System Overhead: ~1200 MiB
+    - KV Cache (GQA, FP16): ~0.06 MiB/token
+
+    Args:
+        vram_mib (int): Total VRAM in MiB.
+
+    Returns:
+        int: Safe context window size (tokens), capped at 32768 and aligned to 1024.
+    """
+    if vram_mib <= 0:
+        return 32768
+
+    MODEL_SIZE_MIB = 6000
+    SYSTEM_OVERHEAD_MIB = 1200
+    KV_PER_TOKEN_MIB = 0.06
+
+    available_mib = vram_mib - MODEL_SIZE_MIB - SYSTEM_OVERHEAD_MIB
+    if available_mib <= 0:
+        log.warning(f"VRAM ({vram_mib} MiB) might be too low for this model. Proceeding with caution.")
+        return 2048
+
+    safe_tokens = int(available_mib / KV_PER_TOKEN_MIB)
+    final_tokens = min(safe_tokens, 32768)
+    final_tokens = (final_tokens // 1024) * 1024
+    
+    return max(final_tokens, 2048)
+
 
 
 def load_performance_profile() -> PerfProfile:
@@ -249,6 +324,20 @@ def load_performance_profile() -> PerfProfile:
         overrides["n_batch"] = n_batch
     if (n_ubatch := _env_int("LLAMACPP_N_UBATCH")) is not None:
         overrides["n_ubatch"] = n_ubatch
+
+    # Dynamic Context Adjustment (only if not manually overridden)
+    if "n_ctx" not in overrides and profile.profile_name == "gpu_accel":
+        vram = _detect_vram_mib()
+        if vram > 0:
+            safe_ctx = _calculate_safe_context(vram)
+            if profile.n_ctx > safe_ctx:
+                log.warning(
+                    f"Profile n_ctx={profile.n_ctx} exceeds safe limit based on VRAM ({vram} MiB). "
+                    f"Lowering to {safe_ctx} tokens to prevent OOM."
+                )
+                overrides["n_ctx"] = safe_ctx
+            else:
+                log.info(f"VRAM ({vram} MiB) is sufficient for requested context {profile.n_ctx}")
 
     # CPU settings
     if (n_threads := _env_int("LLAMACPP_N_THREADS")) is not None:

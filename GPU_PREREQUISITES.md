@@ -44,6 +44,24 @@ docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
 ```
 Should output your GPU details.
 
+## Hardware Recommendations
+
+### VRAM Requirements for Qwen 8B
+The default configuration uses a context window of **32,768 tokens**.
+*   **16 GB VRAM** (e.g., RTX 4080, A4000) is adequate and recommended.
+    *   The system dynamically detects VRAM and ensures context fits.
+    *   With ~16GB, you can confidently run full 32k context.
+*   **< 12 GB VRAM**: The system will automatically reduce the context window to prevent crashes.
+    *   E.g., with 8GB VRAM, context might be limited to ~8k tokens.
+*   **> 24 GB VRAM**: Capable of extremely large contexts (beyond 32k if configured).
+
+**Calculated Memory Usage:**
+*   Model (Q4_K_M): ~5.8 GB
+*   System Overhead: ~1-2 GB
+*   Context (GQA): ~0.06 MB per token
+*   *Result*: 32k tokens requires ~2 GB additional VRAM (Total ~9-10 GB).
+
+
 ## Running with GPU Support
 
 Once prerequisites are met, enable GPU support in the stack:
