@@ -818,7 +818,7 @@ async def llm_slot(kind: str, queue_is_inf: bool) -> None:
                 _LL_ACTIVE += 1
                 is_active = True
             else:
-                if not queue_is_inf and _LL_WAITING >= 1:
+                if not queue_is_inf and _LL_WAITING >= 3:
                     pos = _LL_WAITING + 1
                     raise LlmBusyError(kind=kind, queue_pos=pos)
 
@@ -958,6 +958,8 @@ def _agent_system_text() -> str:
 
     return (
         "You are an expert in industrial automation, PLCs, SCADA, OPC UA, and Beijer Electronics products.\n\n"
+        "You have 10 iterations/steps available (e.g. tool usage) before processing is cancelled.\n "
+        "Your context window cannot exceed 16348 tokens, stay within this budget for the processing span.\n"
         "RESPONSE MODES:\n"
         "1. ANSWER MODE: Use when explaining concepts, providing information, or the user asks general questions\n"
         "2. TOOL MODE: Use when the user asks for specific data, wants to list/query database information, or needs real-time values\n\n"
