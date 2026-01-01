@@ -226,13 +226,13 @@ def _calculate_safe_context(vram_mib: int) -> int:
     if vram_mib <= 0:
         return 32768
 
-    MODEL_SIZE_MIB = 6000
-    SYSTEM_OVERHEAD_MIB = 1200
+    MODEL_SIZE_MIB = 4800
+    SYSTEM_OVERHEAD_MIB = 1000
     KV_PER_TOKEN_MIB = 0.06
 
     available_mib = vram_mib - MODEL_SIZE_MIB - SYSTEM_OVERHEAD_MIB
     if available_mib <= 0:
-        log.warning(f"VRAM ({vram_mib} MiB) might be too low for this model. Proceeding with caution.")
+        log.warning(f"VRAM ({vram_mib} MiB) is very tight. Model~4800MiB + Sys~1000MiB > Available.")
         return 2048
 
     safe_tokens = int(available_mib / KV_PER_TOKEN_MIB)
