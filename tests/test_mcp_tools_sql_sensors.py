@@ -282,7 +282,7 @@ mock_llama = MagicMock()
 mock_jsonschema = MagicMock()
 
 
-sys.modules['database.database_manager'] = mock_db_manager
+sys.modules['database_manager'] = mock_db_manager
 sys.modules['llama_cpp'] = mock_llama
 sys.modules['jsonschema'] = mock_jsonschema
 

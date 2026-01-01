@@ -6,8 +6,15 @@ import threading
 from datetime import datetime, timezone
 from typing import Dict, Any, List
 from opcua import Client
+from sqlalchemy import inspect
 
-from database.database_manager import add_machine_table, add_machine_table_row
+from database_manager import add_machine_table, add_machine_table_row, ENGINE
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+log = logging.getLogger("recorder")
 
 # Import optimization schema creation to ensure tables exist
 try:
@@ -28,11 +35,6 @@ CONFIG_FILE = os.path.join(os.path.dirname(__file__), "machine_config.json")
 BATCH_SIZE = int(os.getenv("DB_BATCH_SIZE", "10"))
 FLUSH_INTERVAL = float(os.getenv("DB_FLUSH_INTERVAL", "10.0"))
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
-)
-log = logging.getLogger("recorder")
 
 
 class MachineRecorder:
@@ -120,22 +122,14 @@ class MachineRecorder:
                 # Ensure optimization database schema exists (only once per session)
                 if OPTIMIZATION_SCHEMA_AVAILABLE and not self._optimization_schema_initialized:
                     try:
-                        from database.connection import get_db_connection
-                        conn = get_db_connection()
-                        cursor = conn.cursor()
-
-                        # Check if optimization tables already exist
-                        cursor.execute("SHOW TABLES LIKE 'optimizer_states'")
-                        table_exists = cursor.fetchone() is not None
-
-                        if not table_exists:
-                            create_schema(conn)
+                        insp = inspect(ENGINE)
+                        if not insp.has_table("optimizer_states"):
+                            with ENGINE.begin() as conn:
+                                create_schema(conn)
                             log.info("✅ Optimization database schema created")
                         else:
                             log.debug("Optimization database schema already exists")
 
-                        cursor.close()
-                        conn.close()
                         self._optimization_schema_initialized = True
                     except Exception as e:
                         log.error(f"Failed to verify/create optimization schema: {e}")
@@ -187,14 +181,14 @@ class MachineRecorder:
                     time.sleep(max(0.1, POLL_INTERVAL - elapsed))
 
             except Exception as e:
-                log.error(f"Recorder connection error: {e}. Retrying in 5s...")
+                log.error(f"Recorder connection error: {e}. Retrying in 15s...")
 
                 for m in MACHINES:
                     if self.buffers[m]:
                         self._flush_buffer(m)
 
                 if not self._stop_event.is_set():
-                    time.sleep(5)
+                    time.sleep(15)
             finally:
                 try:
                     client.disconnect()

@@ -47,12 +47,9 @@ mysqlclient==2.2.7
 numpy==2.3.4
     # via
     #   -r requirements.in
-    #   pandas
     #   scikit-learn
     #   scipy
 opcua==0.98.13
-    # via -r requirements.in
-pandas==2.3.3
     # via -r requirements.in
 prometheus-client==0.23.1
     # via -r requirements.in
@@ -67,11 +64,9 @@ pydantic-core==2.41.4
 python-dateutil==2.9.0.post0
     # via
     #   opcua
-    #   pandas
 pytz==2025.2
     # via
     #   opcua
-    #   pandas
 scikit-learn==1.7.2
     # via
     #   -c insight-backend/constraints.txt
@@ -102,8 +97,8 @@ typing-extensions==4.15.0
 typing-inspection==0.4.2
     # via pydantic
 tzdata==2025.2
-    # via pandas
 uvicorn==0.38.0
     # via -r requirements.in
 websockets==15.0.1
     # via -r requirements.in
+sqlalchemy==2.0.44

@@ -7,7 +7,7 @@ Build & Up
 # Full stack: runtime + mcp + db + insight
 docker compose -f compose.yml up -d --build
 
-# GPU version of insight (if applicable)
+# GPU version of compose (if applicable (CUDA))
 docker compose -f compose.yml -f compose.gpu.yml up -d --build
 
 # Simulator only (OPC UA server)
@@ -89,29 +89,14 @@ PY
 # From db container (root CLI)
 docker compose -f compose.yml exec db sh -lc 'mysql -uroot -proot -e "SELECT 1"'
 
-Training (inside insight)
-docker compose -f compose.yml run --rm insight \
-  python -m training.train --epochs 8 --seq-len 60 --samples 20000 --quantile 0.995
-
 Updated training command
-docker compose -f compose.yml run --rm --no-deps insight \
-  python -m training.train \
-    --csv data/hist_with_anomalies.csv \
-    --machines 1 2 3 \
-    --epochs 8 \
-    --seq-len 60 \
-    --quantile 0.995
-
 docker compose -f compose.yml run --rm --no-deps insight \
   python -m training.train \
     --csv data/hist_with_anoms.csv \
     --machines 1 2 3 \
     --epochs 8 \
     --seq-len 60 \
-    --hidden 32 \
-    --latent 8 \
-    --layers 1 \
-    --quantile 0.98
+    --quantile 0.985
 
 Evaluation (inside insight)
 docker compose -f compose.yml run --rm --no-deps insight \
@@ -140,4 +125,4 @@ curl -s http://localhost:8090/agent/solve \
 # Stream, two-step example
 curl -N http://localhost:8090/agent/solve/stream \
   -H 'Content-Type: application/json' \
-  -d '{"prompt":"What columns exist? Then select the last 3 readings for sensor 2.","max_steps":2}'
+  -d '{"prompt":"What tables exist? Then select the last 3 readings for Machine2.","max_steps":10}'

@@ -21,6 +21,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       AGENT_LOGGING_ENABLED: ${AGENT_LOGGING_ENABLED:-true}
       AGENT_LOG_PATH: ${AGENT_LOG_PATH:-/logs/agent.log}
+      INSIGHT_ADVISOR_SCORE_MARGIN: "1.05" # same as insight
 
     volumes:
       - ./mcp-server/app:/app
@@ -94,9 +95,12 @@ services:
 
       INSIGHT_ADVISOR_K: "4"
       INSIGHT_ADVISOR_L: "8"
-      ADVISOR_SCORE_MARGIN: "0.05"
+      INSIGHT_ADVISOR_SCORE_MARGIN: "1.05"
       INSIGHT_ADVISOR_TIMEOUT_SEC: "600"
       ADVISOR_COOLDOWN_SEC: "120"
+
+      OPTIMIZATION_INTERVAL_SEC: "120.0"
+      OPTIMIZATION_COOLDOWN_SEC: "240.0"
 
       INSIGHT_ADVISOR_URL: "http://mcp:8090/advisor/suggest"
 

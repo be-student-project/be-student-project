@@ -10,12 +10,10 @@ Run with:
     python -m optimization.database_schema --create
 """
 
-import os
 import logging
-from typing import Optional
+from sqlalchemy import text
 
-# Import database connection
-from database.connection import get_db_connection
+from database.connection import get_engine
 
 logger = logging.getLogger("insight.optimization.schema")
 
@@ -25,7 +23,7 @@ SCHEMA_VERSION = 1
 def get_schema_sql() -> str:
     """
     Complete database schema for optimization storage.
-    
+
     Tables:
     - optimizer_states: Pickled optimizer state with metadata
     - optimization_episodes: Episode results with full metrics
@@ -368,104 +366,74 @@ ON DUPLICATE KEY UPDATE version = 1, applied_at = NOW();
 def create_schema(conn):
     """
     Execute schema creation SQL.
-    
+
     Args:
         conn: Database connection object
     """
     schema = get_schema_sql()
-    
-    cursor = conn.cursor()
-    
-    # Split SQL into logical sections
-    sections = {
-        'tables': [],
-        'views': [],
-        'procedures': []
-    }
-    
-    # Remove DELIMITER statements
+
+    sections = {'tables': [], 'views': [], 'procedures': []}
     schema = schema.replace('DELIMITER //', '').replace('DELIMITER ;', '')
-    
-    # Split into statements
+
     current_type = 'tables'
     current_stmt = []
-    
+
     for line in schema.split('\n'):
         stripped = line.strip()
-        
-        # Skip empty lines and comments at statement boundaries
         if not stripped or stripped.startswith('--'):
-            if current_stmt:
-                current_stmt.append(line)
+            if current_stmt: current_stmt.append(line)
             continue
-        
-        # Detect statement type
-        if 'CREATE TABLE' in stripped or 'CREATE TABLE IF NOT EXISTS' in stripped:
-            current_type = 'tables'
-        elif 'CREATE VIEW' in stripped or 'CREATE OR REPLACE VIEW' in stripped:
+
+        if 'CREATE TABLE' in stripped:
             if current_stmt:
-                stmt = '\n'.join(current_stmt).strip()
-                if stmt:
-                    sections[current_type].append(stmt)
+                stmt = '\n'.join(current_stmt).replace('//', '').strip()
+                if stmt: sections[current_type].append(stmt)
+            current_stmt = []
+            current_type = 'tables'
+        elif 'CREATE VIEW' in stripped:
+            if current_stmt: sections[current_type].append('\n'.join(current_stmt).strip())
             current_stmt = []
             current_type = 'views'
         elif 'CREATE PROCEDURE' in stripped:
-            if current_stmt:
-                stmt = '\n'.join(current_stmt).strip()
-                if stmt:
-                    sections[current_type].append(stmt)
+            if current_stmt: sections[current_type].append('\n'.join(current_stmt).strip())
             current_stmt = []
             current_type = 'procedures'
-        
+
         current_stmt.append(line)
-        
-        # Detect end of procedure (// marker)
-        if stripped == '//':
-            stmt = '\n'.join(current_stmt).strip()
-            # Remove any trailing // markers
-            stmt = stmt.replace('//', '').strip()
+
+        statement_ended = False
+        if current_type == 'procedures':
+            if stripped.endswith('//'):
+                statement_ended = True
+        else:
+            if stripped.endswith(';') or stripped == '//':
+                statement_ended = True
+
+        if statement_ended:
+            stmt = '\n'.join(current_stmt).replace('//', '').strip()
             if stmt:
                 sections[current_type].append(stmt)
             current_stmt = []
-        # Detect end of regular statement (semicolon)
-        elif stripped.endswith(';') and current_type != 'procedures':
-            stmt = '\n'.join(current_stmt).strip()
-            if stmt and 'CREATE' in stmt:
-                sections[current_type].append(stmt)
-            current_stmt = []
-    
-    # Add final statement if exists
+
     if current_stmt:
-        stmt = '\n'.join(current_stmt).strip()
-        if stmt:
-            sections[current_type].append(stmt)
-    
-    # Execute in order: tables -> views -> procedures
-    total = sum(len(stmts) for stmts in sections.values())
-    count = 0
-    
+        stmt = '\n'.join(current_stmt).replace('//', '').strip()
+        if stmt: sections[current_type].append(stmt)
+
     for section_name in ['tables', 'views', 'procedures']:
         for stmt in sections[section_name]:
-            count += 1
-            # Get first line for logging
-            first_line = stmt.split('\n')[0][:80]
-            logger.info(f"Executing {section_name} statement {count}/{total}: {first_line}...")
-            
+            if not stmt:
+                continue
             try:
-                cursor.execute(stmt)
-                conn.commit()
+                conn.execute(text(stmt))
+                logger.info(f"Executed {section_name} statement.")
             except Exception as e:
-                logger.error(f"Failed to execute {section_name} statement {count}: {e}")
-                logger.debug(f"Statement was: {stmt[:200]}...")
-    
-    cursor.close()
-    logger.info("✅ Schema created successfully")
+                logger.error(f"Failed to execute statement in {section_name}: {e}")
 
 
 def drop_schema(conn):
     """Drop all optimization tables (DANGEROUS!)."""
-    cursor = conn.cursor()
-    
+    conn.execute(text("SET FOREIGN_KEY_CHECKS=0"))
+
     tables = [
         'optimization_metrics',
         'optimization_suggestions',
@@ -473,65 +441,45 @@ def drop_schema(conn):
         'optimizer_states',
         'optimization_config',
     ]
-    
-    cursor.execute("SET FOREIGN_KEY_CHECKS=0")
-    
+
     for table in tables:
         logger.warning(f"Dropping table {table}")
-        cursor.execute(f"DROP TABLE IF EXISTS {table}")
-    
-    cursor.execute("DROP VIEW IF EXISTS v_recent_episodes")
-    cursor.execute("DROP VIEW IF EXISTS v_suggestion_summary")
-    cursor.execute("DROP VIEW IF EXISTS v_optimizer_progress")
-    
-    cursor.execute("DROP PROCEDURE IF EXISTS sp_get_best_episodes")
-    cursor.execute("DROP PROCEDURE IF EXISTS sp_accept_suggestion")
-    cursor.execute("DROP PROCEDURE IF EXISTS sp_optimization_report")
-    
-    cursor.execute("SET FOREIGN_KEY_CHECKS=1")
-    
-    conn.commit()
-    cursor.close()
-    
+        conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+
+    conn.execute(text("DROP VIEW IF EXISTS v_recent_episodes"))
+    conn.execute(text("DROP VIEW IF EXISTS v_suggestion_summary"))
+    conn.execute(text("DROP VIEW IF EXISTS v_optimizer_progress"))
+
+    conn.execute(text("DROP PROCEDURE IF EXISTS sp_get_best_episodes"))
+    conn.execute(text("DROP PROCEDURE IF EXISTS sp_accept_suggestion"))
+    conn.execute(text("DROP PROCEDURE IF EXISTS sp_optimization_report"))
+
+    conn.execute(text("SET FOREIGN_KEY_CHECKS=1"))
     logger.info("✅ Schema dropped")
 
 
 def main():
     """CLI for schema management."""
     import argparse
-    
-    parser = argparse.ArgumentParser(description="Optimization database schema manager")
-    parser.add_argument("--create", action="store_true", help="Create schema")
-    parser.add_argument("--drop", action="store_true", help="Drop schema (DANGEROUS)")
-    parser.add_argument("--export", action="store_true", help="Export schema SQL to file")
-    parser.add_argument("--output", default="schema.sql", help="Output file for export")
-    
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--create", action="store_true")
+    parser.add_argument("--drop", action="store_true")
+
     args = parser.parse_args()
-    
     logging.basicConfig(level=logging.INFO)
-    
-    if args.export:
-        schema = get_schema_sql()
-        with open(args.output, 'w') as f:
-            f.write(schema)
-        logger.info(f"✅ Schema exported to {args.output}")
-        return
-    
+
     if args.create:
-        conn = get_db_connection()
-        create_schema(conn)
-        conn.close()
+        with get_engine().begin() as conn:
+            create_schema(conn)
         logger.info("✅ Schema created successfully!")
-    
+
     if args.drop:
-        confirm = input("⚠️  This will DELETE all optimization data. Type 'DELETE' to confirm: ")
+        confirm = input("Type 'DELETE' to confirm: ")
         if confirm == "DELETE":
-            conn = get_db_connection()
-            drop_schema(conn)
-            conn.close()
+            with get_engine().begin() as conn:
+                drop_schema(conn)
         else:
             logger.info("Cancelled")
-
 
 if __name__ == "__main__":
     main()

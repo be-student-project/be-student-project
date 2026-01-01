@@ -16,63 +16,97 @@ def _sql_imports():
     """
     Import SQL helpers lazily to avoid hard dependencies in file mode.
     """
-    from database.database_manager import (
-        get_database_schema_tables,
+    from database_manager import (
+        get_database_tables,
+        get_table_schema,
         llm_select_query,
     )
-    return get_database_schema_tables, llm_select_query
+    return get_database_tables, get_table_schema, llm_select_query
 
-async def _sql_get_database_schema_tables(_: Dict[str, Any]) -> Dict[str, Any]:
+async def _sql_list_tables(_: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Retrieve database schema columns for all tables.
-
-    Converts the flat list of dicts into a grouped list of dicts with table name and columns.
+    Retrieve a list of all table names in the database.
     """
-    get_database_schema_tables, _ = _sql_imports()
-    flat_schema = asyncio.to_thread(get_database_schema_tables()) or []
+    get_database_tables, _, _ = _sql_imports()
 
-    tables_map = {}
-    for item in flat_schema:
-        t_name = item.get("table", "unknown")
-        if t_name not in tables_map:
-            tables_map[t_name] = {
-                "table_name": t_name,
-                "columns": []
-            }
+    tables = await asyncio.to_thread(get_database_tables) or []
 
-        tables_map[t_name]["columns"].append({
-            "column_name": item.get("column"),
-            "data_type": item.get("type")
-        })
-
-    grouped_schema = list(tables_map.values())
     return {
-        "content": [{"type": "text", "text": f"Retrieved schema for {len(grouped_schema)} table columns"}],
-        "structuredContent": {"table_columns": grouped_schema},
+        "content": [{"type": "text", "text": f"Found {len(tables)} tables."}],
+        "structuredContent": {"tables": tables},
+    }
+
+async def _sql_get_table_schema(args: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Retrieve column definitions for a specific table.
+    """
+    _, get_table_schema, _ = _sql_imports()
+    table_name = args.get("table_name", "")
+
+    columns = await asyncio.to_thread(get_table_schema, table_name) or []
+
+    return {
+        "content": [{"type": "text", "text": f"Retrieved schema for table '{table_name}' ({len(columns)} columns)."}],
+        "structuredContent": {"columns": columns},
     }
 
 async def _sql_select_query(args: Dict[str, Any]) -> Dict[str, Any]:
     """
     Execute a read-only SELECT query and return rows.
     """
-    _, llm_select_query = _sql_imports()
+    _, _, llm_select_query = _sql_imports()
     query = args.get("query") or ""
-    query_result = await asyncio.to_thread(llm_select_query, query)
-    return {
-        "content": [{"type": "text", "text": f"Query executed successfully, returned {len(query_result)} rows"}],
-        "structuredContent": {"query_result": query_result},
-    }
+
+    try:
+        query_result = await asyncio.to_thread(llm_select_query, query)
+        return {
+            "content": [{"type": "text", "text": f"Query executed successfully, returned {len(query_result)} rows"}],
+            "structuredContent": {"query_result": query_result},
+        }
+    except Exception as e:
+        return {
+            "content": [{"type": "text", "text": f"SQL Error: {str(e)}\nHint: Check table schema with get_table_schema."}],
+            "isError": True
+        }
 
 
 def _schemas() -> Dict[str, Dict[str, Any]]:
     """
     Return input/output JSON Schemas used by all tools.
     """
-    schema_tables_in = {"type": "object", "properties": {}, "additionalProperties": False}
-    schema_tables_out = {
+    list_tables_in = {
         "type": "object",
-        "properties": {"table_columns": {"type": "array", "items": {"type": "object"}}},
-        "required": ["table_columns"],
+        "properties": {},
+        "additionalProperties": False
+    }
+    list_tables_out = {
+        "type": "object",
+        "properties": {"tables": {"type": "array", "items": {"type": "string"}}},
+        "required": ["tables"],
+        "additionalProperties": False,
+    }
+
+    get_table_schema_in = {
+        "type": "object",
+        "properties": {"table_name": {"type": "string"}},
+        "required": ["table_name"],
+        "additionalProperties": False,
+    }
+    get_table_schema_out = {
+        "type": "object",
+        "properties": {
+            "columns": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "column": {"type": "string"},
+                        "type": {"type": "string"}
+                    }
+                }
+            }
+        },
+        "required": ["columns"],
         "additionalProperties": False,
     }
 
@@ -90,8 +124,10 @@ def _schemas() -> Dict[str, Dict[str, Any]]:
     }
 
     return {
-        "schema_tables_in": schema_tables_in,
-        "schema_tables_out": schema_tables_out,
+        "list_tables_in": list_tables_in,
+        "list_tables_out": list_tables_out,
+        "get_table_schema_in": get_table_schema_in,
+        "get_table_schema_out": get_table_schema_out,
         "select_query_in": select_query_in,
         "select_query_out": select_query_out,
     }
@@ -104,17 +140,25 @@ def get_tools() -> list[ToolSpec]:
     s = _schemas()
     return [
         ToolSpec(
-            name="get_database_schema_tables",
-            title="Get Database Schema Tables",
-            description="Return database schema including tables and columns for read-only queries.",
-            input_schema=s["schema_tables_in"],
-            output_schema=s["schema_tables_out"],
-            handler=_sql_get_database_schema_tables,
+            name="list_tables",
+            title="List Tables",
+            description="List all tables in the database.",
+            input_schema=s["list_tables_in"],
+            output_schema=s["list_tables_out"],
+            handler=_sql_list_tables,
+        ),
+        ToolSpec(
+            name="get_table_schema",
+            title="Get Table Schema",
+            description="Get the column definitions for a specific table. REQUIRED before selecting.",
+            input_schema=s["get_table_schema_in"],
+            output_schema=s["get_table_schema_out"],
+            handler=_sql_get_table_schema,
         ),
         ToolSpec(
             name="select_query",
             title="Select Query",
-            description="Execute a read-only SELECT query and return rows.",
+            description="Execute a read-only SELECT query. WARNING: Call get_table_schema FIRST to check columns.",
             input_schema=s["select_query_in"],
             output_schema=s["select_query_out"],
             handler=_sql_select_query,

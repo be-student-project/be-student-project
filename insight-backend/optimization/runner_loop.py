@@ -61,12 +61,12 @@ logger = logging.getLogger("insight.optimization.runner_loop")
 
 # Environment configuration
 OPTIMIZATION_ENABLED = os.getenv("OPTIMIZATION_ENABLED", "on").lower() in ("on", "true", "1")
-OPTIMIZATION_INTERVAL_SEC = float(os.getenv("OPTIMIZATION_INTERVAL_SEC", "60.0"))
+OPTIMIZATION_INTERVAL_SEC = float(os.getenv("OPTIMIZATION_INTERVAL_SEC", "300.0"))
 OPTIMIZATION_EPISODE_DURATION_SEC = float(os.getenv("OPTIMIZATION_EPISODE_DURATION_SEC", "30.0"))
 OPTIMIZATION_WARMUP_SEC = float(os.getenv("OPTIMIZATION_WARMUP_SEC", "5.0"))
 OPTIMIZATION_MODE = os.getenv("OPTIMIZATION_MODE", "bayesian")  # bayesian, explore, exploit, balanced
 OPTIMIZATION_WRITE_SUGGESTIONS = os.getenv("OPTIMIZATION_WRITE_SUGGESTIONS", "on").lower() in ("on", "true", "1")
-OPTIMIZATION_COOLDOWN_SEC = float(os.getenv("OPTIMIZATION_COOLDOWN_SEC", "120.0"))
+OPTIMIZATION_COOLDOWN_SEC = float(os.getenv("OPTIMIZATION_COOLDOWN_SEC", "600.0"))
 OPTIMIZATION_STATE_PATH = os.getenv("OPTIMIZATION_STATE_PATH", "/tmp/bayesian_optimizer_state.pkl")
 
 

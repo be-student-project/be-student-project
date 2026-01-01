@@ -12,7 +12,9 @@ from urllib.parse import urlparse
 
 from opcua import Client, ua, Node
 
-from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX, OPCUA_EQUIPMENT
+from config import (OPCUA_ENDPOINT, OPCUA_NS_INDEX, OPCUA_EQUIPMENT, guess_anomaly_type, get_dominant_feature,
+                    format_anomaly_description, calculate_anomaly_severity, ANOMALY_TRIGGER_CONSEC,
+                    ANOMALY_CLEAR_CONSEC, ANOMALY_SCORE_MARGIN)
 
 
 logger = logging.getLogger("insight.advisor")
@@ -42,12 +44,6 @@ class EquipmentState:
     consec_normal: int = 0
     last_trigger_ts: float = 0.0
     last_score: float = 0.0
-
-
-from .severity import calculate_anomaly_severity
-
-# NOTE: The implementation was moved to `insight-backend/explanation/severity.py` to
-# centralize the calculation. Import the canonical function above.
 
 
 def _host_resolves(host: str, port: int) -> bool:
@@ -110,9 +106,9 @@ class AnomalyAdvisor:
         client without connecting. The actual connection and node discovery
         are performed in start().
         """
-        self.trigger_consec: int = int(os.getenv("INSIGHT_ADVISOR_K", "4"))
-        self.clear_consec: int = int(os.getenv("INSIGHT_ADVISOR_L", "6"))
-        self.score_margin: float = float(os.getenv("INSIGHT_ADVISOR_MARGIN", "1.05"))
+        self.trigger_consec: int = ANOMALY_TRIGGER_CONSEC
+        self.clear_consec: int = ANOMALY_CLEAR_CONSEC
+        self.score_margin: float = ANOMALY_SCORE_MARGIN
         self.cooldown_sec: float = float(os.getenv("INSIGHT_ADVISOR_COOLDOWN_SEC", "60.0"))
         self._timeout_sec: Optional[float] = self._parse_timeout(
             os.getenv("INSIGHT_ADVISOR_TIMEOUT_SEC", "300")
@@ -141,14 +137,6 @@ class AnomalyAdvisor:
             "ChuckSpeedMMs": 120,
         }
         self.available_tags: List[str] = sorted(self._tag_registry.keys())
-
-        self._scenario_feature_map: Dict[str, List[str]] = {
-            "lane_drift_suspected": ["DiffBetwLanes", "Web1", "Web2", "AxisInfeedNip"],
-            "registration_issue_suspected": ["MissingRegMarks"],
-            "sensor_stuck_suspected": ["Web1", "Web2"],
-            "ion_fault_suspected": ["IonizationStatus"],
-            "winder_slip_suspected": ["OnRollPosMMs", "ChuckSpeedMMs"],
-        }
 
         self._advisor_url: str = (
             os.getenv("INSIGHT_ADVISOR_URL")
@@ -498,7 +486,7 @@ class AnomalyAdvisor:
         state.last_trigger_ts = now
 
         try:
-            anomaly_type = self._guess_anomaly_type(ev.get("per_feature") or {})
+            anomaly_type = guess_anomaly_type(ev.get("per_feature") or {})
             await self._write_equipment_anomaly(equipment_id, anomaly_type, ev)
             await self._handle_suggestion(equipment_id, anomaly_type, ev)
         except Exception:
@@ -507,46 +495,16 @@ class AnomalyAdvisor:
                 equipment_id,
             )
 
-    def _guess_anomaly_type(self, per_feature: Dict[str, float]) -> str:
-        """
-        Infer a coarse anomaly type label from per-feature reconstruction
-        error values.
-        """
-        if not per_feature:
-            return "data_anomaly"
-
-        best_label = "data_anomaly"
-        best_score = -1.0
-
-        for label, keys in self._scenario_feature_map.items():
-            total = sum(float(per_feature.get(k, 0.0)) for k in keys)
-            if total > best_score:
-                best_score = total
-                best_label = label
-
-        return best_label
-
-    def _dominant_feature(self, per_feature: Dict[str, float]) -> str:
-        """
-        Select the feature with the largest reconstruction error as a single
-        "affected tag" indicator for the Anomalies node.
-        """
-        if not per_feature:
-            return ""
-        return max(per_feature.items(), key=lambda kv: float(kv[1]))[0]
-
     def _severity_str_to_int(self, severity: str) -> int:
         """
         Map advisor severity strings into the existing Anomalies.Severity integer.
         """
         s = (severity or "").strip().lower()
-        if s in ("none", ""):
-            return 0
         if s == "low":
             return 1
         if s == "moderate":
             return 2
-        if s in ("high"):
+        if s in "high":
             return 3
         return 0
 
@@ -633,17 +591,9 @@ class AnomalyAdvisor:
         score = float(ev.get("score", 0.0))
         threshold = float(ev.get("threshold", 0.0))
 
-        if threshold > 0.0:
-            ratio = score / threshold
-        else:
-            ratio = 1.0
-
         severity = calculate_anomaly_severity(score, threshold)
 
-        description = (
-            f"Model detected {anomaly_type.replace('_', ' ')} "
-            f"(score={score:.3f}, threshold={threshold:.3f}, ratio={ratio:.2f})."
-        )
+        description = format_anomaly_description(anomaly_type, score, threshold)
 
         async with self._opc_lock:
             nodes = self._equipment_nodes.get(equipment_id, {})
@@ -656,7 +606,7 @@ class AnomalyAdvisor:
                 anomaly_nodes["active"].set_value(ua.Variant(True, ua.VariantType.Boolean))
                 anomaly_nodes["type"].set_value(ua.Variant(anomaly_type, ua.VariantType.String))
                 anomaly_nodes["affected_tag"].set_value(
-                    ua.Variant(self._dominant_feature(ev.get("per_feature") or {}), ua.VariantType.String)
+                    ua.Variant(get_dominant_feature(ev.get("per_feature") or {}), ua.VariantType.String)
                 )
                 anomaly_nodes["severity"].set_value(ua.Variant(severity, ua.VariantType.Int16))
                 anomaly_nodes["description"].set_value(ua.Variant(description, ua.VariantType.String))

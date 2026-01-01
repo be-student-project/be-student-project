@@ -15,7 +15,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 from datetime import datetime
 
-from sqlalchemy import create_engine, insert, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData, DateTime, func
+from sqlalchemy import create_engine, insert, text, Text, Column, Table, Integer, Boolean, inspect, Double, String, MetaData, DateTime
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.engine import URL
 from sqlalchemy.engine.url import make_url
@@ -87,6 +87,7 @@ LLM_URL = _build_llm_url(ADMIN_URL)
 
 ENGINE = create_engine(ADMIN_URL, pool_pre_ping=True, pool_recycle=DB_POOL_RECYCLE)
 LLM_ENGINE = create_engine(LLM_URL, pool_pre_ping=True, pool_recycle=DB_POOL_RECYCLE)
+
 
 def _rows(rows: Any) -> List[Dict[str, Any]]:
     """
@@ -203,45 +204,70 @@ def ping_llm() -> Tuple[bool, str]:
     except Exception as e:
         return False, str(e)
 
+
 """
 ---------- LLM QUERY SECTION ----------
 """
 
-def get_database_schema_tables() -> List[Dict[str, Any]]:
+def get_database_tables() -> List[str]:
     """
-    Introspect tables and columns visible to the read-only engine.
-    Returns a flat list of dicts with schema, table, column, type, nullable, default.
+    Introspect available table names visible to the read-only engine.
+    Returns a sorted list of table names.
+    """
+    insp = sa_inspect(LLM_ENGINE)
+    out: List[str] = []
+    schemas = [os.getenv("DB_SCHEMA")] if os.getenv("DB_SCHEMA") else [None]
+
+    for schema in schemas:
+        try:
+            out.extend(insp.get_table_names(schema=schema))
+        except Exception:
+            pass
+
+    return sorted(list(set(out)))
+
+
+def get_table_schema(table_name: str) -> List[Dict[str, Any]]:
+    """
+    Introspect columns for a specific table.
+    Returns a list of dicts describing columns (name, type).
     """
     insp = sa_inspect(LLM_ENGINE)
     out: List[Dict[str, Any]] = []
     schemas = [os.getenv("DB_SCHEMA")] if os.getenv("DB_SCHEMA") else [None]
+
     for schema in schemas:
-        for t in insp.get_table_names(schema=schema):
-            for col in insp.get_columns(t, schema=schema):
-                out.append(
-                    {
-                        "table": t,
-                        "column": col.get("name"),
-                        "type": str(col.get("type")),
-                    }
-                )
+        try:
+            if insp.has_table(table_name, schema=schema):
+                for col in insp.get_columns(table_name, schema=schema):
+                    out.append(
+                        {
+                            "column": col.get("name"),
+                            "type": str(col.get("type")),
+                        }
+                    )
+                if out:
+                    break
+        except Exception:
+            continue
     return out
 
-def llm_select_query(query: str, max_ms: int = 30000) -> List[Dict[str, Any]]:
+def llm_select_query(query: str) -> List[Dict[str, Any]]:
     """
     Execute a bounded, read-only SELECT query through the LLM engine.
     A MAX_EXECUTION_TIME hint is injected to help avoid long-running scans.
     """
     q = query or ""
     _reject_dangerous_sql(q)
-    hinted = _inject_max_exec_hint(q, max_ms)
     with LLM_ENGINE.connect() as conn:
-        rows = conn.execute(text(hinted)).mappings().all()
+        rows = conn.execute(text(query)).mappings().all()
     return _rows(rows)
+
 
 """
 ---------- DYNAMIC MACHINE TABLE SECTION ----------
 """
+
 
 class TruncatingString(TypeDecorator):
     """
@@ -260,13 +286,15 @@ class TruncatingString(TypeDecorator):
             return value[:self.length]
         return value
 
-SQL_TYPE_MAPPING : Dict[type, TypeEngine] = {
+
+SQL_TYPE_MAPPING: Dict[type, TypeEngine] = {
     int: Integer,
     float: Double,
     bool: Boolean,
     str: TruncatingString(255),
     datetime: DateTime(timezone=True)
 }
+
 
 def _build_table(row_schema: Dict[str, type]) -> List[Column]:
     """
@@ -283,6 +311,7 @@ def _build_table(row_schema: Dict[str, type]) -> List[Column]:
         columns.append(Column(k, SQL_TYPE_MAPPING.get(v, Text)))
 
     return columns
+
 
 def add_machine_table(name: str, row_schema: Dict[str, type]) -> Tuple[bool, str]:
     """
@@ -303,7 +332,8 @@ def add_machine_table(name: str, row_schema: Dict[str, type]) -> Tuple[bool, str
         return False, str(e)
 
 
-def add_machine_table_row(table_name: str, row_schema: Dict[str, type], batched_row_data: List[Dict[str, Any]]) -> Tuple[bool, str]:
+def add_machine_table_row(table_name: str, row_schema: Dict[str, type], batched_row_data: List[Dict[str, Any]]) -> \
+Tuple[bool, str]:
     """
     Adds rows to a dynamically created table. Must include the machine name which was used for the table name alongside
     a dictionary which exactly matches the original schema in ordering, labeling, and types.

@@ -9,11 +9,11 @@ based on episode results and anomaly patterns.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import os
 from dataclasses import dataclass, field, asdict
 from typing import Any, Dict, List, Optional
+from config import calculate_anomaly_severity
 
 import httpx
 
@@ -31,27 +31,6 @@ from .adaptive_suggestions import (
 ) 
 
 logger = logging.getLogger("insight.optimization.suggestions")
-
-# Use canonical severity calculation from explanation package when available,
-# otherwise fall back to a local implementation to keep tests and non-container
-# imports working.
-try:
-    from insight_backend.explanation.severity import calculate_anomaly_severity
-except Exception:
-    def calculate_anomaly_severity(score: float, threshold: float) -> int:
-        """
-        Fallback implementation (identical behavior to the canonical function).
-        """
-        if threshold <= 0:
-            return 1  # Default to low if invalid threshold
-        ratio = score / threshold
-        if ratio < 1.05:
-            return 1
-        elif ratio < 1.5:
-            return 2
-        else:
-            return 3
-
 
 
 async def _fetch_optimization_suggestion_from_llm(
@@ -88,7 +67,7 @@ async def _fetch_optimization_suggestion_from_llm(
     # Retry logic for transient connection failures
     max_retries = 3
     retry_delay = 1.0
-    
+
     for attempt in range(max_retries):
         try:
             timeout = httpx.Timeout(connect=5.0, read=60.0, write=15.0, pool=30.0)
@@ -96,11 +75,14 @@ async def _fetch_optimization_suggestion_from_llm(
                 resp = await client.post(advisor_url, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
-                break  # Success
-        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+                break
+        except httpx.HTTPStatusError as e:
+            logger.warning("LLM advisor HTTP error %s: %s", e.response.status_code, e.response.text)
+            return None
+        except httpx.RequestError as e:
             if attempt < max_retries - 1:
                 logger.debug(
-                    "LLM connection attempt %d/%d failed: %s. Retrying in %.1fs...",
+                    "LLM connection attempt %d/%d failed: %r. Retrying in %.1fs...",
                     attempt + 1, max_retries, e, retry_delay
                 )
                 await asyncio.sleep(retry_delay)
@@ -108,10 +90,13 @@ async def _fetch_optimization_suggestion_from_llm(
                 continue
             else:
                 logger.warning(
-                    "LLM connection failed after %d attempts: %s",
+                    "LLM connection failed after %d attempts: %r",
                     max_retries, e
                 )
                 return None
+        except Exception as e:
+            logger.error("Unexpected error during LLM request: %r", e)
+            return None
     else:
         # All retries exhausted without success
         return None

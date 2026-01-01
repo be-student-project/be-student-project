@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel, Field
 from prometheus_client import Counter, Gauge, Histogram, CONTENT_TYPE_LATEST, generate_latest
+from sqlalchemy import text
 
 from config import FEATURES, EXPLAIN_PROVIDER
 from inference.engine import AnomalyEngine
@@ -22,6 +23,9 @@ from explanation.advisor import AnomalyAdvisor, calculate_anomaly_severity
 from optimization.runner_loop import OptimizationRunner
 from anomalies import store as anomaly_store
 from api import anomalies as anomalies_api
+
+from database.connection import get_engine, check_connection
+from optimization.database_schema import create_schema as create_optimization_schema
 
 logger = logging.getLogger("insight.api")
 
@@ -52,14 +56,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     anomaly_store.init_schema()
 
-    # print("=== LIFESPAN: Starting advisor... ===", flush=True)
+    try:
+        logger.info("Initializing optimization database schema...")
+        with get_engine().begin() as conn:
+            create_optimization_schema(conn)
+        logger.info("Optimization database schema initialized successfully")
+    except Exception as exc:
+        logger.exception("Failed to initialize optimization schema: %s", exc)
+
     logger.info("Starting advisor...")
     try:
         await ADVISOR.start()
-        # print("=== LIFESPAN: Advisor.start() returned successfully ===", flush=True)
         logger.info("Advisor started successfully")
     except Exception as exc:
-        # print(f"=== LIFESPAN: Advisor.start() raised exception: {exc} ===", flush=True)
         logger.exception("Advisor failed to start; continuing without write-back: %s", exc)
 
     logger.info("Starting optimization runner...")
@@ -97,7 +106,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Insight Backend",
-    version="0.2.2",
+    version="0.2.3",
     description="Live anomaly streaming (SSE/WS) + LLM explanations (MCP)",
     lifespan=lifespan,
 )
@@ -109,7 +118,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
-
 
 app.include_router(anomalies_api.router)
 
@@ -152,12 +160,6 @@ class ExplainStreamRequest(ExplainRequest):
     Identical to ExplainRequest, used by the streaming endpoint.
     """
     pass
-
-
-_sse_subscribers: set[asyncio.Queue[str]] = set()
-_ws_subscribers: set[WebSocket] = set()
-_heartbeat_interval = 15.0
-
 
 async def _broadcast_event(ev: dict) -> None:
     """
@@ -205,21 +207,17 @@ def status() -> Dict[str, object]:
 async def optimization_capabilities() -> Dict[str, object]:
     """
     Discover and return optimizable parameters from OPC UA server.
-    
-    Returns writable parameters with metadata including data types,
-    current values, and inferred safety limits. Results are cached
-    for 5 minutes to avoid repeated OPC UA browsing.
     """
     from optimization.backend import OpcuaEpisodeBackend
     from optimization.capabilities import get_cache
     from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX
-    
+
     cache = get_cache()
-    
+
     # Try to return cached data first
     cached_capabilities = cache.get_capabilities()
     cached_limits = cache.get_safety_limits()
-    
+
     if cached_capabilities is not None and cached_limits is not None:
         return {
             "success": True,
@@ -229,7 +227,7 @@ async def optimization_capabilities() -> Dict[str, object]:
             "safety_limits": cached_limits,
             "timestamp": time.time()
         }
-    
+
     # Cache miss or expired - perform discovery
     try:
         backend = OpcuaEpisodeBackend(
@@ -237,12 +235,12 @@ async def optimization_capabilities() -> Dict[str, object]:
             endpoint=OPCUA_ENDPOINT,
             ns_index=OPCUA_NS_INDEX
         )
-        
+
         # Connect and discover
         backend.connect(wait_for_available=False)
-        
+
         discovered_params = backend.discover_writable_parameters()
-        
+
         if not discovered_params:
             logger.warning("No writable parameters discovered")
             return {
@@ -253,22 +251,20 @@ async def optimization_capabilities() -> Dict[str, object]:
                 "safety_limits": {},
                 "timestamp": time.time()
             }
-        
+
         # Infer safety limits
         safety_limits = backend.infer_safety_limits_from_discovered(discovered_params)
-        
+
         # Build tag group map for compatibility
         tag_group_map = {
             name: (meta["group"], meta["data_type"])
             for name, meta in discovered_params.items()
         }
-        
+
         # Update cache
         cache.update(discovered_params, safety_limits, tag_group_map)
-        
-        # Disconnect
         backend.disconnect()
-        
+
         return {
             "success": True,
             "cached": False,
@@ -277,7 +273,7 @@ async def optimization_capabilities() -> Dict[str, object]:
             "safety_limits": safety_limits,
             "timestamp": time.time()
         }
-        
+
     except Exception as e:
         logger.exception("Failed to discover optimization capabilities")
         return {
@@ -302,41 +298,35 @@ def optimization_status() -> Dict[str, object]:
 async def optimization_setpoint(request: Request) -> Dict[str, object]:
     """
     Set a parameter value via OPC UA.
-    
-    Expects JSON: {"equipment_id": str, "parameter": str, "value": float}
     """
     try:
         data = await request.json()
         equipment_id = data.get("equipment_id", "Machine1")
         parameter = data.get("parameter")
         value = data.get("value")
-        
+
         if not parameter or value is None:
             return {"success": False, "error": "Missing parameter or value"}
-        
-        # Use the optimizer's backend to set the value
+
         from optimization.backend import OpcuaEpisodeBackend
         from config import OPCUA_ENDPOINT, OPCUA_NS_INDEX
-        
+
         backend = OpcuaEpisodeBackend(
             equipment_id=equipment_id,
             endpoint=OPCUA_ENDPOINT,
             ns_index=OPCUA_NS_INDEX
         )
-        
+
         backend.connect(wait_for_available=False)
-        
-        # Set the parameter value
         success = backend.set_parameter_value(parameter, float(value))
-        
         backend.disconnect()
-        
+
         if success:
             logger.info(f"Set {parameter} = {value} for {equipment_id}")
             return {"success": True, "parameter": parameter, "value": value}
         else:
             return {"success": False, "error": f"Failed to set {parameter}"}
-            
+
     except Exception as e:
         logger.exception("Failed to set setpoint")
         return {"success": False, "error": str(e)}
@@ -346,10 +336,8 @@ async def optimization_setpoint(request: Request) -> Dict[str, object]:
 async def optimization_tags() -> Dict[str, object]:
     """
     Read OPC UA Optimizer tags from the optimization runner's cached nodes.
-    Returns suggestion data from Machine1/Optimizer folder.
     """
     try:
-        # Get cached node references from optimizer runner
         if not OPTIMIZER._ready or "Machine1" not in OPTIMIZER._advisor_nodes:
             return {
                 "available": False,
@@ -363,10 +351,9 @@ async def optimization_tags() -> Dict[str, object]:
                 "bestReward": 0.0,
                 "timestamp": time.time()
             }
-        
+
         nodes = OPTIMIZER._advisor_nodes["Machine1"]
-        
-        # Read values from cached node references with connection error handling
+
         def read_values():
             try:
                 return {
@@ -382,15 +369,13 @@ async def optimization_tags() -> Dict[str, object]:
                     "timestamp": time.time()
                 }
             except (BrokenPipeError, ConnectionError, OSError) as e:
-                # Connection lost - log and raise to outer handler
                 logger.warning(f"OPC UA connection lost while reading tags: {e}")
                 raise
-        
+
         data = await asyncio.to_thread(read_values)
         return data
-    
+
     except (BrokenPipeError, ConnectionError, OSError):
-        # Return graceful response when connection is lost (optimizer will reconnect)
         logger.warning("OPC UA connection temporarily unavailable, returning default response")
         return {
             "available": False,
@@ -424,53 +409,47 @@ async def optimization_tags() -> Dict[str, object]:
 async def optimization_test_all(request: Request) -> Dict[str, object]:
     """
     Test endpoint: Injects fake optimization suggestions for a specific parameter.
-    Used for testing the optimization widget display.
-    
-    Expects JSON body: {"target_param": "ChuckSpeedRPM"}
     """
     import random
-    
-    # All 7 parameters with their IDs and typical value ranges (matching TAG_REGISTRY)
+
+    # Parameter definitions matching TAG_REGISTRY
     PARAMETERS = {
         "ChuckSpeedRPM": {"id": 110, "base": 110, "range": 20},
-        "DualMode": {"id": 70, "base": 1, "range": 1},  # Boolean-like
+        "DualMode": {"id": 70, "base": 1, "range": 1},
         "LayOn": {"id": 80, "base": 50, "range": 20},
         "TapeLength": {"id": 20, "base": 1000, "range": 200},
         "WaitOffset": {"id": 10, "base": 100, "range": 30},
         "OnRollPosition": {"id": 90, "base": 500, "range": 100},
         "PrepareTape": {"id": 60, "base": 2, "range": 1},
     }
-    
-    # Get target parameter from request body
+
     try:
         body = await request.json()
         target_param = body.get("target_param")
     except:
         target_param = None
-    
-    # Must specify a parameter
+
     if not target_param or target_param not in PARAMETERS:
         return {
             "success": False,
             "message": f"Invalid or missing target_param. Must be one of: {list(PARAMETERS.keys())}",
             "data": None
         }
-    
+
     param_name = target_param
     param_info = PARAMETERS[param_name]
-    
-    # Generate random but realistic test data
+
     base_value = param_info["base"]
     value_range = param_info["range"]
     suggested_change = random.randint(-value_range, value_range)
-    
+
     confidence = round(random.uniform(0.60, 0.90), 2)
     severities = ["low", "medium", "high"]
     severity = random.choice(severities)
-    
+
     change_pct = abs(suggested_change / base_value * 100) if base_value != 0 else 0
     direction = "Increase" if suggested_change > 0 else "Decrease"
-    
+
     test_suggestion = {
         "available": True,
         "targetTag": param_name,
@@ -483,14 +462,13 @@ async def optimization_test_all(request: Request) -> Dict[str, object]:
         "bestReward": round(random.uniform(-20.0, -5.0), 3),
         "timestamp": time.time()
     }
-    
+
     try:
         from opcua import ua
-        
-        # Write test data to OPC UA optimizer tags if connected
+
         if OPTIMIZER._ready and "Machine1" in OPTIMIZER._advisor_nodes:
             nodes = OPTIMIZER._advisor_nodes["Machine1"]
-            
+
             def write_test_data():
                 nodes["available"].set_value(ua.Variant(True, ua.VariantType.Boolean))
                 nodes["target_tag"].set_value(ua.Variant(param_name, ua.VariantType.String))
@@ -501,11 +479,10 @@ async def optimization_test_all(request: Request) -> Dict[str, object]:
                 nodes["severity"].set_value(ua.Variant(severity, ua.VariantType.String))
                 nodes["episode_count"].set_value(ua.Variant(999, ua.VariantType.Int32))
                 nodes["best_reward"].set_value(ua.Variant(test_suggestion["bestReward"], ua.VariantType.Float))
-            
+
             await asyncio.to_thread(write_test_data)
-            
-            logger.info(f"[TEST] Injected {param_name} test suggestion: {suggested_change:+d} ({severity}) [ID: {param_info['id']}]")
-            
+            logger.info(f"[TEST] Injected {param_name} test suggestion: {suggested_change:+d} ({severity})")
+
             return {
                 "success": True,
                 "message": f"Test suggestion for {param_name} written to OPC UA",
@@ -518,7 +495,7 @@ async def optimization_test_all(request: Request) -> Dict[str, object]:
                 "message": f"Test suggestion for {param_name} generated (OPC UA not connected)",
                 "data": test_suggestion
             }
-            
+
     except Exception as e:
         logger.error(f"[TEST] Error writing test suggestion: {e}")
         return {
@@ -531,61 +508,36 @@ async def optimization_test_all(request: Request) -> Dict[str, object]:
 @app.post("/optimization/accept")
 async def optimization_accept() -> Dict[str, object]:
     """
-    Accept an optimization suggestion by writing AcceptCommand=true to OPC UA.
-    The simulator will then apply the suggested value to the target tag.
+    Accept an optimization suggestion via OPC UA.
     """
     try:
         from opcua import ua
-        
-        # Get cached node references from optimizer runner
+
         if not OPTIMIZER._ready or "Machine1" not in OPTIMIZER._advisor_nodes:
-            return {
-                "success": False,
-                "message": "Optimizer not ready",
-                "timestamp": time.time()
-            }
-        
+            return {"success": False, "message": "Optimizer not ready", "timestamp": time.time()}
+
         nodes = OPTIMIZER._advisor_nodes["Machine1"]
         accept_node = nodes["accept"]
-        
-        # Write true to AcceptCommand
-        def write_accept():
-            accept_node.set_value(ua.Variant(True, ua.VariantType.Boolean))
-        
-        await asyncio.to_thread(write_accept)
-        
+
+        await asyncio.to_thread(lambda: accept_node.set_value(ua.Variant(True, ua.VariantType.Boolean)))
+
         logger.info("Optimization suggestion accepted via OPC UA")
-        return {
-            "success": True,
-            "message": "Suggestion accepted",
-            "timestamp": time.time()
-        }
-            
+        return {"success": True, "message": "Suggestion accepted", "timestamp": time.time()}
+
     except Exception as e:
         logger.exception("Failed to accept optimization suggestion")
-        return {
-            "success": False,
-            "message": f"Error accepting suggestion: {str(e)}",
-            "timestamp": time.time()
-        }
+        return {"success": False, "message": f"Error accepting suggestion: {str(e)}", "timestamp": time.time()}
 
 
 @app.get("/metrics")
 def metrics() -> Response:
-    """
-    Prometheus metrics exposition endpoint.
-    """
-    return Response(
-        content=generate_latest(),
-        media_type=CONTENT_TYPE_LATEST,
-    )
+    """Prometheus metrics exposition."""
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.post("/detect", response_model=DetectResponse)
 def detect(req: DetectRequest) -> DetectResponse:
-    """
-    Score a batch of samples for anomalies.
-    """
+    """Score a batch of samples."""
     assert req.features == ENGINE.features, "Feature order mismatch"
     result = ENGINE.score_batch(req.samples)
     return DetectResponse(
@@ -601,49 +553,30 @@ def detect(req: DetectRequest) -> DetectResponse:
 @app.post("/explain")
 async def explain_endpoint(req: ExplainRequest) -> Dict[str, object]:
     """
-    Generate a non-streaming explanation via MCP. The endpoint always
-    returns HTTP 200 with either a message or an error field.
+    Generate a non-streaming explanation via MCP.
     """
     t0 = time.perf_counter()
     try:
         if EXPLAIN_PROVIDER != "mcp":
             msg = "EXPLAIN_PROVIDER must be 'mcp' for explanations"
             EXPLAIN_COUNTER.labels(EXPLAIN_PROVIDER, "error").inc()
-            return {
-                "equipment_id": req.equipment_id,
-                "message": msg,
-                "error": "misconfigured_provider",
-            }
+            return {"equipment_id": req.equipment_id, "message": msg, "error": "misconfigured_provider"}
 
-        # Calculate severity if not provided
         severity = req.severity
         if severity is None:
             model_severity = calculate_anomaly_severity(req.score, req.threshold)
-            # Map model severity (1-3) to explain tool severity strings
             severity_map = {1: "low", 2: "medium", 3: "high"}
             severity = severity_map.get(model_severity, "medium")
 
         txt = await generate_explanation_async(
-            req.equipment_id,
-            req.per_feature,
-            req.score,
-            req.threshold,
-            req.recent,
-            severity,
+            req.equipment_id, req.per_feature, req.score, req.threshold, req.recent, severity
         )
         EXPLAIN_COUNTER.labels("mcp", "ok").inc()
-        return {
-            "equipment_id": req.equipment_id,
-            "message": txt,
-        }
+        return {"equipment_id": req.equipment_id, "message": txt}
     except Exception as e:
         logger.exception("Explain failed")
         EXPLAIN_COUNTER.labels("mcp", "error").inc()
-        return {
-            "equipment_id": req.equipment_id,
-            "message": "explain failed",
-            "error": str(e),
-        }
+        return {"equipment_id": req.equipment_id, "message": "explain failed", "error": str(e)}
     finally:
         EXPLAIN_LATENCY.observe(time.perf_counter() - t0)
 
@@ -651,8 +584,7 @@ async def explain_endpoint(req: ExplainRequest) -> Dict[str, object]:
 @app.get("/stream/sse")
 async def stream_sse() -> StreamingResponse:
     """
-    Server-Sent Events stream of anomaly notifications with periodic
-    heartbeats for connected clients.
+    Server-Sent Events stream.
     """
     q: asyncio.Queue[str] = asyncio.Queue(maxsize=100)
     _sse_subscribers.add(q)
@@ -681,19 +613,15 @@ async def stream_sse() -> StreamingResponse:
             if hb_task:
                 hb_task.cancel()
 
-    headers = {
-        "Cache-Control": "no-cache, no-transform",
-        "Connection": "keep-alive",
-        "X-Accel-Buffering": "no",
-        "Content-Type": "text/event-stream",
-    }
+    headers = {"Cache-Control": "no-cache, no-transform", "Connection": "keep-alive",
+               "X-Accel-Buffering": "no", "Content-Type": "text/event-stream"}
     return StreamingResponse(event_gen(), headers=headers)
 
 
 @app.websocket("/stream/ws")
 async def stream_ws(ws: WebSocket) -> None:
     """
-    WebSocket stream for anomaly notifications.
+    WebSocket stream.
     """
     await ws.accept()
     _ws_subscribers.add(ws)
@@ -712,14 +640,10 @@ async def stream_ws(ws: WebSocket) -> None:
 @app.post("/explain/stream")
 async def explain_stream(req: ExplainStreamRequest) -> StreamingResponse:
     """
-    SSE relay for explanations. For MCP, streams the underlying LLM tokens.
+    SSE relay for explanations.
     """
-    headers = {
-        "Cache-Control": "no-cache, no-transform",
-        "Connection": "keep-alive",
-        "X-Accel-Buffering": "no",
-        "Content-Type": "text/event-stream",
-    }
+    headers = {"Cache-Control": "no-cache, no-transform", "Connection": "keep-alive",
+               "X-Accel-Buffering": "no", "Content-Type": "text/event-stream"}
 
     if EXPLAIN_PROVIDER != "mcp":
         async def _oneshot_err() -> AsyncIterator[bytes]:
@@ -730,11 +654,7 @@ async def explain_stream(req: ExplainStreamRequest) -> StreamingResponse:
 
     async def _relay() -> AsyncIterator[bytes]:
         async for chunk in stream_explanation_sse(
-            req.equipment_id,
-            req.per_feature,
-            req.score,
-            req.threshold,
-            req.recent,
+                req.equipment_id, req.per_feature, req.score, req.threshold, req.recent
         ):
             if chunk:
                 yield chunk
@@ -750,8 +670,6 @@ async def explain_stream(req: ExplainStreamRequest) -> StreamingResponse:
 def get_pending_suggestions_endpoint(equipment_id: str = "Machine1", limit: int = 10):
     """
     Get pending optimization suggestions from database.
-    
-    Returns suggestions that operators haven't accepted/rejected yet.
     """
     try:
         from optimization.database_integration import get_pending_suggestions
@@ -766,10 +684,6 @@ def get_pending_suggestions_endpoint(equipment_id: str = "Machine1", limit: int 
 def accept_suggestion_endpoint(suggestion_id: int, comment: Optional[str] = None):
     """
     Mark a suggestion as accepted by operator.
-    
-    Args:
-        suggestion_id: Database ID of suggestion
-        comment: Optional operator comment
     """
     try:
         from optimization.database_integration import accept_suggestion
@@ -784,27 +698,19 @@ def accept_suggestion_endpoint(suggestion_id: int, comment: Optional[str] = None
 def reject_suggestion_endpoint(suggestion_id: int, comment: Optional[str] = None):
     """
     Mark a suggestion as rejected by operator.
-    
-    Args:
-        suggestion_id: Database ID of suggestion
-        comment: Optional operator comment explaining why rejected
     """
     try:
-        from database.connection import get_db_connection
-        query = '''
-            UPDATE optimization_suggestions
-            SET status = 'rejected',
-                operator_comment = %s,
-                rejected_at = NOW()
-            WHERE id = %s
-        '''
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute(query, (comment, suggestion_id))
-        conn.commit()
-        cursor.close()
-        conn.close()
-        
+        query = text('''
+                     UPDATE optimization_suggestions
+                     SET status           = 'rejected',
+                         operator_comment = :comment,
+                         rejected_at      = NOW()
+                     WHERE id = :id
+                     ''')
+
+        with get_engine().begin() as conn:
+            conn.execute(query, {"comment": comment, "id": suggestion_id})
+
         return {"success": True, "suggestion_id": suggestion_id, "status": "rejected"}
     except Exception as e:
         logger.error(f"Failed to reject suggestion {suggestion_id}: {e}")
@@ -815,38 +721,30 @@ def reject_suggestion_endpoint(suggestion_id: int, comment: Optional[str] = None
 def get_recent_episodes(equipment_id: str = "Machine1", limit: int = 20):
     """
     Get recent optimization episodes from database.
-    
-    Returns episode history with rewards, metrics, and setpoints.
     """
     try:
-        from database.connection import get_db_connection
-        query = '''
-            SELECT 
-                episode_number,
-                reward,
-                throughput_per_min,
-                avg_anomaly_score,
-                setpoints,
-                completed_at
-            FROM optimization_episodes
-            WHERE equipment_id = %s
-            ORDER BY episode_number DESC
-            LIMIT %s
-        '''
-        conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute(query, (equipment_id, limit))
-        episodes = cursor.fetchall()
-        cursor.close()
-        conn.close()
-        
-        # Convert datetime to string
+        query = text('''
+                     SELECT episode_number,
+                            reward,
+                            throughput_per_min,
+                            avg_anomaly_score,
+                            setpoints,
+                            completed_at
+                     FROM optimization_episodes
+                     WHERE equipment_id = :equipment_id
+                     ORDER BY episode_number DESC LIMIT :limit
+                     ''')
+
+        with get_engine().connect() as conn:
+            result = conn.execute(query, {"equipment_id": equipment_id, "limit": limit})
+            episodes = [dict(row) for row in result.mappings().all()]
+
         for ep in episodes:
             if 'completed_at' in ep and ep['completed_at']:
                 ep['completed_at'] = ep['completed_at'].isoformat()
             if 'setpoints' in ep and isinstance(ep['setpoints'], str):
                 ep['setpoints'] = json.loads(ep['setpoints'])
-        
+
         return {"episodes": episodes, "count": len(episodes)}
     except Exception as e:
         logger.error(f"Failed to fetch recent episodes: {e}")
@@ -857,45 +755,38 @@ def get_recent_episodes(equipment_id: str = "Machine1", limit: int = 20):
 def get_optimization_statistics(equipment_id: str = "Machine1", days_back: int = 7):
     """
     Get optimization performance statistics.
-    
-    Returns aggregated metrics like average reward, total episodes, best config, etc.
     """
     try:
-        from database.connection import get_db_connection
-        query = '''
-            SELECT 
-                COUNT(*) as total_episodes,
-                AVG(reward) as avg_reward,
-                MAX(reward) as best_reward,
-                MIN(reward) as worst_reward,
-                AVG(throughput_per_min) as avg_throughput,
-                AVG(avg_anomaly_score) as avg_anomaly
-            FROM optimization_episodes
-            WHERE equipment_id = %s
-              AND completed_at >= DATE_SUB(NOW(), INTERVAL %s DAY)
-        '''
-        conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute(query, (equipment_id, days_back))
-        stats = cursor.fetchone()
-        
-        # Get best configuration
-        query_best = '''
-            SELECT setpoints, reward, throughput_per_min, avg_anomaly_score
-            FROM optimization_episodes
-            WHERE equipment_id = %s
-            ORDER BY reward DESC
-            LIMIT 1
-        '''
-        cursor.execute(query_best, (equipment_id,))
-        best_config = cursor.fetchone()
-        
+        query = text('''
+                     SELECT COUNT(*)                as total_episodes,
+                            AVG(reward)             as avg_reward,
+                            MAX(reward)             as best_reward,
+                            MIN(reward)             as worst_reward,
+                            AVG(throughput_per_min) as avg_throughput,
+                            AVG(avg_anomaly_score)  as avg_anomaly
+                     FROM optimization_episodes
+                     WHERE equipment_id = :equipment_id
+                       AND completed_at >= DATE_SUB(NOW(), INTERVAL :days_back DAY)
+                     ''')
+
+        query_best = text('''
+                          SELECT setpoints, reward, throughput_per_min, avg_anomaly_score
+                          FROM optimization_episodes
+                          WHERE equipment_id = :equipment_id
+                          ORDER BY reward DESC LIMIT 1
+                          ''')
+
+        with get_engine().connect() as conn:
+            stats_row = conn.execute(query,
+                                     {"equipment_id": equipment_id, "days_back": days_back}).mappings().fetchone()
+            stats = dict(stats_row) if stats_row else {}
+
+            best_row = conn.execute(query_best, {"equipment_id": equipment_id}).mappings().fetchone()
+            best_config = dict(best_row) if best_row else None
+
         if best_config and 'setpoints' in best_config and isinstance(best_config['setpoints'], str):
             best_config['setpoints'] = json.loads(best_config['setpoints'])
-        
-        cursor.close()
-        conn.close()
-        
+
         return {
             "statistics": stats,
             "best_configuration": best_config,
@@ -910,8 +801,7 @@ def get_optimization_statistics(equipment_id: str = "Machine1", days_back: int =
 def test_database_connection():
     """Test database connection."""
     try:
-        from database.connection import test_connection
-        success = test_connection()
+        success = check_connection()
         return {"connected": success, "message": "✅ Database connection working!" if success else "❌ Connection failed"}
     except Exception as e:
         return {"connected": False, "error": str(e)}
@@ -931,21 +821,17 @@ def _b64json_decode(s: str) -> dict:
 
 @app.get("/explain/stream/get")
 async def explain_stream_get(
-    equipment_id: str,
-    score: float,
-    threshold: float,
-    pf: str,
-    rv: str | None = None,
+        equipment_id: str,
+        score: float,
+        threshold: float,
+        pf: str,
+        rv: str | None = None,
 ) -> StreamingResponse:
     """
     GET variant for SSE explanation relay using base64-encoded payload parts.
     """
-    headers = {
-        "Cache-Control": "no-cache, no-transform",
-        "Connection": "keep-alive",
-        "X-Accel-Buffering": "no",
-        "Content-Type": "text/event-stream",
-    }
+    headers = {"Cache-Control": "no-cache, no-transform", "Connection": "keep-alive",
+               "X-Accel-Buffering": "no", "Content-Type": "text/event-stream"}
     per_feature = _b64json_decode(pf)
     recent = _b64json_decode(rv) if rv else None
 
@@ -958,11 +844,7 @@ async def explain_stream_get(
 
     async def _relay() -> AsyncIterator[bytes]:
         async for chunk in stream_explanation_sse(
-            equipment_id,
-            per_feature,
-            score,
-            threshold,
-            recent,
+                equipment_id, per_feature, score, threshold, recent
         ):
             if chunk:
                 yield chunk

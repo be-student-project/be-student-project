@@ -49,7 +49,7 @@ from jsonschema import ValidationError
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel
 
-import database.database_manager as dbm
+import database_manager as dbm
 from tools import TOOLS, validate_args
 from config.load_perf import load_performance_profile
 
@@ -63,18 +63,19 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 # implementation if import fails (this keeps mcp_server resilient in dev
 # and test environments where insight-backend package may not be importable).
 try:
-    from insight_backend.explanation.severity import calculate_anomaly_severity  # type: ignore
+    from insight_backend.config import calculate_anomaly_severity  # type: ignore
 except Exception:
     def calculate_anomaly_severity(score: float, threshold: float) -> int:
         """
-        Fallback implementation (identical behavior to the canonical function).
+        Fallback implementation (has to have identical behavior to the canonical function).
         """
+        ANOMALY_SCORE_MARGIN = float(os.getenv("INSIGHT_ADVISOR_SCORE_MARGIN", "1.05"))
         if threshold <= 0:
             return 1
         ratio = score / threshold
-        if ratio < 1.05:
+        if ratio < ANOMALY_SCORE_MARGIN:
             return 1
-        elif ratio < 1.5:
+        elif ratio < ANOMALY_SCORE_MARGIN + .45:
             return 2
         else:
             return 3
@@ -156,14 +157,12 @@ async def lifespan(app: FastAPI):
     """
     global _db_ready, _warmup_complete
 
-    # Start background tasks immediately without blocking request handling
     try:
         start_background_recorder()
         log.info("recorder.started")
     except Exception as e:
         log.error("recorder.start_failed error=%s", str(e))
 
-    # Start warmup tasks in background
     warmup_task = None
     if AGENT_WARMUP_ENABLED:
         async def _complete_warmup():
@@ -177,7 +176,6 @@ async def lifespan(app: FastAPI):
 
         warmup_task = asyncio.create_task(_complete_warmup())
 
-    # Start database initialization in background
     async def _complete_db_init():
         global _db_ready
         try:
@@ -191,7 +189,6 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # Cleanup on shutdown
     stop_background_recorder()
     if warmup_task and not warmup_task.done():
         warmup_task.cancel()
@@ -952,10 +949,6 @@ def _tools_manifest_for_prompt() -> List[Dict[str, Any]]:
 def _agent_system_text() -> str:
     """
     Build system instructions for the industrial assistant agent.
-
-    The instructions define answer and tool modes, provide examples for tool
-    selection, and describe how to format responses as JSON objects that either
-    call tools or return direct answers.
     """
     tools_list = []
     for t in TOOLS.values():
@@ -970,29 +963,23 @@ def _agent_system_text() -> str:
         "2. TOOL MODE: Use when the user asks for specific data, wants to list/query database information, or needs real-time values\n\n"
         "Available tools:\n"
         f"{tools_desc}\n\n"
-        "TOOL SELECTION RULES:\n"
-        "- To list ALL sensors: use list_sensors (no arguments)\n"
-        "- To get details of ONE sensor: use get_sensor with sensor_id\n"
-        "- To get readings from ONE sensor: use get_sensor_readings with sensor_id\n"
-        "- To discover database structure: use get_database_schema_tables\n"
-        "- To run custom queries: use select_query with SQL\n"
-        "- To explain concepts: use answer mode, NOT tools\n\n"
+        "MANDATORY SQL WORKFLOW:\n"
+        "1. CALL list_tables to find the table name.\n"
+        "2. CALL get_table_schema with the specific table_name to see actual columns (e.g. 'created_at' vs 'timestamp').\n"
+        "3. CALL select_query ONLY after you have verified the columns exist.\n"
+        "CRITICAL: Do NOT guess column names (like 'timestamp', 'time', 'date'). You must see them in the schema first.\n\n"
         "Respond in JSON format:\n"
         '- Answer mode: {"type":"answer","text":"detailed explanation here"}\n'
         '- Tool mode: {"type":"tool","tool":"tool_name","arguments":{...}}\n\n'
         "EXAMPLES:\n"
         'Q: How does OPC UA work?\n'
         'A: {"type":"answer","text":"OPC UA (Open Platform Communications Unified Architecture) is an industrial communication protocol..."}\n\n'
-        'Q: What sensors can you find?\n'
-        'A: {"type":"tool","tool":"list_sensors","arguments":{}}\n\n'
-        'Q: Show me sensor 1 readings\n'
-        'A: {"type":"tool","tool":"get_sensor_readings","arguments":{"sensor_id":1}}\n\n'
         'Q: What tables are in the database?\n'
-        'A: {"type":"tool","tool":"get_database_schema_tables","arguments":{}}\n\n'
+        'A: {"type":"tool","tool":"list_tables","arguments":{}}\n\n'
+        'Q: What columns are in the sensors table?\n'
+        'A: {"type":"tool","tool":"get_table_schema","arguments":{"table_name":"sensors"}}\n\n'
         'Q: What can you do?\n'
         'A: {"type":"answer","text":"I can explain industrial automation concepts, list and query sensor data, analyze readings, check database schema, and run custom SQL queries for analysis."}\n\n'
-        'Q: List all sensors\n'
-        'A: {"type":"tool","tool":"list_sensors","arguments":{}}\n\n'
         'Q: What is a PLC?\n'
         'A: {"type":"answer","text":"A PLC (Programmable Logic Controller) is an industrial computer used for automation..."}\n\n'
         "IMPORTANT: When users ask to find, list, or discover items, use the appropriate listing tool.\n"
@@ -1037,81 +1024,34 @@ def _format_tool_result_as_text(
 
     structured = result.get("structuredContent", {})
 
-    if tool_name == "list_sensors" and "sensors" in structured:
-        sensors = structured["sensors"]
-        if not sensors:
-            return "I searched the database and found no sensors in the system."
-
-        lines = [f"Here are all the sensors I found in the system ({len(sensors)} total):"]
-        lines.append("")
-        for sensor in sensors:
-            sid = sensor.get("sensor_id", "?")
-            name = sensor.get("sensor_name", "Unknown")
-            loc = sensor.get("location", "N/A")
-            typ = sensor.get("sensor_type", "N/A")
-            lines.append(f"  • Sensor {sid}: {name}")
-            lines.append(f"    Type: {typ} | Location: {loc}")
-        return "\n".join(lines)
-
-    if tool_name == "get_sensor_readings" and "readings" in structured:
-        readings = structured["readings"]
-        sensor_id = args.get("sensor_id", "?")
-
-        if not readings:
-            return (
-                f"I found no readings for sensor {sensor_id}. "
-                f"The sensor may not have recorded any data yet."
-            )
-
-        start = args.get("start")
-        end = args.get("end")
-        time_context = ""
-        if start and end:
-            time_context = f" between {start} and {end}"
-        elif start:
-            time_context = f" from {start} onwards"
-        elif end:
-            time_context = f" up to {end}"
-
-        lines = [f"Here are the readings for sensor {sensor_id}{time_context}:"]
-
-        lines.append(f"Total readings: {len(readings)}")
-        lines.append("")
-
-        for i, reading in enumerate(readings[:10]):
-            ts = reading.get("timestamp", "?")
-            val = reading.get("value", "?")
-            unit = reading.get("unit", "")
-            lines.append(f"  {i + 1}. {ts}: {val} {unit}")
-
-        if len(readings) > 10:
-            lines.append("")
-            lines.append(
-                f"  ... and {len(readings) - 10} more readings (showing first 10)"
-            )
-        return "\n".join(lines)
-
-    if tool_name == "get_database_schema_tables" and "table_columns" in structured:
-        tables = structured["table_columns"]
+    if tool_name == "list_tables" and "tables" in structured:
+        tables = structured["tables"]
         if not tables:
-            return (
-                "The database appears to be empty or I do not have access "
-                "to view its structure."
-            )
+            return "The database appears to be empty or I do not have access to view its tables."
 
-        lines = [f"Here is the database structure I found ({len(tables)} tables):"]
+        lines = [f"Here are the tables in the database ({len(tables)} tables):"]
         lines.append("")
-        for table in tables:
-            tname = table.get("table_name", "?")
-            cols = table.get("columns", [])
-            lines.append(f"  📊 {tname} ({len(cols)} columns):")
-            for col in cols[:5]:
-                cname = col.get("column_name", "?")
-                ctype = col.get("data_type", "?")
-                lines.append(f"      • {cname} ({ctype})")
-            if len(cols) > 5:
-                lines.append(f"      ... and {len(cols) - 5} more columns")
-            lines.append("")
+        for tname in tables:
+            lines.append(f"  • {tname}")
+        return "\n".join(lines)
+
+    if tool_name == "get_table_schema" and "columns" in structured:
+        columns = structured["columns"]
+        table_name = args.get("table_name", "unknown")
+
+        if not columns:
+            return f"No columns found for table '{table_name}'."
+
+        lines = [f"Here is the schema for table '{table_name}' ({len(columns)} columns):"]
+        lines.append("")
+        for col in columns[:20]:
+            cname = col.get("column", "?")
+            ctype = col.get("type", "?")
+            lines.append(f"  • {cname} ({ctype})")
+
+        if len(columns) > 20:
+            lines.append(f"  ... and {len(columns) - 20} more columns")
+
         return "\n".join(lines)
 
     if tool_name == "select_query" and "query_result" in structured:
@@ -1377,22 +1317,23 @@ ADVISOR - CORE LOGIC
 def _advisor_severity(score: float, threshold: float) -> str:
     """
     Classify anomaly severity from score and threshold ratio.
-    
+
     Returns string severity for advisor suggestions:
     - "none": score < threshold (no anomaly)
     - "low": threshold <= score < 1.05 * threshold
-    - "moderate": 1.05 * threshold <= score < 1.5 * threshold  
+    - "moderate": 1.05 * threshold <= score < 1.5 * threshold
     - "high": score >= 1.5 * threshold
     - "unknown": invalid threshold
     """
+    ANOMALY_SCORE_MARGIN = float(os.getenv("INSIGHT_ADVISOR_SCORE_MARGIN", "1.05"))
     if threshold <= 0:
         return "unknown"
     if score < threshold:
         return "none"
     ratio = score / threshold
-    if ratio < 1.05:
+    if ratio < ANOMALY_SCORE_MARGIN:
         return "low"
-    if ratio < 1.5:
+    if ratio < ANOMALY_SCORE_MARGIN + .45:
         return "moderate"
     return "high"
 
@@ -1577,7 +1518,7 @@ async def _advisor_prefetch_context(req: AdvisorRequest) -> Tuple[str, str]:
         if "explain_anomaly" in TOOLS:
             # Calculate severity using the centralized function
             severity_int = calculate_anomaly_severity(req.score, req.threshold)
-            
+
             overrides: Dict[str, Any] = {
                 "equipment_id": req.equipment_id,
                 # anomaly_type removed: not in explain_anomaly schema

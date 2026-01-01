@@ -5,7 +5,7 @@ import logging
 import os
 import socket
 import time
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Tuple
 from urllib.parse import urlparse
 
 from opcua import Client, ua

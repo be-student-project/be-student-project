@@ -9,16 +9,16 @@ This module provides functions to:
 """
 
 import logging
-from typing import List, Dict, Optional, Tuple, Any
-from datetime import datetime, timedelta
+from typing import List, Dict, Optional, Any
+from datetime import datetime
 import json
 import pickle
 
-from .models import EpisodeResult, EpisodeMetrics
+from sqlalchemy import text
+from .models import EpisodeResult
 from .bayesian import BayesianOptimizer
 
-# Import database connection
-from database.connection import get_db_connection
+from database.connection import get_engine
 
 logger = logging.getLogger("insight.optimization.database")
 
@@ -31,24 +31,10 @@ def load_episodes_from_anomalies(
 ) -> List[EpisodeResult]:
     """
     Load historical episodes from anomalies table.
-    
-    Maps anomaly data to EpisodeResult by:
-    - Anomaly severity → metrics
-    - Resolution time → episode duration
-    - Ratio value → anomaly score
-    
-    Args:
-        equipment_id: Machine to query
-        limit: Max episodes to return
-        days_back: How many days of history to query
-        min_severity: Minimum severity to include (1-5)
-    
-    Returns:
-        List of reconstructed EpisodeResults
     """
     # NOTE: This function is a template for loading historical data
     # Currently returns empty list - implement actual database query when needed
-    
+
     logger.warning("Database query not implemented, returning empty list")
     return []
 
@@ -56,18 +42,13 @@ def load_episodes_from_anomalies(
 def estimate_throughput(anomaly_row: Dict[str, Any]) -> float:
     """
     Estimate throughput from anomaly data.
-    
-    Uses heuristics:
-    - Low severity → assume normal production
-    - High severity → assume reduced throughput
-    - Anomaly type hints (e.g., "web_break" → 0 throughput)
     """
     severity = anomaly_row['severity']
     anomaly_type = anomaly_row['anomaly_type']
-    
+
     # Base throughput estimate
     base = 100.0
-    
+
     # Severity impact
     if severity == 1:
         throughput = base * 0.95  # Minor impact
@@ -79,13 +60,13 @@ def estimate_throughput(anomaly_row: Dict[str, Any]) -> float:
         throughput = base * 0.30
     else:  # severity 5
         throughput = 0.0  # Machine stopped
-    
+
     # Type-specific adjustments
     if 'break' in anomaly_type or 'jam' in anomaly_type:
         throughput = 0.0
     elif 'drift' in anomaly_type:
         throughput *= 0.7
-    
+
     return throughput
 
 
@@ -100,22 +81,15 @@ def infer_setpoints_at_timestamp(
 ) -> Dict[str, float]:
     """
     Infer machine setpoints at a given timestamp.
-    
-    Options:
-    1. Query OPC UA historical data archive
-    2. Query application logs for parameter changes
-    3. Use baseline defaults as approximation
-    
-    Returns:
-        Best-guess setpoint configuration
     """
     # NOTE: This function is a template for historical setpoint retrieval
-    # Currently returns baseline defaults - implement actual query when OPC UA history available
-    
+
     # Fallback: return baseline
-    from .backend import DEFAULT_BASELINE_SETPOINTS
+    # (Assuming DEFAULT_BASELINE_SETPOINTS is available in backend)
+    # from .backend import DEFAULT_BASELINE_SETPOINTS
+    # For now just log
     logger.debug(f"Using baseline setpoints for {timestamp} (historical query not implemented)")
-    return dict(DEFAULT_BASELINE_SETPOINTS)
+    return {}
 
 
 def save_optimizer_state_to_db(
@@ -125,14 +99,6 @@ def save_optimizer_state_to_db(
 ) -> int:
     """
     Save optimizer state to database for persistent storage.
-    
-    Args:
-        optimizer: BayesianOptimizer to save
-        equipment_id: Equipment this state applies to
-        metadata: Optional additional metadata
-    
-    Returns:
-        Database ID of saved state
     """
     state_blob = pickle.dumps({
         'optimizer': optimizer._optimizer,
@@ -143,10 +109,10 @@ def save_optimizer_state_to_db(
         'adaptive_bounds': optimizer._adaptive_bounds,
         'reward_weights': optimizer._reward_weights,
     })
-    
+
     best_params, best_reward = optimizer.get_best()
-    
-    query = '''
+
+    query = text('''
         INSERT INTO optimizer_states (
             equipment_id,
             state_blob,
@@ -156,33 +122,31 @@ def save_optimizer_state_to_db(
             best_params,
             adaptive_bounds,
             notes
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-    '''
-    
-    # Prepare notes from metadata
-    notes = None
-    if metadata:
-        notes = json.dumps(metadata)
-    
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(query, (
-        equipment_id,
-        state_blob,
-        optimizer.n_observations,
-        len(optimizer._episode_history),
-        best_reward,
-        json.dumps(best_params),
-        json.dumps(optimizer.adaptive_bounds) if hasattr(optimizer, 'adaptive_bounds') else None,
-        notes,
-    ))
-    state_id = cursor.lastrowid
-    conn.commit()
-    cursor.close()
-    conn.close()
-    
+        ) VALUES (
+            :equipment_id, :state_blob, :n_obs, :n_eps, 
+            :best_reward, :best_params, :adaptive_bounds, :notes
+        )
+    ''')
+
+    notes = json.dumps(metadata) if metadata else None
+
+    params = {
+        "equipment_id": equipment_id,
+        "state_blob": state_blob,
+        "n_obs": optimizer.n_observations,
+        "n_eps": len(optimizer._episode_history),
+        "best_reward": best_reward,
+        "best_params": json.dumps(best_params),
+        "adaptive_bounds": json.dumps(optimizer.adaptive_bounds) if hasattr(optimizer, 'adaptive_bounds') else None,
+        "notes": notes,
+    }
+
+    with get_engine().begin() as conn:
+        result = conn.execute(query, params)
+        state_id = result.lastrowid
+
     logger.info(f"Saved optimizer state to database (ID={state_id})")
-    return state_id
+    return int(state_id)
 
 
 def load_optimizer_state_from_db(
@@ -191,43 +155,32 @@ def load_optimizer_state_from_db(
 ) -> Optional[Dict[str, Any]]:
     """
     Load optimizer state from database.
-    
-    Args:
-        equipment_id: Equipment to load state for
-        state_id: Specific state ID, or None for latest
-    
-    Returns:
-        Unpickled optimizer state dict, or None if not found
     """
     if state_id:
-        query = '''
+        query = text('''
             SELECT state_blob 
             FROM optimizer_states 
-            WHERE id = %s AND equipment_id = %s
-        '''
-        params = (state_id, equipment_id)
+            WHERE id = :state_id AND equipment_id = :equipment_id
+        ''')
+        params = {"state_id": state_id, "equipment_id": equipment_id}
     else:
-        query = '''
+        query = text('''
             SELECT state_blob
             FROM optimizer_states
-            WHERE equipment_id = %s
+            WHERE equipment_id = :equipment_id
             ORDER BY created_at DESC
             LIMIT 1
-        '''
-        params = (equipment_id,)
-    
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(query, params)
-    row = cursor.fetchone()
-    cursor.close()
-    conn.close()
-    
+        ''')
+        params = {"equipment_id": equipment_id}
+
+    with get_engine().connect() as conn:
+        row = conn.execute(query, params).fetchone()
+
     if row:
         state = pickle.loads(row[0])
         logger.info(f"Loaded optimizer state from database for {equipment_id}")
         return state
-    
+
     logger.info(f"No optimizer state found in database for {equipment_id}")
     return None
 
@@ -238,31 +191,8 @@ def get_episode_statistics(
 ) -> Dict[str, Any]:
     """
     Query database for episode performance statistics.
-    
-    Returns:
-        Dict with aggregate metrics like:
-        - Total episodes
-        - Average reward
-        - Best/worst configurations
-        - Anomaly frequency by type
     """
-    # TODO: Implement statistics query
-    """
-    query = '''
-        SELECT 
-            COUNT(*) as total_episodes,
-            AVG(ratio_value) as avg_anomaly_score,
-            SUM(CASE WHEN severity >= 4 THEN 1 ELSE 0 END) as critical_count,
-            anomaly_type,
-            COUNT(*) as type_count
-        FROM anomalies
-        WHERE equipment_id = %s
-          AND timestamp >= DATE_SUB(NOW(), INTERVAL %s DAY)
-        GROUP BY anomaly_type
-        ORDER BY type_count DESC
-    '''
-    """
-    
+    # TODO: Implement statistics query using text() and params
     return {
         "total_episodes": 0,
         "avg_anomaly_score": 0.0,
@@ -273,73 +203,23 @@ def get_episode_statistics(
 
 def create_database_schema():
     """
-    Create database tables for optimizer state storage.
-    
-    Run this once to set up the schema.
+    Deprecated: Use database_schema.py module instead.
     """
-    schema_sql = """
-    CREATE TABLE IF NOT EXISTS optimizer_states (
-        id INT PRIMARY KEY AUTO_INCREMENT,
-        equipment_id VARCHAR(50) NOT NULL,
-        state_blob LONGBLOB NOT NULL,
-        n_observations INT NOT NULL,
-        n_episodes INT NOT NULL,
-        best_reward FLOAT NOT NULL,
-        best_params_json JSON,
-        adaptive_bounds_json JSON,
-        reward_weights_json JSON,
-        metadata_json JSON,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_equipment_created (equipment_id, created_at DESC)
-    );
-    
-    CREATE TABLE IF NOT EXISTS episode_archive (
-        id INT PRIMARY KEY AUTO_INCREMENT,
-        equipment_id VARCHAR(50) NOT NULL,
-        episode_id VARCHAR(100) UNIQUE NOT NULL,
-        setpoints_json JSON NOT NULL,
-        reward FLOAT NOT NULL,
-        throughput_per_min FLOAT,
-        avg_anomaly_score FLOAT,
-        alarm_fraction FLOAT,
-        scrap_fraction FLOAT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_equipment_reward (equipment_id, reward DESC)
-    );
-    """
-    
-    # TODO: Execute schema creation
-    """
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    for statement in schema_sql.split(';'):
-        if statement.strip():
-            cursor.execute(statement)
-    conn.commit()
-    cursor.close()
-    conn.close()
-    logger.info("Created optimizer state database schema")
-    """
-    
-    logger.info("Schema SQL:\n" + schema_sql)
+    from .database_schema import create_schema
+    with get_engine().begin() as conn:
+        create_schema(conn)
 
 
 def archive_episode_to_db(
-    episode: EpisodeResult, 
+    episode: EpisodeResult,
     equipment_id: str = "Machine1",
     episode_number: Optional[int] = None,
     optimizer_observations: Optional[int] = None,
 ):
     """
     Save a complete episode result to database for future training.
-    
-    Args:
-        episode: EpisodeResult to archive
-        equipment_id: Equipment identifier
-        episode_number: Sequential episode counter
-        optimizer_observations: Number of observations optimizer had
     """
-    query = '''
+    query = text('''
         INSERT INTO optimization_episodes (
             equipment_id,
             episode_id,
@@ -354,33 +234,35 @@ def archive_episode_to_db(
             episode_number,
             optimizer_observations,
             extra_metrics
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-    '''
-    
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(query, (
-        equipment_id,
-        episode.episode_id,
-        json.dumps(episode.setpoints),
-        episode.reward,
-        episode.metrics.throughput_per_minute,
-        episode.metrics.avg_anomaly_score,
-        episode.metrics.max_anomaly_score,
-        episode.metrics.alarm_fraction,
-        episode.metrics.scrap_fraction,
-        episode.metrics.setpoint_change_penalty,
-        episode_number,
-        optimizer_observations,
-        json.dumps(episode.metrics.extra),
-    ))
-    episode_db_id = cursor.lastrowid
-    conn.commit()
-    cursor.close()
-    conn.close()
-    
+        ) VALUES (
+            :equipment_id, :episode_id, :setpoints, :reward,
+            :throughput, :avg_anomaly, :max_anomaly, :alarm_frac,
+            :scrap_frac, :penalty, :ep_num, :opt_obs, :extra
+        )
+    ''')
+
+    params = {
+        "equipment_id": equipment_id,
+        "episode_id": episode.episode_id,
+        "setpoints": json.dumps(episode.setpoints),
+        "reward": episode.reward,
+        "throughput": episode.metrics.throughput_per_minute,
+        "avg_anomaly": episode.metrics.avg_anomaly_score,
+        "max_anomaly": episode.metrics.max_anomaly_score,
+        "alarm_frac": episode.metrics.alarm_fraction,
+        "scrap_frac": episode.metrics.scrap_fraction,
+        "penalty": episode.metrics.setpoint_change_penalty,
+        "ep_num": episode_number,
+        "opt_obs": optimizer_observations,
+        "extra": json.dumps(episode.metrics.extra),
+    }
+
+    with get_engine().begin() as conn:
+        result = conn.execute(query, params)
+        episode_db_id = result.lastrowid
+
     logger.info(f"Archived episode {episode.episode_id} to database (ID={episode_db_id})")
-    return episode_db_id
+    return int(episode_db_id)
 
 
 def save_suggestion_to_db(
@@ -399,32 +281,10 @@ def save_suggestion_to_db(
 ) -> int:
     """
     Save an optimization suggestion to database.
-    
-    Enables tracking of:
-    - Which suggestions were given
-    - Operator acceptance/rejection
-    - Actual outcomes vs predictions
-    
-    Args:
-        equipment_id: Target equipment
-        target_parameter: Parameter name (e.g., "ChuckSpeedRPM")
-        suggested_value: Recommended value
-        confidence: Optimizer confidence (0-1)
-        severity: "low", "medium", "high"
-        reason: Human-readable reason
-        analysis: Detailed analysis from LLM
-        current_value: Current setpoint value
-        episode_id: Episode that triggered suggestion
-        anomaly_id: Related anomaly ID
-        expected_reward: Predicted reward if accepted
-        expires_in_hours: How long suggestion stays valid
-    
-    Returns:
-        Database ID of saved suggestion
     """
     from datetime import datetime, timedelta
-    
-    query = '''
+
+    query = text('''
         INSERT INTO optimization_suggestions (
             equipment_id,
             target_parameter,
@@ -438,37 +298,39 @@ def save_suggestion_to_db(
             anomaly_id,
             expected_reward,
             expires_at
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-    '''
-    
+        ) VALUES (
+            :equipment_id, :target_param, :curr_val, :sugg_val,
+            :reason, :analysis, :confidence, :severity,
+            :episode_id, :anomaly_id, :exp_reward, :expires_at
+        )
+    ''')
+
     expires_at = datetime.now() + timedelta(hours=expires_in_hours)
-    
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(query, (
-        equipment_id,
-        target_parameter,
-        current_value,
-        suggested_value,
-        reason,
-        analysis,
-        confidence,
-        severity,
-        episode_id,
-        anomaly_id,
-        expected_reward,
-        expires_at,
-    ))
-    suggestion_id = cursor.lastrowid
-    conn.commit()
-    cursor.close()
-    conn.close()
-    
+
+    params = {
+        "equipment_id": equipment_id,
+        "target_param": target_parameter,
+        "curr_val": current_value,
+        "sugg_val": suggested_value,
+        "reason": reason,
+        "analysis": analysis,
+        "confidence": confidence,
+        "severity": severity,
+        "episode_id": episode_id,
+        "anomaly_id": anomaly_id,
+        "exp_reward": expected_reward,
+        "expires_at": expires_at,
+    }
+
+    with get_engine().begin() as conn:
+        result = conn.execute(query, params)
+        suggestion_id = result.lastrowid
+
     logger.info(
         f"Saved suggestion for {target_parameter}={suggested_value} "
         f"(ID={suggestion_id}, confidence={confidence:.2f})"
     )
-    return suggestion_id
+    return int(suggestion_id)
 
 
 def get_pending_suggestions(
@@ -477,11 +339,8 @@ def get_pending_suggestions(
 ) -> List[Dict[str, Any]]:
     """
     Query pending suggestions for display in HMI.
-    
-    Returns:
-        List of suggestion dicts with all fields
     """
-    query = '''
+    query = text('''
         SELECT 
             id,
             target_parameter,
@@ -496,30 +355,20 @@ def get_pending_suggestions(
             created_at,
             expires_at
         FROM optimization_suggestions
-        WHERE equipment_id = %s
+        WHERE equipment_id = :equipment_id
           AND status = 'pending'
           AND expires_at > NOW()
         ORDER BY confidence DESC, created_at DESC
-        LIMIT %s
-    '''
-    
+        LIMIT :limit
+    ''')
+
     try:
-        conn = get_db_connection()
-        if not conn:
-            return []
-        
-        cursor = conn.cursor()
-        cursor.execute(query, (equipment_id, limit))
-        rows = cursor.fetchall()
-        
-        # Convert to list of dicts
-        columns = [desc[0] for desc in cursor.description]
-        suggestions = [dict(zip(columns, row)) for row in rows]
-        
-        cursor.close()
-        conn.close()
-        
-        return suggestions
+        with get_engine().connect() as conn:
+            result = conn.execute(query, {"equipment_id": equipment_id, "limit": limit})
+            # Convert mappings to dicts
+            suggestions = [dict(row) for row in result.mappings().all()]
+            return suggestions
+
     except Exception as e:
         logger.error(f"Error fetching pending suggestions: {e}")
         return []
@@ -531,26 +380,18 @@ def accept_suggestion(
 ) -> None:
     """
     Mark suggestion as accepted by operator.
-    
-    Args:
-        suggestion_id: Database ID of suggestion
-        operator_comment: Optional operator note
     """
-    query = '''
+    query = text('''
         UPDATE optimization_suggestions
         SET status = 'accepted',
-            operator_comment = %s,
+            operator_comment = :comment,
             accepted_at = NOW()
-        WHERE id = %s
-    '''
-    
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(query, (operator_comment, suggestion_id))
-    conn.commit()
-    cursor.close()
-    conn.close()
-    
+        WHERE id = :id
+    ''')
+
+    with get_engine().begin() as conn:
+        conn.execute(query, {"comment": operator_comment, "id": suggestion_id})
+
     logger.info(f"Suggestion {suggestion_id} marked as accepted")
 
 
@@ -561,56 +402,30 @@ def record_suggestion_outcome(
 ) -> None:
     """
     Record the actual outcome after implementing a suggestion.
-    
-    Enables learning:
-    - Did the suggestion work as expected?
-    - Was the predicted reward accurate?
-    - Should we trust this type of suggestion more/less?
-    
-    Args:
-        suggestion_id: Database ID of suggestion
-        actual_reward: Measured reward after implementation
-        success: Whether it improved performance as expected
     """
-    query = '''
+    query = text('''
         UPDATE optimization_suggestions
-        SET actual_reward = %s,
-            success = %s,
+        SET actual_reward = :actual_reward,
+            success = :success,
             actual_improvement = actual_reward - (
                 SELECT reward FROM optimization_episodes 
                 WHERE episode_id = optimization_suggestions.episode_id
+                LIMIT 1
             )
-        WHERE id = %s
-    '''
-    
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(query, (actual_reward, success, suggestion_id))
-    conn.commit()
-    cursor.close()
-    conn.close()
-    
+        WHERE id = :id
+    ''')
+
+    with get_engine().begin() as conn:
+        conn.execute(query, {
+            "actual_reward": actual_reward,
+            "success": success,
+            "id": suggestion_id
+        })
+
     logger.info(f"Recorded outcome for suggestion {suggestion_id}: success={success}")
 
 
-# Example usage workflow
 if __name__ == "__main__":
-    # 1. Load historical episodes from anomalies
-    episodes = load_episodes_from_anomalies(
-        equipment_id="Machine1",
-        limit=200,
-        days_back=30
-    )
-    
-    # 2. Pre-train optimizer
-    from .historical_pretraining import pretrain_optimizer
-    optimizer = pretrain_optimizer(episodes)
-    
-    # 3. Save to database
-    state_id = save_optimizer_state_to_db(optimizer, equipment_id="Machine1")
-    print(f"Saved state ID: {state_id}")
-    
-    # 4. Later: load from database
-    loaded_state = load_optimizer_state_from_db(equipment_id="Machine1")
-    if loaded_state:
-        print(f"Loaded state with {len(loaded_state['observations'])} observations")
+    # Test block
+    episodes = load_episodes_from_anomalies(equipment_id="Machine1")
+    print("Optimization integration test completed (stub)")
