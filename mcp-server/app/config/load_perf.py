@@ -247,33 +247,27 @@ def load_performance_profile() -> PerfProfile:
     """
     Load and return the effective performance profile.
 
-    Priority order:
-    1. Individual environment variable overrides (applied to selected profile)
-    2. PROFILE env var (cpu_only, gpu_accel)
-    3. Auto-detection (NVIDIA/AMD GPU → gpu_accel, else → cpu_only)
+    The profile is resolved in the following priority order:
+    1.  **Environment Variable Overrides**: Specific settings like `LLM_TEMP` or `LLAMACPP_N_CTX`
+        override any profile defaults.
+    2.  **Explicit Profile Selection**: The `PROFILE` env var (`cpu_only` or `gpu_accel`) selects
+        the base configuration.
+    3.  **Auto-Detection**: If no profile is specified, the system detects if a GPU is available
+        and selects `gpu_accel` or `cpu_only` accordingly.
+    4.  **Dynamic Safety Checks**: For the `gpu_accel` profile, VRAM is detected and the context
+        window is automatically reduced if the hardware cannot support the full 32k tokens.
 
-    Environment variable overrides:
-    - MODEL, MODEL_PATH: model file path
-    - LLAMACPP_CHAT_FORMAT, LLAMA_CHAT_FORMAT: chat template
-    - LLAMACPP_N_CTX: context window size
-    - LLAMACPP_N_BATCH: batch size
-    - LLAMACPP_N_UBATCH: micro-batch size
-    - LLAMACPP_N_THREADS: CPU thread count
-    - LLAMACPP_NUMA: NUMA support
-    - LLAMACPP_N_GPU_LAYERS: GPU layer offload count
-    - LLAMACPP_USE_MLOCK: lock model in RAM
-    - LLAMACPP_USE_MMAP: memory-map model file
-    - LLAMACPP_F16_KV: use f16 for KV cache
-    - LLAMACPP_FLASH_ATTN: enable flash attention
-    - LLAMACPP_LOW_VRAM: low VRAM mode
-    - LLAMACPP_ROPE_FREQ_SCALE: RoPE frequency scaling
-    - LLAMACPP_ROPE_FREQ_BASE: RoPE frequency base
-    - LLM_TEMP: sampling temperature
-    - LLM_TOP_P: top-p sampling
-    - LLM_MAX_TOKENS: max output tokens
+    Environment Variable Overrides:
+    - `MODEL` / `MODEL_PATH`: Path to the GGUF model file.
+    - `LLAMACPP_N_CTX`: Context window size (disables dynamic safety check).
+    - `LLAMACPP_N_BATCH` / `_UBATCH`: Batch sizes.
+    - `LLAMACPP_N_THREADS`: CPU thread count.
+    - `LLAMACPP_N_GPU_LAYERS`: Offload layers (default -1 for all).
+    - `LLM_TEMP`, `LLM_TOP_P`: Sampling parameters.
+    - `LLM_MAX_TOKENS`: Max output tokens.
 
     Returns:
-        Configured PerfProfile instance with all settings resolved
+        PerfProfile: The fully resolved performance configuration.
     """
     # Step 1: Select base profile
     profile_name = _env_str("PROFILE", "").lower()
@@ -294,7 +288,7 @@ def load_performance_profile() -> PerfProfile:
             profile = cpu_only
             log.info("No GPU detected, using cpu_only profile")
     else:
-        # Auto-detect (default behavior)
+        # Default Auto-detect
         if _detect_gpu():
             profile = gpu_accel
             log.info("Auto-detected GPU, using gpu_accel profile")
@@ -302,10 +296,8 @@ def load_performance_profile() -> PerfProfile:
             profile = cpu_only
             log.info("No GPU detected, using cpu_only profile")
 
-    # Step 2: Create a copy to avoid mutating the preset
+    # Step 2: Apply environment overrides
     from dataclasses import replace
-
-    # Step 3: Apply environment overrides
     overrides = {}
 
     # Model configuration
