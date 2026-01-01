@@ -1,15 +1,16 @@
 services:
   opc-sim:
-    env_file: "sim.env"
+    env_file: .env
     build:
       context: .
       dockerfile: simulator/Dockerfile
     environment:
       SIM_AUTO_RUN: ${SIM_AUTO_RUN:-true}
+      SIM_TESTING_MODE: "true"
     ports:
       - "4840:4840"
-    command: ["python","main.py"]
-    networks: [iotmesh]
+    command: [ "python", "main.py" ]
+    networks: [ iotmesh ]
 
 networks:
   iotmesh:

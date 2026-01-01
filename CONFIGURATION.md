@@ -1,6 +1,12 @@
 # Configuration Reference
 
-This document lists the environment variables used to configure the Insight Stack services. These variables are typically set in `compose.yml`, `sim.env`, or `.env`.
+This document lists theFor a quick start, copy the example file:
+```bash
+cp .env.example .env
+```
+
+## Environment Variables (.env)
+d to configure the Insight Stack services. These variables are typically set in `compose.yml`, `sim.env`, or `.env`.
 
 ## MCP Server
 
@@ -12,6 +18,7 @@ This document lists the environment variables used to configure the Insight Stac
 | `MCP_TRACE` | `1` | Enable MCP tool tracing (`1` to enable). |
 | `MCP_TRACES_MAX` | `200` | Maximum number of traces to keep in memory. |
 | `AGENT_LOGGING_ENABLED` | `true` | Enable logging of agent interactions. |
+| `AGENT_LOG_PATH` | `/logs/agent.log` | Path to the agent log file. |
 | `DB_LLM_AUTH_PLUGIN` | `caching_sha2_password` | MySQL authentication plugin for the LLM user. |
 
 ## Insight Backend
@@ -22,7 +29,10 @@ This document lists the environment variables used to configure the Insight Stac
 | `MCP_BASE_URL` | `http://mcp:8090` | URL of the MCP server. |
 | `MCP_MODEL` | `/models/Qwen3-8B-Q4_K_M.gguf` | Model path sent in MCP requests (must match MCP Side). |
 | `MODEL_FEATURES` | *(See config.py)* | Comma-separated list of features expected by the LSTM model. |
+| `INSIGHT_ADVISOR_SCORE_MARGIN` | `1.05` | Margin above threshold to trigger advisor analysis (default was 0.05). |
 | `INSIGHT_ADVISOR_URL` | `http://mcp:8090/advisor/suggest` | Endpoint for the anomaly advisor. |
+| `OPTIMIZATION_INTERVAL_SEC` | `120.0` | Interval in seconds between optimization runs. |
+| `OPTIMIZATION_COOLDOWN_SEC` | `240.0` | Cooldown period after an optimization action. |
 | `DB_HOST` | `db` | Database hostname. |
 | `DB_USER` | *(Required)* | Database username (from `.env`). |
 | `DB_PSW` | *(Required)* | Database password (from `.env`). |

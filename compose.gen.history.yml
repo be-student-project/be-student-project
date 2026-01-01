@@ -5,16 +5,16 @@ services:
       dockerfile: simulator/Dockerfile
     container_name: opc_history_gen
 
-    env_file:
-      - sim.env
-
     environment:
       HIST_INTERVAL: ${HIST_INTERVAL:-1.0}
       HIST_STEPS: ${HIST_STEPS:-86400}
-      HIST_LOGFILE: /data/hist_with_anoms.csv
+      HIST_LOGFILE: /app/data/hist_with_anoms.csv
       HIST_SCENARIO_RATE_PER_HOUR: ${HIST_SCENARIO_RATE_PER_HOUR:-0.5}
 
-    volumes:
-      - ./data:/data
+      HIST_FORCE_REGEN: ${HIST_FORCE_REGEN:-false}
 
-    command: ["python", "historical_generator.py"]
+    volumes:
+      - ./insight-backend/data:/app/data
+      - ./simulator/scripts:/app/scripts
+
+    command: [ "bash", "-c", "chmod +x /app/scripts/gen_history.sh && ./scripts/gen_history.sh" ]

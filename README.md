@@ -43,30 +43,60 @@ This repository is organized into the following modules, each with its own docum
 
 Ensure you have Docker and Docker Compose installed.
 
+**Configuration:**
+Copy the example environment file:
+```bash
+cp .env.example .env
+```
+
 To enable GPU support, please refer to the **[GPU Prerequisites](GPU_PREREQUISITES.md)** guide.
 
 ### 2. Bootstrap Data & Model
 
-3) **Bootstrap Data & Model** (First time setup):
+**Option A: Smart Scripts (Recommended)**
+Automatically generates data, trains the model (detecting GPU if available), and avoids orphan container warnings.
 
-Run the unified bootstrap workflow (creates data + trains model):
+*Linux/Mac/Git Bash:*
+```bash
+./bootstrap.sh
+```
+*Windows PowerShell:*
+```powershell
+./bootstrap.ps1
+```
+
+**Option B: Manual Docker Compose**
+Run manually if you prefer explicitly defining flags.
 ```bash
 docker compose -f compose.bootstrap.yml up --build
 ```
-*For GPU training (optional):*
+*For GPU training:*
 ```bash
-docker compose -f compose.bootstrap.yml -f compose.gpu.yml up --build
-```
-
-4) Start the main stack:
-
-```bash
-docker compose -f compose.yml -f compose.gpu.yml up -d --build
+docker compose -f compose.bootstrap.yml -f compose.bootstrap.gpu.yml up --build
 ```
 
 
+### 3. Start the Stack
+
+**Option A: Smart Scripts (Recommended)**
+Automatically detects GPU and includes the simulator.
+
+*Linux/Mac:*
 ```bash
-docker compose -f compose.sim.yml up -d --build
+./start.sh
+```
+*Windows:*
+```powershell
+./start.ps1
+```
+
+**Option B: Manual Docker Compose**
+```bash
+docker compose -f compose.yml -f compose.sim.yml up -d --build
+```
+*For GPU Inference support:*
+```bash
+docker compose -f compose.yml -f compose.gpu.yml -f compose.sim.yml up -d --build
 ```
 
 ## Local Development

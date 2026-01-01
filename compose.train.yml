@@ -1,0 +1,29 @@
+services:
+  trainer:
+    build:
+      context: ./insight-backend
+      dockerfile: Dockerfile
+    container_name: insight_trainer
+
+    env_file:
+      - sim.env
+
+    environment:
+      # Default training parameters, can be overridden by env vars
+      TRAIN_EPOCHS: ${TRAIN_EPOCHS:-8}
+      TRAIN_SEQ_LEN: ${TRAIN_SEQ_LEN:-60}
+      TRAIN_QUANTILE: ${TRAIN_QUANTILE:-0.985}
+      TRAIN_MACHINES: ${TRAIN_MACHINES:-1 2 3}
+      TRAIN_FORCE: ${TRAIN_FORCE:-false}
+
+      # Paths expected by the script
+      LOG_LEVEL: INFO
+
+    volumes:
+      - ./insight-backend/data:/app/data
+      - ./insight-backend/models:/app/models:rw
+      - ./insight-backend/artifacts:/app/artifacts:rw
+      # Mount scripts so we can use the wrapper
+      - ./insight-backend/scripts:/app/scripts
+
+    command: [ "bash", "-c", "sed -i 's/\\r$//' /app/scripts/train_wrapper.sh && chmod +x /app/scripts/train_wrapper.sh && ./scripts/train_wrapper.sh --csv data/hist_with_anoms.csv --epochs ${TRAIN_EPOCHS:-8} --seq-len ${TRAIN_SEQ_LEN:-60} --quantile ${TRAIN_QUANTILE:-0.985} --machines ${TRAIN_MACHINES:-1 2 3}" ]

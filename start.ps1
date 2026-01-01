@@ -1,0 +1,31 @@
+$ErrorActionPreference = "Stop"
+
+# 1. Pre-flight Check: Is Docker Running?
+docker info > $null 2>&1
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Error: Docker is not running or not accessible." -ForegroundColor Red
+    Write-Host "Please start Docker Desktop and try again."
+    exit 1
+}
+
+$COMPOSE_ARGS = @("-f", "compose.yml")
+
+# 1. GPU Detection
+if (Get-Command "nvidia-smi" -ErrorAction SilentlyContinue) {
+    Write-Host "[start] NVIDIA GPU detected. Enabling GPU support..."
+    $COMPOSE_ARGS += "-f"
+    $COMPOSE_ARGS += "compose.gpu.yml"
+} else {
+    Write-Host "[start] No NVIDIA GPU detected. Using CPU only..."
+}
+
+# 2. Add OPC UA Simulator (optional but recommended default)
+Write-Host "[start] Adding OPC UA Simulator..."
+$COMPOSE_ARGS += "-f"
+$COMPOSE_ARGS += "compose.sim.yml"
+
+Write-Host "[start] Starting stack..."
+docker compose $COMPOSE_ARGS up -d --build
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "[start] Stack is running!"

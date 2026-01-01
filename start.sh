@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 1. Pre-flight Check: Is Docker Running?
+if ! docker info > /dev/null 2>&1; then
+    echo "Error: Docker is not running or not accessible."
+    echo "Please start Docker Desktop and try again."
+    exit 1
+fi
+
+COMPOSE_FILES="-f compose.yml"
+
+# 1. GPU Detection
+if command -v nvidia-smi &> /dev/null; then
+    echo "[start] NVIDIA GPU detected. Enabling GPU support..."
+    COMPOSE_FILES="$COMPOSE_FILES -f compose.gpu.yml"
+else
+    echo "[start] No NVIDIA GPU detected. Using CPU only..."
+fi
+
+# 2. Add OPC UA Simulator (optional but recommended default)
+echo "[start] Adding OPC UA Simulator..."
+COMPOSE_FILES="$COMPOSE_FILES -f compose.sim.yml"
+
+echo "[start] Starting stack..."
+# Ensure we use the default project name but with our constructed file list
+docker compose $COMPOSE_FILES up -d --build
+
+echo "[start] Stack is running!"

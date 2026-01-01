@@ -7,7 +7,7 @@ from simulation import MachineSimulator
 from logger import DataLogger
 
 
-def create_offline_server(num_machines: int):
+def create_offline_server(num_machines: int, testing_mode: bool = False):
     """
     Create an OPC UA server instance for offline dataset generation.
 
@@ -30,7 +30,7 @@ def create_offline_server(num_machines: int):
     for i in range(1, num_machines + 1):
         name = f"{base_name}{i}"
         machine_node = objects.add_object(idx, name)
-        machine = MachineSimulator(machine_node, idx, name=name)
+        machine = MachineSimulator(machine_node, idx, name=name, testing_mode=testing_mode)
         machines.append(machine)
 
     return server, machines
@@ -111,6 +111,13 @@ def main():
         help="Approximate anomaly scenarios per hour and machine",
     )
 
+    parser.add_argument(
+        "--mode",
+        choices=["demo", "training"],
+        default="training",
+        help="demo = high anomaly frequency, training = realistic anomalies (default)",
+    )
+
     args = parser.parse_args()
 
     num_machines = args.equip
@@ -118,7 +125,11 @@ def main():
     steps = args.steps
     logfile = args.logfile
 
-    server, machines = create_offline_server(num_machines)
+    logfile = args.logfile
+
+    testing_mode = (args.mode == "demo")
+
+    server, machines = create_offline_server(num_machines, testing_mode=testing_mode)
 
     scenario_rate = float(args.scenario_rate_per_hour)
     for m in machines:

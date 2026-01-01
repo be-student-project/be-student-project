@@ -11,10 +11,6 @@ from opcua import ua
 
 logger = logging.getLogger("simulator")
 
-"""
-Global flag to enable testing mode with more frequent anomalies.
-"""
-testing_mode = False
 
 class ProductionState(Enum):
     """
@@ -57,7 +53,7 @@ class MachineSimulator:
         to the underlying process tag.
     """
 
-    def __init__(self, machine_node, ns_idx: int, name: str = "Machine1"):
+    def __init__(self, machine_node, ns_idx: int, name: str = "Machine1", testing_mode: bool = True):
         """
         Initialize all OPC UA nodes for a single machine instance.
 
@@ -70,6 +66,7 @@ class MachineSimulator:
         self.name = name
         self.ns_idx = ns_idx
         self.machine_node = machine_node
+        self.testing_mode = testing_mode
 
         def add_var(group_node, group_name: str, tag_name: str, initial_value, vtype):
             """
@@ -393,13 +390,16 @@ class MachineSimulator:
         self.current_anomaly_label: str = "normal"
         self._active_scenario: Optional[str] = None
         self._scenario_time_left: float = 0.0
-        if (testing_mode):
+        self.current_anomaly_label: str = "normal"
+        self._active_scenario: Optional[str] = None
+        self._scenario_time_left: float = 0.0
+        if (self.testing_mode):
             self.scenario_base_rate_per_hour = 20
         else:
             self.scenario_base_rate_per_hour = 0.5
         self.scenario_prob_per_sec = self.scenario_base_rate_per_hour / 3600.0
 
-        if (testing_mode):
+        if (self.testing_mode):
             self.scenario_durations = {
                 "lane_drift": (100.0, 200.0),
                 "winder_slip": (60.0, 120.0),

@@ -1,0 +1,52 @@
+services:
+  history-gen:
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+
+    environment:
+      HIST_INTERVAL: ${HIST_INTERVAL:-1.0}
+      HIST_STEPS: ${HIST_STEPS:-86400}
+      HIST_LOGFILE: /app/data/hist_with_anoms.csv
+      HIST_SCENARIO_RATE_PER_HOUR: ${HIST_SCENARIO_RATE_PER_HOUR:-0.5}
+
+      # Enforce safety defaults
+      HIST_FORCE_REGEN: ${HIST_FORCE_REGEN:-false}
+
+    volumes:
+      # Write directly to backend's data folder
+      - ./insight-backend/data:/app/data
+      # Mount scripts for the wrapper
+      - ./simulator/scripts:/app/scripts
+
+    # Use wrapper script for idempotency (sanitize line endings first)
+    command: [ "bash", "-c", "sed -i 's/\\r$//' /app/scripts/gen_history.sh && chmod +x /app/scripts/gen_history.sh && ./scripts/gen_history.sh" ]
+
+  trainer:
+    build:
+      context: ./insight-backend
+      dockerfile: Dockerfile
+
+    environment:
+      # Default training parameters, can be overridden by env vars
+      TRAIN_EPOCHS: ${TRAIN_EPOCHS:-8}
+      TRAIN_SEQ_LEN: ${TRAIN_SEQ_LEN:-60}
+      TRAIN_QUANTILE: ${TRAIN_QUANTILE:-0.985}
+      TRAIN_MACHINES: ${TRAIN_MACHINES:-1 2 3}
+      TRAIN_FORCE: ${TRAIN_FORCE:-false}
+
+      # Paths expected by the script
+      LOG_LEVEL: INFO
+
+    volumes:
+      - ./insight-backend/data:/app/data
+      - ./insight-backend/models:/app/models:rw
+      - ./insight-backend/artifacts:/app/artifacts:rw
+      # Mount scripts so we can use the wrapper
+      - ./insight-backend/scripts:/app/scripts
+
+    depends_on:
+      history-gen:
+        condition: service_completed_successfully
+
+    command: [ "bash", "-c", "sed -i 's/\\r$//' /app/scripts/train_wrapper.sh && chmod +x /app/scripts/train_wrapper.sh && ./scripts/train_wrapper.sh --csv data/hist_with_anoms.csv --epochs ${TRAIN_EPOCHS:-8} --seq-len ${TRAIN_SEQ_LEN:-60} --quantile ${TRAIN_QUANTILE:-0.985} --machines ${TRAIN_MACHINES:-1 2 3}" ]

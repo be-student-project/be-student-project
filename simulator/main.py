@@ -36,6 +36,7 @@ def create_server(
     machine_names: List[str],
     endpoint: str = "opc.tcp://0.0.0.0:4840",
     uri: str = "http://beijer/sim",
+    testing_mode: bool = True
 ):
     """
     Create and configure the OPC UA server instance with a custom namespace
@@ -56,7 +57,7 @@ def create_server(
     machine_sims = []
     for name in machine_names:
         m_node = machines_folder.add_object(idx, name)
-        sim = MachineSimulator(m_node, idx, name=name)
+        sim = MachineSimulator(m_node, idx, name=name, testing_mode=testing_mode)
         machine_sims.append(sim)
 
     if os.getenv("SIM_AUTO_RUN", "1").lower() in ("1", "true", "yes", "on"):
@@ -75,7 +76,7 @@ def main() -> None:
     parser.add_argument(
         "--equip",
         type=int,
-        default=int(os.getenv("OPCUA_EQUIPMENT_COUNT", "3")),
+        default=int(os.getenv("OPCUA_EQUIPMENT_COUNT", "1")),
         help="Number of machine nodes to simulate",
     )
     parser.add_argument(
@@ -103,6 +104,12 @@ def main() -> None:
         default=0,
         help="Increase log verbosity (use -v for DEBUG)",
     )
+    parser.add_argument(
+        "--mode",
+        choices=["demo", "training"],
+        default="demo",
+        help="demo = high anomaly frequency for HMI, training = realistic anomalies",
+    )
     args = parser.parse_args()
 
     configure_logging(args.verbose)
@@ -112,8 +119,11 @@ def main() -> None:
     # generate names based on resolved count (CLI overrides Env)
     machine_names = [f"{env_name}{i}" for i in range(1, args.equip + 1)]
 
+    # Map mode to testing_mode boolean
+    testing_mode = (args.mode == "demo")
+
     server, machine_sims, ns_idx = create_server(
-        endpoint=args.endpoint, machine_names=machine_names
+        endpoint=args.endpoint, machine_names=machine_names, testing_mode=testing_mode
     )
 
     server.start()

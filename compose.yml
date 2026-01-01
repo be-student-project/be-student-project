@@ -7,7 +7,6 @@ services:
     container_name: mcp_server
     env_file:
       - .env
-      - sim.env
     environment:
       MODEL: /models/Qwen3-8B-Q4_K_M.gguf
 
@@ -34,18 +33,12 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "-c",
-          "import urllib.request,json,sys; resp=urllib.request.urlopen('http://localhost:8090/warmup/status',timeout=2); data=json.loads(resp.read()); sys.exit(0) if data.get('ready', False) else sys.exit(1)",
-        ]
+      test: [ "CMD", "python", "-c", "import urllib.request,json,sys; resp=urllib.request.urlopen('http://localhost:8090/warmup/status',timeout=2); data=json.loads(resp.read()); sys.exit(0) if data.get('ready', False) else sys.exit(1)" ]
       interval: 30s
       timeout: 3s
       retries: 10
       start_period: 10s
-    networks: [iotmesh]
+    networks: [ iotmesh ]
     # Note: GPU passthrough is handled by compose.gpu.yml override
     # For GPU support: docker compose -f compose.yml -f compose.gpu.yml up -d
 
@@ -62,29 +55,23 @@ services:
     ports:
       - "${DB_BIND_PORT:-8082}:3306"
     healthcheck:
-      test:
-        [
-          "CMD",
-          "mysqladmin",
-          "ping",
-          "-h",
-          "127.0.0.1",
-          "--user=root",
-          "--password=${DB_PSW}",
-        ]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--user=root", "--password=${DB_PSW}" ]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
-    networks: [iotmesh]
+    networks: [ iotmesh ]
 
   insight:
     build:
       context: ./insight-backend
       dockerfile: Dockerfile
     env_file:
-      - sim.env
+      - .env
     environment:
+      OPCUA_ENDPOINT: ${OPCUA_ENDPOINT:-opc.tcp://opc-sim:4840/freeopcua/server/}
+      OPCUA_NS_INDEX: ${OPCUA_NS_INDEX:-2}
+
       EXPLAIN_PROVIDER: ${EXPLAIN_PROVIDER:-mcp}
       MCP_BASE_URL: ${MCP_BASE_URL:-http://mcp:8090}
       MCP_MODEL: ${MCP_MODEL:-/models/Qwen3-8B-Q4_K_M.gguf}
@@ -121,18 +108,12 @@ services:
       mcp:
         condition: service_healthy
     healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "-c",
-          "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8088/status',timeout=2).getcode()==200 else sys.exit(1)",
-        ]
+      test: [ "CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8088/status',timeout=2).getcode()==200 else sys.exit(1)" ]
       interval: 20s
       timeout: 3s
       retries: 5
       start_period: 20s
-    networks: [iotmesh]
+    networks: [ iotmesh ]
 
 networks:
   iotmesh:
