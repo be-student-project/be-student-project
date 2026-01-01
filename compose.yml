@@ -38,7 +38,7 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
-    networks: [ iotmesh ]
+    networks: [ insight-network ]
     # Note: GPU passthrough is handled by compose.gpu.yml override
     # For GPU support: docker compose -f compose.yml -f compose.gpu.yml up -d
 
@@ -60,7 +60,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
-    networks: [ iotmesh ]
+    networks: [ insight-network ]
 
   insight:
     build:
@@ -113,10 +113,10 @@ services:
       timeout: 3s
       retries: 5
       start_period: 20s
-    networks: [ iotmesh ]
+    networks: [ insight-network ]
 
 networks:
-  iotmesh:
+  insight-network:
     external: true
 
 volumes:

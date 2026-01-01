@@ -8,6 +8,14 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+
+# 2. Network Check
+$NETWORK_NAME = "insight-network"
+if (!(docker network ls --filter name=^${NETWORK_NAME}$ -q)) {
+    Write-Host "[start] Creating network '${NETWORK_NAME}'..."
+    docker network create $NETWORK_NAME | Out-Null
+}
+
 $COMPOSE_ARGS = @("-f", "compose.yml")
 
 # 1. GPU Detection

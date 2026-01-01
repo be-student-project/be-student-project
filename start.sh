@@ -8,6 +8,14 @@ if ! docker info > /dev/null 2>&1; then
     exit 1
 fi
 
+
+# 2. Network Check
+NETWORK_NAME="insight-network"
+if ! docker network ls --filter name=^${NETWORK_NAME}$ -q | grep -q .; then
+    echo "[start] Creating network '${NETWORK_NAME}'..."
+    docker network create "$NETWORK_NAME" > /dev/null
+fi
+
 COMPOSE_FILES="-f compose.yml"
 
 # 1. GPU Detection

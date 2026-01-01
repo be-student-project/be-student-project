@@ -8,7 +8,14 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# 2. Project Isolation
+# 2. Network Check
+$NETWORK_NAME = "insight-network"
+if (!(docker network ls --filter name=^${NETWORK_NAME}$ -q)) {
+    Write-Host "[bootstrap] Creating network '${NETWORK_NAME}'..."
+    docker network create $NETWORK_NAME | Out-Null
+}
+
+# 3. Project Isolation
 $PROJECT_NAME = "insight_bootstrap"
 
 # 2. GPU Detection

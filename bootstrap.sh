@@ -8,7 +8,15 @@ if ! docker info > /dev/null 2>&1; then
     exit 1
 fi
 
-# 2. Project Isolation
+
+# 2. Network Check
+NETWORK_NAME="insight-network"
+if ! docker network ls --filter name=^${NETWORK_NAME}$ -q | grep -q .; then
+    echo "[bootstrap] Creating network '${NETWORK_NAME}'..."
+    docker network create "$NETWORK_NAME" > /dev/null
+fi
+
+# 3. Project Isolation
 # We use a distinct project name 'insight_bootstrap' so that your main stack (default name)
 # and this bootstrap stack are not considered "orphans" of each other.
 PROJECT_NAME="insight_bootstrap"

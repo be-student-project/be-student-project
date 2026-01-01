@@ -10,11 +10,11 @@ Unified, lightweight stack for:
 
 ```mermaid
 graph TD
-    Sim[Simulator<br/>(OPC UA)] -->|Stream Data| Backend[Insight Backend]
+    Sim["Simulator<br/>(OPC UA)"] -->|Stream Data| Backend[Insight Backend]
     Backend -->|Store Metrics| DB[(MySQL)]
     Backend -->|Request Context| MCP[MCP Server]
     MCP -->|Query| DB
-    MCP -->|Inference| LLM[LLM<br/>(llama.cpp)]
+    MCP -->|Inference| LLM["LLM<br/>(llama.cpp)"]
     HMI[WebIQ HMI] -->|Visualize| Backend
     HMI -->|Ask Questions| MCP
 ```

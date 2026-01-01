@@ -10,8 +10,8 @@ services:
     ports:
       - "4840:4840"
     command: [ "python", "main.py" ]
-    networks: [ iotmesh ]
+    networks: [ insight-network ]
 
 networks:
-  iotmesh:
+  insight-network:
     external: true
