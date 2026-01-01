@@ -959,7 +959,7 @@ def _agent_system_text() -> str:
     return (
         "You are an expert in industrial automation, PLCs, SCADA, OPC UA, and Beijer Electronics products.\n\n"
         "You have 10 iterations/steps available (e.g. tool usage) before processing is cancelled.\n "
-        "Your context window cannot exceed 16348 tokens, stay within this budget for the processing span.\n"
+        "Your context window cannot exceed 16384 tokens, stay within this budget for the processing span.\n"
         "RESPONSE MODES:\n"
         "1. ANSWER MODE: Use when explaining concepts, providing information, or the user asks general questions\n"
         "2. TOOL MODE: Use when the user asks for specific data, wants to list/query database information, or needs real-time values\n\n"
