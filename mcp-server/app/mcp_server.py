@@ -792,7 +792,7 @@ class LlmBusyError(Exception):
     def __init__(self, kind: str, queue_pos: int) -> None:
         self.kind = kind
         self.queue_pos = queue_pos
-        super().__init__(f"LLM busy (kind={kind}, position={queue_pos})")
+        super().__init__("The AI system is currently at maximum capacity. Please try again later.")
 
 
 _LL_QUEUE_LOCK = asyncio.Lock()
@@ -1670,7 +1670,7 @@ async def agent_solve(body: AgentRequest):
     except LlmBusyError as e:
         code_label = "200"
         msg = (
-            "The AI is currently busy handling another request "
+            f"The AI is currently busy (queue position {e.queue_pos}) handling another request "
             "and cannot answer right now. Please try again shortly."
         )
         log.warning("agent.solve.busy kind=%s position=%d", e.kind, e.queue_pos)
@@ -1679,7 +1679,6 @@ async def agent_solve(body: AgentRequest):
                 "ok": False,
                 "error": msg,
                 "reason": "LLM_BUSY",
-                "queue_position": e.queue_pos,
             },
             status_code=200,
         )
@@ -1851,9 +1850,8 @@ async def agent_solve_stream(req: Request):
                 payload = {
                     "ok": False,
                     "reason": "LLM_BUSY",
-                    "queue_position": e.queue_pos,
                     "message": (
-                        "The AI is currently busy (e.g. analyzing an anomaly). "
+                        f"The AI is currently busy (queue position {e.queue_pos}). "
                         "Please try again shortly."
                     ),
                 }
@@ -1922,9 +1920,8 @@ async def advisor_suggest(body: AdvisorRequest):
         return JSONResponse(
             {
                 "ok": False,
-                "error": "LLM is temporarily busy; advisor could not compute suggestions.",
+                "error": f"LLM is temporarily busy (queue position {e.queue_pos}); advisor could not compute suggestions.",
                 "reason": "LLM_BUSY",
-                "queue_position": e.queue_pos,
             },
             status_code=503,
         )
