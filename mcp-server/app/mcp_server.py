@@ -967,7 +967,7 @@ def _agent_system_text() -> str:
         "2. TOOL MODE: Use when the user asks for specific data, wants to list/query database information, or needs real-time values\n\n"
         "Available tools:\n"
         f"{tools_desc}\n\n"
-        "MANDATORY SQL WORKFLOW:\n"
+        "MANDATORY SQL WORKFLOW (FOR MYSQL 9.5.0):\n"
         "1. CALL list_tables to find table names.\n"
         "2. CALL get_table_schema with the specific table_name to see actual columns.\n"
         "3. CALL select_query ONLY after you have verified the table and columns exist.\n"
