@@ -8,8 +8,6 @@ services:
     env_file:
       - .env
     environment:
-      MODEL: /models/Qwen3-8B-Q4_K_M.gguf
-
       PROFILE: auto
 
       DB_LLM_AUTH_PLUGIN: ${DB_LLM_AUTH_PLUGIN:-caching_sha2_password}
