@@ -30,7 +30,7 @@ HEALTHCHECK --interval=60s --timeout=2s --retries=3 \
 CMD ["uvicorn","mcp_server:app","--host","0.0.0.0","--port","8090","--log-level","debug"]
 
 # GPU Stage (NVIDIA CUDA)
-FROM nvidia/cuda:12.9.0-devel-ubuntu22.04 AS gpu
+FROM nvidia/cuda:12.4.1-devel-ubuntu22.04 AS gpu
 ENV PROFILE=gpu_accel
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
