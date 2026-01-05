@@ -1242,7 +1242,7 @@ async def _agent_one_step(prompt: str) -> Dict[str, Any]:
     except Exception:
         obj = _extract_json(content)
 
-    if not isinstance(obj, dict) or "type" not in obj:
+    if not isinstance(obj, dict):
         log.warning("agent.response.invalid_json content=%s", content)
         if content and content.strip():
             obj = {"type": "answer", "text": content.strip()}
@@ -1581,7 +1581,7 @@ async def _advisor_suggest_one(req_model: AdvisorRequest) -> Dict[str, Any]:
     except Exception:
         obj = _extract_json(content)
 
-    if not isinstance(obj, dict) or "type" not in obj:
+    if not isinstance(obj, dict):
         log.warning("advisor.response.invalid_json content=%s", content)
         if content and content.strip():
             obj = {"type": "answer", "text": content.strip()}
@@ -1755,7 +1755,7 @@ async def agent_solve_stream(req: Request):
                 except Exception:
                     obj = _extract_json(content)
 
-                if not isinstance(obj, dict) or "type" not in obj:
+                if not isinstance(obj, dict):
                     log.warning("agent.response.invalid_json content=%s", content)
                     if content and content.strip():
                         obj = {"type": "answer", "text": content.strip()}
