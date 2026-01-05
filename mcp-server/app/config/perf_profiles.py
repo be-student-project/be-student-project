@@ -8,6 +8,7 @@ with two preset profiles optimized for different hardware configurations.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from typing import Optional
 
 
@@ -21,7 +22,7 @@ class PerfProfile:
     """
 
     # Model configuration
-    model_path: str = "/models/Qwen3-8B-Q4_K_M.gguf"
+    model_path: str = os.getenv("MODEL", "/models/Qwen3-8B-Q4_K_M.gguf")
     chat_format: Optional[str] = None
 
     # Context and memory settings
@@ -62,7 +63,7 @@ class PerfProfile:
 # Prioritizes throughput and responsiveness for CPU inference
 cpu_only = PerfProfile(
     profile_name="cpu_only",
-    model_path="/models/Qwen3-8B-Q4_K_M.gguf",
+    model_path=os.getenv("MODEL", "/models/Qwen3-8B-Q4_K_M.gguf"),
     chat_format=None,
 
     # Context size - 8192 is good balance for CPU
@@ -105,7 +106,7 @@ cpu_only = PerfProfile(
 # Prioritizes GPU offload while maintaining stability
 gpu_accel = PerfProfile(
     profile_name="gpu_accel",
-    model_path="/models/Qwen3-8B-Q4_K_M.gguf",
+    model_path=os.getenv("MODEL", "/models/Qwen3-8B-Q4_K_M.gguf"),
     chat_format=None,
 
     # Larger context window when GPU is available

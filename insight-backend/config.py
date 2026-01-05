@@ -160,7 +160,7 @@ OPCUA_FEATURE_MAP = json.loads(os.getenv("OPCUA_FEATURE_MAP", "{}"))
 EXPLAIN_PROVIDER: str = _env("EXPLAIN_PROVIDER", "mcp")
 
 MCP_BASE_URL: str = _env("MCP_BASE_URL", "http://mcp:8090")
-MCP_MODEL: str = _env("MCP_MODEL", "/models/Qwen3-8B-Q4_K_M.gguf")
+MCP_MODEL: str = _env("MODEL", "/models/Qwen3-8B-Q4_K_M.gguf")
 
 ANOMALY_TRIGGER_CONSEC = int(os.getenv("INSIGHT_ADVISOR_K", "4"))
 ANOMALY_CLEAR_CONSEC = int(os.getenv("INSIGHT_ADVISOR_L", "6"))

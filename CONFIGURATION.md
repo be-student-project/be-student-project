@@ -27,7 +27,7 @@ d to configure the Insight Stack services. These variables are typically set in 
 |----------|---------|-------------|
 | `EXPLAIN_PROVIDER` | `mcp` | Provider for explanations (`mcp` is the standard integration). |
 | `MCP_BASE_URL` | `http://mcp:8090` | URL of the MCP server. |
-| `MCP_MODEL` | `/models/Qwen3-8B-Q4_K_M.gguf` | Model path sent in MCP requests (must match MCP Side). |
+| `MODEL` | `/models/Qwen3-8B-Q4_K_M.gguf` | Model path sent in MCP requests (must match MCP Side). |
 | `MODEL_FEATURES` | *(See config.py)* | Comma-separated list of features expected by the LSTM model. |
 | `INSIGHT_ADVISOR_SCORE_MARGIN` | `1.05` | Margin above threshold to trigger advisor analysis (default was 0.05). |
 | `INSIGHT_ADVISOR_URL` | `http://mcp:8090/advisor/suggest` | Endpoint for the anomaly advisor. |
