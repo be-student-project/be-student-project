@@ -40,7 +40,7 @@ To check if Docker can see your GPU:
 
 **NVIDIA**:
 ```bash
-docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
+docker run --rm --gpus all nvidia/cuda:12.9.0-base-ubuntu22.04 nvidia-smi
 ```
 Should output your GPU details.
 
