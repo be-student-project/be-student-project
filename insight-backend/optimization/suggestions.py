@@ -70,7 +70,7 @@ async def _fetch_optimization_suggestion_from_llm(
 
     for attempt in range(max_retries):
         try:
-            timeout = httpx.Timeout(connect=5.0, read=60.0, write=15.0, pool=30.0)
+            timeout = httpx.Timeout(connect=10.0, read=300.0, write=20.0, pool=30.0)
             async with httpx.AsyncClient(timeout=timeout) as client:
                 resp = await client.post(advisor_url, json=payload)
                 resp.raise_for_status()
@@ -626,7 +626,7 @@ async def generate_suggestions_llm(
     
     for attempt in range(max_retries):
         try:
-            timeout = httpx.Timeout(connect=5.0, read=60.0, write=15.0, pool=30.0)
+            timeout = httpx.Timeout(connect=10.0, read=300.0, write=20.0, pool=30.0)
             async with httpx.AsyncClient(timeout=timeout) as client:
                 resp = await client.post(advisor_url, json=payload)
                 resp.raise_for_status()

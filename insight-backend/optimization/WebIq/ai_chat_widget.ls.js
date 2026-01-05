@@ -11,7 +11,6 @@
     const PROMPT_ITEM = "virtual:AI_Query";
     const ANSWER_ITEM = "virtual:AI_Response";
     const STATUS_ITEM = "virtual:AI_Status";
-    const QUEUE_ITEM = "virtual:AI_Queue_Position";
     const INCLUDE_CSV = "";
 
     module.run = function (self) {
