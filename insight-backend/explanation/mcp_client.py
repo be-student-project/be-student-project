@@ -32,7 +32,7 @@ async def _rpc(method: str, params: Optional[Dict[str, Any]] = None) -> Dict[str
     if params:
         body["params"] = params
 
-    timeout = httpx.Timeout(connect=5.0, read=300.0, write=15.0, pool=30.0)
+    timeout = httpx.Timeout(connect=10.0, read=300.0, write=20.0, pool=30.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
         res = await client.post(url, headers=headers, json=body)
         res.raise_for_status()
