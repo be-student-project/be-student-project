@@ -110,7 +110,7 @@ TOOL_CALLS = Counter("mcp_tool_calls_total", "MCP tool calls", ["tool", "status"
 TOOL_LATENCY = Histogram("mcp_tool_duration_seconds", "MCP tool duration (seconds)", ["tool"])
 
 AG_LOG_RAW = os.getenv("AGENT_LOG_MODEL", "0") != "0"
-AG_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "10"))
+AG_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "20"))
 AG_SCHEMA_MAX = int(os.getenv("AGENT_SCHEMA_MAX", "200"))
 
 AGENT_LOGGING_ENABLED = os.getenv("AGENT_LOGGING_ENABLED", "true").lower() == "true"
@@ -960,8 +960,10 @@ def _agent_system_text() -> str:
 
     return (
         "You are an expert in industrial automation, PLCs, SCADA, OPC UA, and Beijer Electronics products.\n\n"
-        "You have 10 iterations/steps available (e.g. tool usage) before processing is cancelled.\n "
-        f"Your context window cannot exceed {profile.n_ctx} tokens, stay within this budget for the processing span.\n"
+        "STRICT SYSTEM CONSTRAINTS:\n"
+        f"You have {AG_MAX_STEPS} steps available (e.g. tool usage) before processing is cancelled.\n"
+        f"Your context window cannot exceed {profile.n_ctx} tokens.\n"
+        "Plan ahead to NOT go beyond these limits.\n"
         "RESPONSE MODES:\n"
         "1. ANSWER MODE: Use when explaining concepts, providing information, or the user asks general questions\n"
         "2. TOOL MODE: Use when the user asks for specific data, wants to list/query database information, or needs real-time values\n\n"
