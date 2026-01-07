@@ -493,6 +493,133 @@ class OpcuaEpisodeBackend:
             self._equipment_node = None
             logger.info("Disconnected from OPC UA server")
 
+    def set_parameter_value(self, parameter: str, value: float) -> bool:
+        """
+        Set a parameter value via OPC UA using dynamic node discovery.
+        
+        This method dynamically finds the parameter in the OPC UA tree
+        rather than relying on hardcoded mappings. Supports:
+        - Regular machine parameters (in any group folder)
+        - Special Optimizer parameters like OptimizationEnabled
+        
+        Args:
+            parameter: Parameter name to set
+            value: Value to set (will be converted to appropriate type)
+            
+        Returns:
+            True if successful, False otherwise
+        """
+        if not self._connected:
+            logger.error("Cannot set parameter: not connected to OPC UA server")
+            return False
+
+        try:
+            # Check if it's an Optimizer parameter (special folder)
+            if parameter in ("OptimizationEnabled", "SuggestionAvailable", "TargetTag", 
+                            "TargetID", "SuggestedValue", "SuggestionMessage"):
+                return self._set_optimizer_parameter(parameter, value)
+            
+            # Dynamic discovery: search for the parameter in all groups
+            node, data_type = self._find_parameter_node(parameter)
+            
+            if node is None:
+                # Fallback to TAG_GROUP_MAP if dynamic discovery fails
+                if parameter in TAG_GROUP_MAP:
+                    group, variant_type = TAG_GROUP_MAP[parameter]
+                    node = self._get_node(group, parameter)
+                    data_type = variant_type
+                
+                if node is None:
+                    logger.error(f"Could not find node for parameter {parameter}")
+                    return False
+            
+            # Convert value to appropriate type based on discovered data type
+            typed_value = self._convert_value(value, data_type)
+            
+            node.set_value(ua.Variant(typed_value, data_type))
+            logger.info(f"Set {parameter} = {typed_value} (type={data_type})")
+            return True
+                
+        except Exception as e:
+            logger.exception(f"Failed to set parameter {parameter}: {e}")
+            return False
+
+    def _find_parameter_node(self, parameter: str) -> Tuple[Any, Any]:
+        """
+        Dynamically find a parameter node by browsing the OPC UA tree.
+        
+        Returns:
+            Tuple of (node, data_type) or (None, None) if not found
+        """
+        if not self._equipment_node:
+            return None, None
+            
+        try:
+            # Browse all group folders under the equipment
+            for group_node in self._equipment_node.get_children():
+                group_name = group_node.get_browse_name().Name
+                
+                # Skip special folders
+                if group_name in ("Advisor", "Optimizer", "Anomalies", "Suggestions"):
+                    continue
+                
+                # Search for the parameter in this group
+                for var_node in group_node.get_children():
+                    tag_name = var_node.get_browse_name().Name
+                    
+                    if tag_name == parameter:
+                        # Found it! Get its data type
+                        data_type = var_node.get_data_type_as_variant_type()
+                        logger.debug(f"Found {parameter} in {group_name} (type={data_type})")
+                        return var_node, data_type
+                        
+        except Exception as e:
+            logger.debug(f"Error during dynamic parameter search: {e}")
+            
+        return None, None
+
+    def _convert_value(self, value: float, data_type: Any) -> Any:
+        """Convert a float value to the appropriate type for OPC UA."""
+        if data_type == ua.VariantType.Boolean:
+            return bool(value)
+        elif data_type in (ua.VariantType.Int16, ua.VariantType.Int32, ua.VariantType.Int64,
+                          ua.VariantType.UInt16, ua.VariantType.UInt32, ua.VariantType.UInt64):
+            return int(value)
+        elif data_type in (ua.VariantType.Float, ua.VariantType.Double):
+            return float(value)
+        else:
+            # Default to float for unknown types
+            return float(value)
+
+    def _set_optimizer_parameter(self, parameter: str, value: Any) -> bool:
+        """
+        Set a parameter in the Optimizer folder.
+        
+        Dynamically determines the correct data type from the OPC UA node.
+        """
+        if not self._equipment_node:
+            logger.error("Cannot set Optimizer parameter: equipment node not found")
+            return False
+        
+        try:
+            optimizer = self._find_child_by_name(self._equipment_node, "Optimizer")
+            param_node = self._find_child_by_name(optimizer, parameter)
+            
+            # Get the actual data type from the node
+            data_type = param_node.get_data_type_as_variant_type()
+            typed_value = self._convert_value(float(value) if not isinstance(value, bool) else value, data_type)
+            
+            param_node.set_value(ua.Variant(typed_value, data_type))
+            logger.info(f"Set Optimizer.{parameter} = {typed_value} (type={data_type})")
+            return True
+            
+        except KeyError as e:
+            logger.error(f"Could not find Optimizer parameter {parameter}: {e}")
+            return False
+        except Exception as e:
+            logger.exception(f"Failed to set Optimizer parameter {parameter}: {e}")
+            return False
+
     def _clip_setpoints(self, setpoints: Dict[str, float]) -> Dict[str, float]:
         """Clip setpoints to safety limits."""
         clipped = {}

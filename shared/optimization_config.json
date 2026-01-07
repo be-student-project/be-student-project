@@ -1,0 +1,147 @@
+{
+    "_file_description": "Configuration for the AI-based optimization system. All tags are dynamically mapped to OPC UA server.",
+    "_file_version": "2.0",
+    "hidden_parameters": {
+        "_description": "Parameters hidden from the operator view (but still used by optimizer internally)",
+        "_usage": "Add OPC UA tag names here to hide them from the Settings UI. Operators cannot see or unhide these.",
+        "tags": [
+            "MachineRunning",
+            "MasterProdPhaseError",
+            "AlarmsActive",
+            "AlarmsUnacknowledged",
+            "SystemTagCurrentScreenId",
+            "Notification",
+            "QrCodeTag"
+        ]
+    },
+    "optimization_targets": {
+        "_description": "Dynamic target configuration. Map each optimization goal to an OPC UA tag.",
+        "_how_weights_work": "Weights determine importance of each goal. Higher weight = more impact on reward. Should sum to 1.0 for clarity.",
+        "_single_target_mode": "To optimize for ONE goal only, set its weight to 1.0 and all others to 0.0 (or enabled: false)",
+        "targets": {
+            "_schema": {
+                "enabled": "boolean - Whether this target is active in optimization",
+                "weight": "number 0-1 - Relative importance (all enabled weights should sum to 1.0)",
+                "source_tag": "string - OPC UA tag name to read, or '_anomaly_engine'/'_derived_from_anomaly' for computed values",
+                "source_type": "string - 'counter' (increments), 'gauge' (instant value), 'boolean' (on/off), 'computed' (internal)",
+                "description": "string - Human readable description for UI",
+                "calculation": "string - How to compute: 'delta_per_minute', 'average', 'last_value', 'max', 'min', 'fraction_nonzero', 'threshold_fraction'",
+                "reference_value": "number - Expected normal value, used to normalize the metric to ~1.0 scale",
+                "threshold": "number - Used by threshold_fraction calculation and scrap estimation",
+                "direction": "string - 'maximize' (higher is better) or 'minimize' (lower is better)"
+            },
+            "throughput": {
+                "_comment": "Production rate - counts items produced per minute. Change source_tag to use a different counter.",
+                "enabled": true,
+                "weight": 0.5,
+                "source_tag": "BagCount",
+                "source_type": "counter",
+                "description": "Production rate (items per minute)",
+                "calculation": "delta_per_minute",
+                "reference_value": 100.0,
+                "direction": "maximize"
+            },
+            "anomaly_score": {
+                "_comment": "ML anomaly detection score from the LSTM autoencoder. Lower score = healthier machine operation.",
+                "_source_tag_note": "'_anomaly_engine' is a special value that uses the ML model output, not an OPC UA tag",
+                "enabled": true,
+                "weight": 0.3,
+                "source_tag": "_anomaly_engine",
+                "source_type": "computed",
+                "description": "ML-based anomaly detection score",
+                "calculation": "average",
+                "threshold": 1.0,
+                "direction": "minimize"
+            },
+            "scrap_rate": {
+                "_comment": "Estimated waste/reject rate derived from anomaly scores exceeding threshold",
+                "_source_tag_note": "'_derived_from_anomaly' calculates fraction of time anomaly exceeded threshold",
+                "enabled": true,
+                "weight": 0.2,
+                "source_tag": "_derived_from_anomaly",
+                "source_type": "computed",
+                "description": "Estimated scrap/waste rate",
+                "calculation": "threshold_fraction",
+                "threshold": 1.0,
+                "direction": "minimize"
+            },
+            "alarm_fraction": {
+                "_comment": "Percentage of episode time with active alarms. Enable this to penalize alarm conditions.",
+                "enabled": false,
+                "weight": 0.0,
+                "source_tag": "AlarmsActive",
+                "source_type": "boolean",
+                "description": "Fraction of time with active alarms",
+                "calculation": "fraction_nonzero",
+                "direction": "minimize"
+            }
+        },
+        "custom_targets": {
+            "_description": "Add your own targets here. Map any readable OPC UA tag as an optimization goal.",
+            "_example_usage": "Copy an example below, rename the key, and set enabled: true with a weight > 0",
+            "example_bags_per_roll": {
+                "_comment": "Example: Track completed bags per roll instead of per minute",
+                "enabled": false,
+                "weight": 0.0,
+                "source_tag": "BagsPerRoll",
+                "source_type": "gauge",
+                "description": "Bags completed per roll",
+                "calculation": "last_value",
+                "reference_value": 50.0,
+                "direction": "maximize"
+            },
+            "example_web_tension": {
+                "_comment": "Example: Minimize web tension deviation from ideal",
+                "enabled": false,
+                "weight": 0.0,
+                "source_tag": "Web1",
+                "source_type": "gauge",
+                "description": "Web tension stability",
+                "calculation": "average",
+                "reference_value": 100.0,
+                "direction": "maximize"
+            },
+            "example_speed_efficiency": {
+                "_comment": "Example: Maximize chuck speed utilization",
+                "enabled": false,
+                "weight": 0.0,
+                "source_tag": "ChuckSpeedRPM",
+                "source_type": "gauge",
+                "description": "Speed efficiency (RPM)",
+                "calculation": "average",
+                "reference_value": 150.0,
+                "direction": "maximize"
+            }
+        }
+    },
+    "reward_weights": {
+        "_description": "Internal weights for the reward function formula. These scale penalty terms.",
+        "_formula": "reward = w_thr*throughput - w_anom*anomaly - w_alarm*alarms - w_scrap*scrap - w_change*setpoint_deviation",
+        "_note": "These are MULTIPLIERS applied after target weights. Higher value = stronger effect on reward.",
+        "w_throughput": 1.0,
+        "w_anomaly": 2.0,
+        "w_alarm": 2.0,
+        "w_scrap": 1.5,
+        "w_change": 0.25
+    },
+    "parameter_constraints": {
+        "_description": "Override min/max bounds for specific optimization parameters",
+        "_usage": "Add entries like: \"ChuckSpeedRPM\": {\"min\": 80, \"max\": 120} to restrict optimization range",
+        "overrides": {}
+    },
+    "_calculation_methods_reference": {
+        "delta_per_minute": "For counters: (final_value - initial_value) / duration_minutes",
+        "average": "Mean of all sampled values during episode",
+        "last_value": "Final sampled value at episode end",
+        "max": "Maximum value observed during episode",
+        "min": "Minimum value observed during episode",
+        "fraction_nonzero": "Percentage of samples where value > 0 (good for boolean/alarm tags)",
+        "threshold_fraction": "Percentage of samples exceeding the threshold value"
+    },
+    "_source_type_reference": {
+        "counter": "Value that increments over time (BagCount, ProductionTotal). Use delta_per_minute calculation.",
+        "gauge": "Instantaneous measurement (Temperature, Speed, Web tension). Use average/last_value.",
+        "boolean": "On/off state (MachineRunning, AlarmsActive). Use fraction_nonzero.",
+        "computed": "Special internal values starting with '_'. Not from OPC UA directly."
+    }
+}

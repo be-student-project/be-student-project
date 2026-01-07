@@ -203,6 +203,64 @@ def status() -> Dict[str, object]:
     }
 
 
+@app.get("/optimization/config")
+def get_optimization_config() -> Dict[str, object]:
+    """
+    Get optimization configuration including hidden parameters, target mappings, and weights.
+    Reads from optimization_config.json and applies ENV variable overrides.
+    
+    The configuration is fully dynamic - any OPC UA tag can be used as an optimization target.
+    """
+    from optimization.target_config import get_target_config, reload_target_config
+    
+    # Reload config to pick up any changes
+    config = reload_target_config()
+    
+    # Build response with full target details
+    targets_response = {}
+    for name, target in config.targets.items():
+        targets_response[name] = {
+            "enabled": target.enabled,
+            "weight": target.weight,
+            "source_tag": target.source_tag,
+            "source_type": target.source_type,
+            "description": target.description,
+            "calculation": target.calculation,
+            "reference_value": target.reference_value,
+            "threshold": target.threshold,
+            "direction": target.direction,
+        }
+    
+    # Include custom targets
+    custom_response = {}
+    for name, target in config.custom_targets.items():
+        custom_response[name] = {
+            "enabled": target.enabled,
+            "weight": target.weight,
+            "source_tag": target.source_tag,
+            "source_type": target.source_type,
+            "description": target.description,
+            "calculation": target.calculation,
+            "reference_value": target.reference_value,
+            "threshold": target.threshold,
+            "direction": target.direction,
+        }
+    
+    # Build backward-compatible weights object
+    simple_weights = {}
+    for name, target in config.get_enabled_targets().items():
+        simple_weights[name] = target.weight
+    
+    return {
+        "hidden_parameters": config.hidden_parameters,
+        "optimization_targets": simple_weights,  # Backward compatible
+        "targets": targets_response,
+        "custom_targets": custom_response,
+        "reward_weights": config.reward_weights,
+        "required_tags": config.get_required_tags(),
+    }
+
+
 @app.get("/optimization/capabilities")
 async def optimization_capabilities() -> Dict[str, object]:
     """
@@ -680,6 +738,111 @@ def get_pending_suggestions_endpoint(equipment_id: str = "Machine1", limit: int 
         return {"suggestions": [], "count": 0, "error": str(e)}
 
 
+@app.get("/optimization/suggestions/history")
+def get_suggestions_history_endpoint(equipment_id: str = "Machine1", limit: int = 100, offset: int = 0, days_back: int = 30, status_filter: Optional[str] = None):
+    """
+    Get all optimization suggestions (pending, accepted, rejected) for history view.
+    Prioritizes actioned (accepted/rejected) suggestions over pending ones.
+    Supports pagination via limit and offset parameters.
+    """
+    try:
+        # Build query based on status filter
+        if status_filter and status_filter != 'all':
+            query = text('''
+                         SELECT id,
+                                target_parameter,
+                                suggested_value,
+                                current_value,
+                                confidence,
+                                severity,
+                                reason,
+                                status,
+                                operator_comment,
+                                created_at,
+                                accepted_at,
+                                rejected_at
+                         FROM optimization_suggestions
+                         WHERE equipment_id = :equipment_id
+                           AND created_at >= DATE_SUB(NOW(), INTERVAL :days_back DAY)
+                           AND status = :status_filter
+                         ORDER BY created_at DESC
+                         LIMIT :limit OFFSET :offset
+                         ''')
+            params = {"equipment_id": equipment_id, "limit": limit, "offset": offset, "days_back": days_back, "status_filter": status_filter}
+        else:
+            # Get all statuses, but prioritize actioned (accepted/rejected) over pending
+            query = text('''
+                         SELECT id,
+                                target_parameter,
+                                suggested_value,
+                                current_value,
+                                confidence,
+                                severity,
+                                reason,
+                                status,
+                                operator_comment,
+                                created_at,
+                                accepted_at,
+                                rejected_at
+                         FROM optimization_suggestions
+                         WHERE equipment_id = :equipment_id
+                           AND created_at >= DATE_SUB(NOW(), INTERVAL :days_back DAY)
+                         ORDER BY 
+                           CASE status WHEN 'accepted' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END,
+                           created_at DESC
+                         LIMIT :limit OFFSET :offset
+                         ''')
+            params = {"equipment_id": equipment_id, "limit": limit, "offset": offset, "days_back": days_back}
+
+        with get_engine().connect() as conn:
+            result = conn.execute(query, params)
+            suggestions = [dict(row) for row in result.mappings().all()]
+
+        # Convert datetime objects to ISO strings
+        for sug in suggestions:
+            for date_field in ['created_at', 'accepted_at', 'rejected_at']:
+                if date_field in sug and sug[date_field]:
+                    sug[date_field] = sug[date_field].isoformat()
+
+        # Return hasMore flag for pagination
+        has_more = len(suggestions) == limit
+        return {"suggestions": suggestions, "count": len(suggestions), "hasMore": has_more}
+    except Exception as e:
+        logger.error(f"Failed to fetch suggestions history: {e}")
+        return {"suggestions": [], "count": 0, "error": str(e)}
+
+
+@app.get("/optimization/suggestions/counts")
+def get_suggestions_counts(equipment_id: str = "Machine1"):
+    """
+    Get count of suggestions by status (for overview dashboard).
+    """
+    try:
+        query = text('''
+                     SELECT status, COUNT(*) as count
+                     FROM optimization_suggestions
+                     WHERE equipment_id = :equipment_id
+                     GROUP BY status
+                     ''')
+
+        with get_engine().connect() as conn:
+            result = conn.execute(query, {"equipment_id": equipment_id})
+            rows = result.mappings().all()
+
+        counts = {"pending": 0, "accepted": 0, "rejected": 0, "total": 0}
+        for row in rows:
+            status = row['status']
+            count = row['count']
+            if status in counts:
+                counts[status] = count
+            counts['total'] += count
+
+        return counts
+    except Exception as e:
+        logger.error(f"Failed to fetch suggestion counts: {e}")
+        return {"pending": 0, "accepted": 0, "rejected": 0, "total": 0, "error": str(e)}
+
+
 @app.post("/optimization/suggestions/{suggestion_id}/accept")
 def accept_suggestion_endpoint(suggestion_id: int, comment: Optional[str] = None):
     """
@@ -728,8 +891,13 @@ def get_recent_episodes(equipment_id: str = "Machine1", limit: int = 20):
                             reward,
                             throughput_per_min,
                             avg_anomaly_score,
+                            scrap_fraction,
                             setpoints,
-                            completed_at
+                            started_at,
+                            completed_at,
+                            duration_sec,
+                            exploration_mode,
+                            extra_metrics
                      FROM optimization_episodes
                      WHERE equipment_id = :equipment_id
                      ORDER BY episode_number DESC LIMIT :limit
@@ -740,10 +908,16 @@ def get_recent_episodes(equipment_id: str = "Machine1", limit: int = 20):
             episodes = [dict(row) for row in result.mappings().all()]
 
         for ep in episodes:
+            # Convert datetime fields to ISO strings
             if 'completed_at' in ep and ep['completed_at']:
                 ep['completed_at'] = ep['completed_at'].isoformat()
+            if 'started_at' in ep and ep['started_at']:
+                ep['started_at'] = ep['started_at'].isoformat()
+            # Parse JSON fields
             if 'setpoints' in ep and isinstance(ep['setpoints'], str):
                 ep['setpoints'] = json.loads(ep['setpoints'])
+            if 'extra_metrics' in ep and isinstance(ep['extra_metrics'], str):
+                ep['extra_metrics'] = json.loads(ep['extra_metrics'])
 
         return {"episodes": episodes, "count": len(episodes)}
     except Exception as e:
@@ -766,7 +940,6 @@ def get_optimization_statistics(equipment_id: str = "Machine1", days_back: int =
                             AVG(avg_anomaly_score)  as avg_anomaly
                      FROM optimization_episodes
                      WHERE equipment_id = :equipment_id
-                       AND completed_at >= DATE_SUB(NOW(), INTERVAL :days_back DAY)
                      ''')
 
         query_best = text('''
@@ -778,7 +951,7 @@ def get_optimization_statistics(equipment_id: str = "Machine1", days_back: int =
 
         with get_engine().connect() as conn:
             stats_row = conn.execute(query,
-                                     {"equipment_id": equipment_id, "days_back": days_back}).mappings().fetchone()
+                                     {"equipment_id": equipment_id}).mappings().fetchone()
             stats = dict(stats_row) if stats_row else {}
 
             best_row = conn.execute(query_best, {"equipment_id": equipment_id}).mappings().fetchone()

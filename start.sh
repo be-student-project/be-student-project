@@ -32,6 +32,6 @@ COMPOSE_FILES="$COMPOSE_FILES -f compose.sim.yml"
 
 echo "[start] Starting stack..."
 # Ensure we use the default project name but with our constructed file list
-docker compose $COMPOSE_FILES up -d --build
+docker compose --progress=plain $COMPOSE_FILES up -d --build
 
 echo "[start] Stack is running!"

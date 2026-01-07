@@ -275,10 +275,11 @@ class MachineSimulator:
         # Optimization folder - separate from Advisor for optimization-specific suggestions
         optimizer = machine_node.add_object(ns_idx, "Optimizer")
 
+        # Default to False - optimization must be explicitly enabled by operator
         self.opt_enabled = optimizer.add_variable(
             ns_idx,
             "OptimizationEnabled",
-            ua.Variant(True, ua.VariantType.Boolean),
+            ua.Variant(False, ua.VariantType.Boolean),
         )
         self.opt_enabled.set_writable()
 

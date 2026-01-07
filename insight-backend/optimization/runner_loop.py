@@ -400,10 +400,11 @@ class OptimizationRunner:
         """
         Check if optimization is enabled via the Optimizer.OptimizationEnabled OPC UA flag.
         
-        Returns True if enabled, False if disabled, None if flag cannot be read.
+        Returns True if enabled, False if disabled.
+        Defaults to False (disabled) if flag cannot be read - optimization must be explicitly enabled.
         """
         if not self._ready or not self._client:
-            return True  # Default to enabled if not connected yet
+            return False  # Default to disabled if not connected yet - must be explicitly enabled
         
         equipment_id = OPCUA_EQUIPMENT[0] if OPCUA_EQUIPMENT else "Machine1"
         
@@ -418,7 +419,7 @@ class OptimizationRunner:
             return enabled
         except Exception as e:
             logger.debug("Could not read OptimizationEnabled flag: %s", e)
-            return True  # Default to enabled on error
+            return False  # Default to disabled on error - must be explicitly enabled
 
     async def _run_optimization_cycle(self) -> None:
         """Run one optimization cycle: episode + suggestions."""
@@ -677,10 +678,50 @@ class OptimizationRunner:
 
         await loop.run_in_executor(None, _write)
 
+    def _read_optimization_enabled_from_opcua(self) -> Optional[bool]:
+        """
+        Read the OptimizationEnabled flag directly from OPC UA.
+        
+        This creates a temporary connection if the runner isn't connected,
+        ensuring we always get the real value from the simulator.
+        
+        Returns:
+            True/False based on OPC UA value, or None if cannot read.
+        """
+        # First try using existing connection
+        if self._ready and self._client:
+            return self._check_optimization_enabled_flag()
+        
+        # Create temporary connection to read the value
+        try:
+            from opcua import Client
+            temp_client = Client(OPCUA_ENDPOINT)
+            temp_client.connect()
+            
+            try:
+                root = temp_client.get_root_node()
+                machines = root.get_child(["0:Objects", f"{OPCUA_NS_INDEX}:Machines"])
+                equipment_id = OPCUA_EQUIPMENT[0] if OPCUA_EQUIPMENT else "Machine1"
+                machine = machines.get_child([f"{OPCUA_NS_INDEX}:{equipment_id}"])
+                optimizer = self._find_child_by_name(machine, "Optimizer")
+                enabled_node = self._find_child_by_name(optimizer, "OptimizationEnabled")
+                enabled = bool(enabled_node.get_value())
+                return enabled
+            finally:
+                temp_client.disconnect()
+                
+        except Exception as e:
+            logger.debug("Could not read OptimizationEnabled from OPC UA: %s", e)
+            return None
+
     def get_status(self) -> Dict[str, Any]:
         """Get current optimization status for API."""
+        # Read the real-time OPC UA flag (creates temp connection if needed)
+        opcua_enabled = self._read_optimization_enabled_from_opcua()
+        
         return {
-            "enabled": OPTIMIZATION_ENABLED,
+            "enabled": opcua_enabled if opcua_enabled is not None else False,
+            "env_enabled": OPTIMIZATION_ENABLED,
             "running": self.is_running,
             "ready": self._ready,
             "mode": OPTIMIZATION_MODE,

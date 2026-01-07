@@ -68,6 +68,10 @@
             background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
         }
 
+        .status-disabled {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+        }
+
         @keyframes pulse {
 
             0%,
@@ -128,8 +132,8 @@
 
         /* Search Bar */
         .opt-search {
-            flex: 1;
-            max-width: 300px;
+            flex: 0 1 250px;
+            min-width: 150px;
             position: relative;
         }
 
@@ -246,6 +250,35 @@
             }
         }
 
+        /* Hide Parameter Button - Always visible for touchscreen */
+        .opt-hide-btn {
+            position: absolute;
+            top: 40px;
+            right: 8px;
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+            border: 1px solid #475569;
+            background: #1e293b;
+            color: #94a3b8;
+            font-size: 16px;
+            line-height: 1;
+            cursor: pointer;
+            opacity: 1;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+        }
+
+        .opt-hide-btn:hover,
+        .opt-hide-btn:active {
+            background: #334155;
+            color: #ef4444;
+            border-color: #ef4444;
+        }
+
         /* Parameter Header */
         .opt-param-header {
             display: flex;
@@ -259,8 +292,8 @@
             font-weight: 600;
             color: #e2e8f0;
             line-height: 1.4;
-            max-width: 240px;
-            padding-right: 60px;
+            max-width: 260px;
+            padding-right: 50px;
             word-break: break-word;
         }
 
@@ -437,6 +470,1126 @@
             .opt-parameters-grid {
                 grid-template-columns: 1fr;
             }
+        }
+
+        /* Optimization Toggle Switch */
+        .opt-toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-left: 20px;
+        }
+
+        .opt-toggle-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .opt-toggle-switch {
+            position: relative;
+            width: 64px;
+            height: 32px;
+            background: #475569;
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid #334155;
+        }
+
+        .opt-toggle-switch:hover {
+            border-color: #64748b;
+        }
+
+        .opt-toggle-switch.enabled {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border-color: #10b981;
+        }
+
+        .opt-toggle-switch .toggle-slider {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .opt-toggle-switch.enabled .toggle-slider {
+            left: 35px;
+        }
+
+        .opt-toggle-status {
+            font-size: 12px;
+            font-weight: 700;
+            min-width: 32px;
+            padding: 4px 10px;
+            border-radius: 4px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .opt-toggle-status.off {
+            background: #ef4444;
+            color: white;
+        }
+
+        .opt-toggle-status.on {
+            background: #10b981;
+            color: white;
+        }
+
+        /* ========== OVERVIEW VIEW STYLES ========== */
+        .opt-overview-view {
+            overflow-y: auto !important;
+            overflow-x: hidden;
+            padding-right: 8px;
+        }
+
+        .opt-overview-view::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .opt-overview-view::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+
+        .opt-overview-view::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+
+        .opt-overview-view::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        .opt-overview-container {
+            padding: 0 4px 20px 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-height: min-content;
+        }
+
+        /* KPI Cards Row */
+        .opt-overview-kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .opt-kpi-card {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .opt-kpi-card:hover {
+            border-color: #475569;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        }
+
+        .opt-kpi-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .opt-kpi-icon svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .opt-kpi-icon.episodes {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+        }
+
+        .opt-kpi-icon.reward {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+
+        .opt-kpi-icon.throughput {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+            color: white;
+        }
+
+        .opt-kpi-icon.anomaly {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+        }
+
+        .opt-kpi-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .opt-kpi-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #f1f5f9;
+        }
+
+        .opt-kpi-label {
+            font-size: 12px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .opt-kpi-sublabel {
+            font-size: 10px;
+            color: #64748b;
+            font-style: italic;
+        }
+
+        .opt-kpi-trend {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: #334155;
+            color: #94a3b8;
+        }
+
+        .opt-kpi-trend.positive {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+
+        .opt-kpi-trend.negative {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+
+        /* Overview Grid */
+        .opt-overview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 16px;
+        }
+
+        .opt-overview-card {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .opt-overview-card.opt-card-wide {
+            grid-column: span 2;
+        }
+
+        @media (max-width: 900px) {
+            .opt-overview-card.opt-card-wide {
+                grid-column: span 1;
+            }
+        }
+
+        .opt-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .opt-card-header h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+
+        .opt-card-subtitle {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        /* Line Chart Styles */
+        .opt-chart-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .opt-line-chart {
+            flex: 1;
+            display: flex;
+            min-height: 180px;
+        }
+
+        .opt-chart-y-axis {
+            width: 50px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding-right: 10px;
+            text-align: right;
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        .opt-chart-area {
+            flex: 1;
+            background: #0f172a;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .opt-chart-area svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .opt-chart-legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 12px;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .legend-dot.reward {
+            background: #10b981;
+        }
+
+        .legend-dot.baseline {
+            background: #475569;
+        }
+
+        /* Gauge Styles */
+        .opt-gauges-container {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .opt-gauge {
+            width: 100px;
+            height: 100px;
+        }
+
+        .opt-gauge-svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .gauge-bg {
+            fill: none;
+            stroke: #1e293b;
+            stroke-width: 10;
+        }
+
+        .gauge-fill {
+            fill: none;
+            stroke-width: 10;
+            stroke-linecap: round;
+            stroke-dasharray: 314;
+            stroke-dashoffset: 314;
+            transition: stroke-dashoffset 1s ease;
+        }
+
+        .gauge-fill.reward-gauge {
+            stroke: #10b981;
+        }
+
+        .gauge-fill.throughput-gauge {
+            stroke: #8b5cf6;
+        }
+
+        .gauge-fill.anomaly-gauge {
+            stroke: #3b82f6;
+        }
+
+        .gauge-value {
+            font-size: 16px;
+            font-weight: 700;
+            fill: #f1f5f9;
+            text-anchor: middle;
+            transform: rotate(90deg);
+            transform-origin: 60px 60px;
+        }
+
+        .gauge-label {
+            font-size: 10px;
+            fill: #64748b;
+            text-anchor: middle;
+            transform: rotate(90deg);
+            transform-origin: 60px 60px;
+        }
+
+        /* Donut Chart Styles */
+        .opt-donut-container {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        .opt-donut-svg {
+            width: 140px;
+            height: 140px;
+            transform: rotate(-90deg);
+        }
+
+        .donut-bg {
+            fill: none;
+            stroke: #1e293b;
+            stroke-width: 20;
+        }
+
+        .donut-segment {
+            fill: none;
+            stroke-width: 20;
+            transition: stroke-dashoffset 0.5s ease;
+        }
+
+        .donut-segment.pending {
+            stroke: #f59e0b;
+        }
+
+        .donut-segment.accepted {
+            stroke: #10b981;
+        }
+
+        .donut-segment.rejected {
+            stroke: #ef4444;
+        }
+
+        .opt-donut-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .donut-total {
+            display: block;
+            font-size: 28px;
+            font-weight: 700;
+            color: #f1f5f9;
+        }
+
+        .donut-label {
+            font-size: 11px;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+
+        .opt-donut-legend {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .legend-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-dot.pending {
+            background: #f59e0b;
+        }
+
+        .legend-dot.accepted {
+            background: #10b981;
+        }
+
+        .legend-dot.rejected {
+            background: #ef4444;
+        }
+
+        .legend-text {
+            flex: 1;
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        .legend-count {
+            font-size: 13px;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+
+        /* Parameter Progress Bars */
+        .opt-params-progress {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .opt-param-progress-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .opt-param-progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .opt-param-progress-name {
+            font-size: 13px;
+            color: #e2e8f0;
+            font-weight: 500;
+        }
+
+        .opt-param-progress-value {
+            font-size: 12px;
+            color: #60a5fa;
+            font-weight: 600;
+        }
+
+        .opt-param-progress-bar {
+            height: 8px;
+            background: #1e293b;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .opt-param-progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #3b82f6, #60a5fa);
+            transition: width 0.5s ease;
+        }
+
+        .opt-param-progress-marker {
+            position: absolute;
+            top: -2px;
+            width: 4px;
+            height: 12px;
+            background: #f59e0b;
+            border-radius: 2px;
+            transform: translateX(-50%);
+        }
+
+        .opt-param-progress-range {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #64748b;
+        }
+
+        /* Best Configuration */
+        .opt-best-config {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .opt-best-reward {
+            text-align: center;
+            padding: 16px;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.1) 100%);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 10px;
+        }
+
+        .best-label {
+            display: block;
+            font-size: 11px;
+            color: #10b981;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .best-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #10b981;
+        }
+
+        .opt-best-metrics {
+            display: flex;
+            gap: 12px;
+        }
+
+        .best-metric {
+            flex: 1;
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .metric-label {
+            display: block;
+            font-size: 10px;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .opt-best-setpoints {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+
+        .best-setpoint-chip {
+            background: #0f172a;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            display: flex;
+            gap: 4px;
+        }
+
+        .best-setpoint-chip .name {
+            color: #64748b;
+        }
+
+        .best-setpoint-chip .val {
+            color: #60a5fa;
+            font-weight: 600;
+        }
+
+        /* Activity List */
+        .opt-activity-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .opt-activity-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 10px;
+            background: #0f172a;
+            border-radius: 8px;
+        }
+
+        .activity-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .activity-icon.episode {
+            background: rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+        }
+
+        .activity-icon.suggestion {
+            background: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+        }
+
+        .activity-icon.accepted {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+
+        .activity-icon.rejected {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+
+        .activity-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .activity-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: #e2e8f0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .activity-time {
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        /* Navigation Tabs */
+        .opt-nav-tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 16px;
+            background: #0f172a;
+            padding: 4px;
+            border-radius: 8px;
+            width: fit-content;
+        }
+
+        .opt-nav-tab {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .opt-nav-tab:hover {
+            background: #1e293b;
+            color: #e2e8f0;
+        }
+
+        .opt-nav-tab.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+        }
+
+        /* View Containers */
+        .opt-view {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* System Status Button */
+        .opt-btn-info {
+            background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+            color: white;
+        }
+
+        .opt-btn-info:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(6, 182, 212, 0.4);
+        }
+
+        /* History View Styles */
+        .opt-history-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .opt-select {
+            padding: 8px 12px;
+            border: 2px solid #334155;
+            border-radius: 6px;
+            background: #1e293b;
+            color: #f1f5f9;
+            font-size: 13px;
+            cursor: pointer;
+            min-width: 140px;
+        }
+
+        .opt-select:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+
+        .opt-history-stats {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-left: auto;
+            padding: 8px 16px;
+            background: #0f172a;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        .opt-history-stats .stat-item strong {
+            color: #60a5fa;
+            font-weight: 700;
+        }
+
+        .opt-history-stats .stat-divider {
+            color: #475569;
+        }
+
+        .opt-history-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 20px 0 0;
+            min-height: 0;
+        }
+
+        .opt-history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* History Item Card */
+        .opt-history-item {
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 8px;
+            padding: 16px 20px;
+            transition: all 0.2s;
+            display: grid;
+            grid-template-columns: 80px 1fr auto;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .opt-history-item:hover {
+            border-color: #475569;
+            transform: translateX(4px);
+        }
+
+        .opt-history-item.episode {
+            border-left: 4px solid #3b82f6;
+        }
+
+        .opt-history-item.suggestion {
+            border-left: 4px solid #10b981;
+        }
+
+        .opt-history-item.suggestion.rejected {
+            border-left-color: #ef4444;
+        }
+
+        .opt-history-item.suggestion.accepted {
+            border-left-color: #10b981;
+        }
+
+        .opt-history-item.clickable {
+            cursor: pointer;
+        }
+
+        .opt-history-item.clickable:hover {
+            background: #263448;
+            border-color: #60a5fa;
+        }
+
+        .opt-history-action-hint {
+            grid-column: 1 / -1;
+            text-align: center;
+            font-size: 11px;
+            color: #64748b;
+            padding-top: 8px;
+            border-top: 1px dashed #334155;
+            margin-top: 8px;
+        }
+
+        .opt-history-item.clickable:hover .opt-history-action-hint {
+            color: #60a5fa;
+        }
+
+        /* Episode expanded state */
+        .opt-history-item.episode.expanded {
+            background: #1e3a5f;
+            border-color: #60a5fa;
+        }
+
+        .opt-history-item.episode.expanded .opt-history-action-hint {
+            display: none;
+        }
+
+        .opt-episode-details {
+            grid-column: 1 / -1;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid #334155;
+        }
+
+        .opt-episode-section {
+            margin-bottom: 16px;
+        }
+
+        .opt-episode-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .opt-episode-section-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: #60a5fa;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+
+        .opt-episode-info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+        }
+
+        .opt-episode-info-item {
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 6px;
+        }
+
+        .opt-episode-info-item .label {
+            display: block;
+            font-size: 10px;
+            color: #64748b;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .opt-episode-info-item .value {
+            font-size: 13px;
+            color: #e2e8f0;
+            font-weight: 500;
+        }
+
+        .opt-episode-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 10px;
+        }
+
+        .opt-episode-metric {
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .opt-episode-metric .label {
+            display: block;
+            font-size: 10px;
+            color: #64748b;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        .opt-episode-metric .value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .opt-episode-metric .value.positive {
+            color: #10b981;
+        }
+
+        .opt-episode-metric .value.negative {
+            color: #ef4444;
+        }
+
+        .opt-setpoints-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .opt-setpoint-item {
+            background: #0f172a;
+            padding: 8px 12px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .opt-setpoint-name {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .opt-setpoint-value {
+            font-size: 13px;
+            font-weight: 600;
+            color: #60a5fa;
+        }
+
+        .opt-no-data {
+            color: #64748b;
+            font-style: italic;
+            font-size: 13px;
+        }
+
+        .opt-episode-notes {
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #94a3b8;
+            line-height: 1.5;
+        }
+
+        /* Infinite scroll loading indicator */
+        .opt-history-load-more {
+            text-align: center;
+            padding: 20px;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .opt-history-load-more.loading::after {
+            content: '';
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #475569;
+            border-top-color: #60a5fa;
+            border-radius: 50%;
+            margin-left: 8px;
+            vertical-align: middle;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .opt-history-number {
+            font-size: 24px;
+            font-weight: 700;
+            color: #60a5fa;
+            text-align: center;
+        }
+
+        .opt-history-number .label {
+            display: block;
+            font-size: 10px;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .opt-history-content {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .opt-history-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .opt-history-subtitle {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .opt-history-metrics {
+            display: flex;
+            gap: 16px;
+        }
+
+        .opt-history-metric {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 2px;
+        }
+
+        .opt-history-metric-label {
+            font-size: 10px;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+
+        .opt-history-metric-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #10b981;
+        }
+
+        .opt-history-metric-value.negative {
+            color: #ef4444;
+        }
+
+        .opt-history-metric-value.neutral {
+            color: #94a3b8;
+        }
+
+        .opt-history-timestamp {
+            font-size: 11px;
+            color: #64748b;
+            text-align: right;
+        }
+
+        /* History Container Scrollbar */
+        .opt-history-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .opt-history-container::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+
+        .opt-history-container::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+
+        .opt-history-container::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
         }
 
         /* Popup Styles */
@@ -685,6 +1838,70 @@
         .opt-popup-content::-webkit-scrollbar-thumb:hover {
             background: #64748b;
         }
+
+        /* Hidden Parameters List */
+        .opt-hidden-params-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .opt-hidden-param-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: #0f172a;
+            border-radius: 6px;
+            border: 1px solid #334155;
+        }
+
+        .opt-hidden-param-item.admin-hidden {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .opt-hidden-param-item.operator-hidden {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .opt-hidden-param-item.operator-hidden:hover {
+            border-color: #10b981;
+            background: #1e293b;
+        }
+
+        .opt-hidden-param-name {
+            color: #e2e8f0;
+            font-size: 14px;
+        }
+
+        .opt-hidden-param-source {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .opt-hidden-param-source.admin {
+            background: #7c3aed;
+            color: white;
+        }
+
+        .opt-hidden-param-source.operator {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .opt-no-hidden {
+            color: #64748b;
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+        }
     </style>
 
     <!-- Header -->
@@ -692,44 +1909,325 @@
         <div class="opt-title">
             <span>Optimization Control</span>
         </div>
+
+        <!-- Optimization Enable/Disable Toggle -->
+        <div class="opt-toggle-container">
+            <span class="opt-toggle-label">Optimization</span>
+            <div class="opt-toggle-switch" id="opt-enable-toggle">
+                <div class="toggle-slider"></div>
+            </div>
+            <span class="opt-toggle-status off" id="opt-toggle-status">OFF</span>
+        </div>
+
         <div class="opt-status-badge status-idle" id="opt-status-badge">
             <span id="opt-status-text">Idle</span>
         </div>
     </div>
 
+    <!-- Navigation Tabs -->
+    <div class="opt-nav-tabs">
+        <button class="opt-nav-tab" id="opt-tab-overview" data-view="overview">
+            <span class="tab-text">Overview</span>
+        </button>
+        <button class="opt-nav-tab active" id="opt-tab-control" data-view="control">
+            <span class="tab-text">Control</span>
+        </button>
+        <button class="opt-nav-tab" id="opt-tab-history" data-view="history">
+            <span class="tab-text">History</span>
+        </button>
+    </div>
+
+    <!-- Overview View -->
+    <div class="opt-view opt-overview-view" id="opt-view-overview" style="display: none;">
+        <div class="opt-overview-container">
+            <!-- Top KPI Row -->
+            <div class="opt-overview-kpis">
+                <div class="opt-kpi-card">
+                    <div class="opt-kpi-icon episodes">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div class="opt-kpi-content">
+                        <span class="opt-kpi-value" id="kpi-total-episodes">0</span>
+                        <span class="opt-kpi-label">Total Episodes</span>
+                    </div>
+                    <div class="opt-kpi-trend" id="kpi-episodes-trend">
+                        <span class="trend-value">--</span>
+                    </div>
+                </div>
+                <div class="opt-kpi-card">
+                    <div class="opt-kpi-icon reward">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                        </svg>
+                    </div>
+                    <div class="opt-kpi-content">
+                        <span class="opt-kpi-value" id="kpi-best-reward">0.00</span>
+                        <span class="opt-kpi-label">Best Reward</span>
+                        <span class="opt-kpi-sublabel">↑ Higher is better</span>
+                    </div>
+                </div>
+                <div class="opt-kpi-card">
+                    <div class="opt-kpi-icon throughput">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path
+                                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                    </div>
+                    <div class="opt-kpi-content">
+                        <span class="opt-kpi-value" id="kpi-avg-throughput">0.0</span>
+                        <span class="opt-kpi-label">Avg Throughput/min</span>
+                    </div>
+                    <div class="opt-kpi-trend" id="kpi-throughput-trend">
+                        <span class="trend-value">--</span>
+                    </div>
+                </div>
+                <div class="opt-kpi-card">
+                    <div class="opt-kpi-icon anomaly">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                    </div>
+                    <div class="opt-kpi-content">
+                        <span class="opt-kpi-value" id="kpi-avg-anomaly">0.00</span>
+                        <span class="opt-kpi-label">Avg Anomaly Score</span>
+                    </div>
+                    <div class="opt-kpi-trend" id="kpi-anomaly-trend">
+                        <span class="trend-value">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Dashboard Grid -->
+            <div class="opt-overview-grid">
+                <!-- Reward Progress Chart -->
+                <div class="opt-overview-card opt-card-wide">
+                    <div class="opt-card-header">
+                        <h3>Reward Progress</h3>
+                        <span class="opt-card-subtitle">Last 20 episodes</span>
+                    </div>
+                    <div class="opt-chart-container" id="reward-chart">
+                        <div class="opt-line-chart">
+                            <div class="opt-chart-y-axis">
+                                <span id="chart-y-max">0</span>
+                                <span id="chart-y-mid">0</span>
+                                <span id="chart-y-min">0</span>
+                            </div>
+                            <div class="opt-chart-area" id="reward-chart-area">
+                                <!-- SVG chart will be rendered here -->
+                            </div>
+                        </div>
+                        <div class="opt-chart-legend">
+                            <span class="legend-item"><span class="legend-dot reward"></span>Reward</span>
+                            <span class="legend-item"><span class="legend-dot baseline"></span>Baseline</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Performance Gauges -->
+                <div class="opt-overview-card">
+                    <div class="opt-card-header">
+                        <h3>Performance Index</h3>
+                        <span class="opt-card-subtitle">Current vs Target</span>
+                    </div>
+                    <div class="opt-gauges-container">
+                        <div class="opt-gauge">
+                            <svg viewBox="0 0 120 120" class="opt-gauge-svg">
+                                <circle class="gauge-bg" cx="60" cy="60" r="50" />
+                                <circle class="gauge-fill reward-gauge" cx="60" cy="60" r="50" id="gauge-reward" />
+                                <text class="gauge-value" x="60" y="55" id="gauge-reward-value">0%</text>
+                                <text class="gauge-label" x="60" y="75">Reward</text>
+                            </svg>
+                        </div>
+                        <div class="opt-gauge">
+                            <svg viewBox="0 0 120 120" class="opt-gauge-svg">
+                                <circle class="gauge-bg" cx="60" cy="60" r="50" />
+                                <circle class="gauge-fill throughput-gauge" cx="60" cy="60" r="50"
+                                    id="gauge-throughput" />
+                                <text class="gauge-value" x="60" y="55" id="gauge-throughput-value">0%</text>
+                                <text class="gauge-label" x="60" y="75">Throughput</text>
+                            </svg>
+                        </div>
+                        <div class="opt-gauge">
+                            <svg viewBox="0 0 120 120" class="opt-gauge-svg">
+                                <circle class="gauge-bg" cx="60" cy="60" r="50" />
+                                <circle class="gauge-fill anomaly-gauge" cx="60" cy="60" r="50" id="gauge-anomaly" />
+                                <text class="gauge-value" x="60" y="55" id="gauge-anomaly-value">0%</text>
+                                <text class="gauge-label" x="60" y="75">Health</text>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Suggestion Status -->
+                <div class="opt-overview-card">
+                    <div class="opt-card-header">
+                        <h3>Suggestion Status</h3>
+                        <span class="opt-card-subtitle">All time breakdown</span>
+                    </div>
+                    <div class="opt-donut-container">
+                        <svg viewBox="0 0 160 160" class="opt-donut-svg" id="suggestion-donut">
+                            <circle class="donut-bg" cx="80" cy="80" r="60" />
+                            <!-- Donut segments will be rendered here -->
+                        </svg>
+                        <div class="opt-donut-center">
+                            <span class="donut-total" id="donut-total">0</span>
+                            <span class="donut-label">Total</span>
+                        </div>
+                    </div>
+                    <div class="opt-donut-legend" id="suggestion-legend">
+                        <div class="legend-row">
+                            <span class="legend-dot pending"></span>
+                            <span class="legend-text">Pending</span>
+                            <span class="legend-count" id="legend-pending">0</span>
+                        </div>
+                        <div class="legend-row">
+                            <span class="legend-dot accepted"></span>
+                            <span class="legend-text">Accepted</span>
+                            <span class="legend-count" id="legend-accepted">0</span>
+                        </div>
+                        <div class="legend-row">
+                            <span class="legend-dot rejected"></span>
+                            <span class="legend-text">Rejected</span>
+                            <span class="legend-count" id="legend-rejected">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parameter Optimization Progress -->
+                <div class="opt-overview-card opt-card-wide">
+                    <div class="opt-card-header">
+                        <h3>Parameter Optimization</h3>
+                        <span class="opt-card-subtitle">Current values within ranges</span>
+                    </div>
+                    <div class="opt-params-progress" id="params-progress-list">
+                        <!-- Parameter progress bars will be rendered here -->
+                    </div>
+                </div>
+
+                <!-- Best Configuration -->
+                <div class="opt-overview-card">
+                    <div class="opt-card-header">
+                        <h3>Best Configuration</h3>
+                        <span class="opt-card-subtitle">Highest reward achieved</span>
+                    </div>
+                    <div class="opt-best-config">
+                        <div class="opt-best-reward">
+                            <span class="best-label">Peak Reward</span>
+                            <span class="best-value" id="best-config-reward">0.00</span>
+                        </div>
+                        <div class="opt-best-metrics">
+                            <div class="best-metric">
+                                <span class="metric-label">Throughput</span>
+                                <span class="metric-value" id="best-config-throughput">0.0/min</span>
+                            </div>
+                            <div class="best-metric">
+                                <span class="metric-label">Anomaly</span>
+                                <span class="metric-value" id="best-config-anomaly">0.00</span>
+                            </div>
+                        </div>
+                        <div class="opt-best-setpoints" id="best-config-setpoints">
+                            <!-- Setpoints will be rendered here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="opt-overview-card">
+                    <div class="opt-card-header">
+                        <h3>Recent Activity</h3>
+                        <span class="opt-card-subtitle">Last 5 events</span>
+                    </div>
+                    <div class="opt-activity-list" id="recent-activity-list">
+                        <!-- Activity items will be rendered here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toolbar -->
-    <div class="opt-toolbar">
+    <div class="opt-toolbar" id="opt-toolbar-control">
         <button class="opt-btn opt-btn-primary" id="opt-refresh-btn">
             Refresh
         </button>
-        <button class="opt-btn opt-btn-secondary" id="opt-history-btn">
-            History
+        <button class="opt-btn opt-btn-secondary" id="opt-show-hidden-btn" title="Manage hidden parameters">
+            👁 Hidden (<span id="opt-hidden-count">0</span>)
         </button>
         <div class="opt-search">
             <input type="text" class="opt-search-input" id="opt-search-input" placeholder="Search parameters...">
         </div>
-        <button class="opt-btn opt-btn-success" id="opt-ai-chat-btn" style="margin-left: auto;">
-            AI Assist
+        <button class="opt-btn opt-btn-info" id="opt-system-status-btn" style="margin-left: auto;">
+            System Status
         </button>
     </div>
 
-    <!-- Parameters Container -->
-    <div class="opt-parameters-container" id="opt-parameters-container">
-        <!-- Loading State -->
-        <div class="opt-loading" id="opt-loading">
-            <div class="opt-spinner"></div>
-            <p style="margin-top: 16px;">Loading parameters...</p>
+    <!-- Control View: Parameters Container -->
+    <div class="opt-view" id="opt-view-control">
+        <div class="opt-parameters-container" id="opt-parameters-container">
+            <!-- Loading State -->
+            <div class="opt-loading" id="opt-loading">
+                <div class="opt-spinner"></div>
+                <p style="margin-top: 16px;">Loading parameters...</p>
+            </div>
+
+            <!-- Parameters Grid (populated by LiveScript) -->
+            <div class="opt-parameters-grid" id="opt-parameters-grid" style="display: none;">
+                <!-- Parameter cards will be generated here -->
+            </div>
+
+            <!-- Empty State -->
+            <div class="opt-empty" id="opt-empty" style="display: none;">
+                <h3 style="margin: 0 0 8px 0; color: #e2e8f0;">No Parameters Found</h3>
+                <p style="margin: 0;">No optimizable parameters discovered. Check your OPC UA connection.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- History View -->
+    <div class="opt-view" id="opt-view-history" style="display: none;">
+        <!-- History Toolbar -->
+        <div class="opt-toolbar opt-history-toolbar">
+            <button class="opt-btn opt-btn-primary" id="opt-history-refresh-btn">
+                Refresh
+            </button>
+            <select class="opt-select" id="opt-history-filter">
+                <option value="all">All Records</option>
+                <option value="episodes">Episodes Only</option>
+                <option value="suggestions">Suggestions Only</option>
+            </select>
+            <select class="opt-select" id="opt-history-timerange">
+                <option value="24h">Last 24 Hours</option>
+                <option value="7d" selected>Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+                <option value="all">All Time</option>
+            </select>
+            <div class="opt-history-stats" id="opt-history-stats">
+                <span class="stat-item"><strong id="stat-total-episodes">0</strong> Episodes</span>
+                <span class="stat-divider">|</span>
+                <span class="stat-item"><strong id="stat-avg-reward">0.00</strong> Avg Reward</span>
+                <span class="stat-divider">|</span>
+                <span class="stat-item"><strong id="stat-best-reward">0.00</strong> Best</span>
+            </div>
         </div>
 
-        <!-- Parameters Grid (populated by LiveScript) -->
-        <div class="opt-parameters-grid" id="opt-parameters-grid" style="display: none;">
-            <!-- Parameter cards will be generated here -->
-        </div>
+        <!-- History List Container -->
+        <div class="opt-history-container" id="opt-history-container">
+            <div class="opt-loading" id="opt-history-loading" style="display: none;">
+                <div class="opt-spinner"></div>
+                <p style="margin-top: 16px;">Loading history...</p>
+            </div>
 
-        <!-- Empty State -->
-        <div class="opt-empty" id="opt-empty" style="display: none;">
-            <h3 style="margin: 0 0 8px 0; color: #e2e8f0;">No Parameters Found</h3>
-            <p style="margin: 0;">No optimizable parameters discovered. Check your OPC UA connection.</p>
+            <div class="opt-history-list" id="opt-history-list">
+                <!-- History items will be populated here -->
+            </div>
+
+            <div class="opt-empty" id="opt-history-empty" style="display: none;">
+                <h3 style="margin: 0 0 8px 0; color: #e2e8f0;">No History Found</h3>
+                <p style="margin: 0;">No optimization history available for the selected time range.</p>
+            </div>
         </div>
     </div>
 </div>
@@ -1189,6 +2687,322 @@
             <button class="opt-action-btn opt-btn-chat" id="opt-popup-chat-btn">
                 Ask AI
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- System Status Popup -->
+<div id="system-status-popup" class="opt-system-status-overlay" style="display: none;">
+    <style>
+        .opt-system-status-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            animation: fadeIn 0.2s ease-in-out;
+        }
+
+        .opt-system-status-popup {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 16px;
+            max-width: 700px;
+            width: 95%;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            animation: slideUp 0.3s ease-out;
+        }
+
+        .opt-system-status-header {
+            padding: 24px;
+            border-bottom: 2px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .opt-system-status-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: #f1f5f9;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .opt-system-status-body {
+            padding: 24px;
+        }
+
+        /* Status Overview Section */
+        .opt-status-overview {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .opt-status-card {
+            background: #0f172a;
+            border-radius: 10px;
+            padding: 16px;
+            border: 1px solid #334155;
+        }
+
+        .opt-status-card.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .opt-status-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .opt-status-card-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .opt-status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .opt-status-indicator.online {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+
+        .opt-status-indicator.offline {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+
+        .opt-status-indicator.warning {
+            background: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+        }
+
+        .opt-status-indicator .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .opt-status-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #60a5fa;
+            margin-bottom: 4px;
+        }
+
+        .opt-status-label {
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        /* Parameters Summary */
+        .opt-params-summary {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .opt-param-chip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: #1e293b;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #e2e8f0;
+        }
+
+        .opt-param-chip .param-name {
+            color: #94a3b8;
+        }
+
+        .opt-param-chip .param-value {
+            font-weight: 600;
+            color: #60a5fa;
+        }
+
+        /* Metrics Grid */
+        .opt-metrics-summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .opt-metric-box {
+            text-align: center;
+            padding: 12px;
+            background: #1e293b;
+            border-radius: 8px;
+        }
+
+        .opt-metric-box-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #10b981;
+            margin-bottom: 4px;
+        }
+
+        .opt-metric-box-value.negative {
+            color: #ef4444;
+        }
+
+        .opt-metric-box-value.neutral {
+            color: #94a3b8;
+        }
+
+        .opt-metric-box-label {
+            font-size: 11px;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+
+        /* System Status Actions */
+        .opt-system-status-actions {
+            padding: 16px 24px 20px;
+            border-top: 2px solid #334155;
+            display: flex;
+            justify-content: flex-end;
+        }
+    </style>
+
+    <div class="opt-system-status-popup">
+        <div class="opt-system-status-header">
+            <h2 class="opt-system-status-title">
+                System Status
+            </h2>
+            <button class="opt-popup-close" id="system-status-close-btn">×</button>
+        </div>
+
+        <div class="opt-system-status-body">
+            <!-- Connection Status -->
+            <div class="opt-status-overview">
+                <div class="opt-status-card">
+                    <div class="opt-status-card-header">
+                        <span class="opt-status-card-title">OPC UA Connection</span>
+                        <span class="opt-status-indicator online" id="ss-opcua-status">
+                            <span class="dot"></span>
+                            Connected
+                        </span>
+                    </div>
+                    <div class="opt-status-value" id="ss-equipment-id">Machine1</div>
+                    <div class="opt-status-label">Equipment ID</div>
+                </div>
+
+                <div class="opt-status-card">
+                    <div class="opt-status-card-header">
+                        <span class="opt-status-card-title">Optimization Engine</span>
+                        <span class="opt-status-indicator offline" id="ss-optimization-status">
+                            <span class="dot"></span>
+                            Disabled
+                        </span>
+                    </div>
+                    <div class="opt-status-value" id="ss-episodes-count">0</div>
+                    <div class="opt-status-label">Episodes Completed</div>
+                </div>
+
+                <div class="opt-status-card">
+                    <div class="opt-status-card-header">
+                        <span class="opt-status-card-title">Mode</span>
+                    </div>
+                    <div class="opt-status-value" id="ss-mode" style="font-size: 20px;">Bayesian</div>
+                    <div class="opt-status-label">Optimization Strategy</div>
+                </div>
+
+                <div class="opt-status-card">
+                    <div class="opt-status-card-header">
+                        <span class="opt-status-card-title">Pending Suggestions</span>
+                    </div>
+                    <div class="opt-status-value" id="ss-suggestions-count">0</div>
+                    <div class="opt-status-label">Awaiting Operator</div>
+                </div>
+            </div>
+
+            <!-- Performance Metrics -->
+            <div class="opt-status-card full-width" style="margin-bottom: 16px;">
+                <div class="opt-status-card-header">
+                    <span class="opt-status-card-title">Performance Metrics (Last 7 Days)</span>
+                </div>
+                <div class="opt-metrics-summary">
+                    <div class="opt-metric-box">
+                        <div class="opt-metric-box-value" id="ss-avg-reward">--</div>
+                        <div class="opt-metric-box-label">Avg Reward</div>
+                    </div>
+                    <div class="opt-metric-box">
+                        <div class="opt-metric-box-value" id="ss-best-reward">--</div>
+                        <div class="opt-metric-box-label">Best Reward</div>
+                    </div>
+                    <div class="opt-metric-box">
+                        <div class="opt-metric-box-value neutral" id="ss-avg-throughput">--</div>
+                        <div class="opt-metric-box-label">Avg Throughput</div>
+                    </div>
+                    <div class="opt-metric-box">
+                        <div class="opt-metric-box-value neutral" id="ss-avg-anomaly">--</div>
+                        <div class="opt-metric-box-label">Avg Anomaly</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current Parameters -->
+            <div class="opt-status-card full-width">
+                <div class="opt-status-card-header">
+                    <span class="opt-status-card-title">Current Parameter Values</span>
+                    <span class="opt-status-indicator online" id="ss-params-count">0 Parameters</span>
+                </div>
+                <div class="opt-params-summary" id="ss-params-list">
+                    <!-- Parameter chips will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <div class="opt-system-status-actions">
+            <button class="opt-btn opt-btn-secondary" id="system-status-close-btn-footer">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden Parameters Management Popup -->
+<div class="opt-popup-overlay" id="opt-hidden-popup" style="display: none;">
+    <div class="opt-popup-content" style="max-width: 500px;">
+        <div class="opt-popup-header">
+            <h3>Manage Hidden Parameters</h3>
+            <button class="opt-popup-close" id="hidden-popup-close">&times;</button>
+        </div>
+        <div class="opt-popup-body">
+            <p style="color: #94a3b8; margin-bottom: 16px; font-size: 13px;">
+                Admin-hidden parameters cannot be unhidden here. Click on a parameter to restore visibility.
+            </p>
+            <div class="opt-hidden-params-list" id="hidden-params-list">
+                <!-- Hidden params will be listed here -->
+            </div>
+        </div>
+        <div class="opt-popup-actions">
+            <button class="opt-btn opt-btn-secondary" id="hidden-popup-clear">Clear All Operator Hidden</button>
+            <button class="opt-btn opt-btn-primary" id="hidden-popup-done">Done</button>
         </div>
     </div>
 </div>

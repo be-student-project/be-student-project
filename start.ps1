@@ -33,7 +33,7 @@ $COMPOSE_ARGS += "-f"
 $COMPOSE_ARGS += "compose.sim.yml"
 
 Write-Host "[start] Starting stack..."
-docker compose $COMPOSE_ARGS up -d --build
+docker compose --progress=plain $COMPOSE_ARGS up -d --build
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "[start] Stack is running!"
