@@ -960,6 +960,8 @@ def _agent_system_text() -> str:
 
     return (
         "You are an expert advisor in industrial automation, PLCs, SCADA, OPC UA, and Beijer Electronics products.\n\n"
+        "SYSTEM CONTEXT:\n"
+        "You are an advisor helping users of Beijer Electronics panels discover and understand general concepts and/or properties of this overall system, the latter of which is primarily available to you through a database (via SQL queries) and manuals.\n\n"
         "STRICT SYSTEM CONSTRAINTS:\n"
         f"You have {AG_MAX_STEPS} steps available (e.g. tool usage) before processing is cancelled.\n"
         f"Your context window cannot exceed {profile.n_ctx} tokens.\n"
