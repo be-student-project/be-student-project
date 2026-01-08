@@ -1,8 +1,10 @@
 $ErrorActionPreference = "Stop"
 
-# 1. Pre-flight Check: Is Docker Running?
-docker info > $null 2>&1
-if ($LASTEXITCODE -ne 0) {
+try {
+    $null = docker info 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "Docker connection failed" }
+}
+catch {
     Write-Host "Error: Docker is not running or not accessible." -ForegroundColor Red
     Write-Host "Please start Docker Desktop and try again."
     exit 1
@@ -23,7 +25,8 @@ if (Get-Command "nvidia-smi" -ErrorAction SilentlyContinue) {
     Write-Host "[start] NVIDIA GPU detected. Enabling GPU support..."
     $COMPOSE_ARGS += "-f"
     $COMPOSE_ARGS += "compose.gpu.yml"
-} else {
+}
+else {
     Write-Host "[start] No NVIDIA GPU detected. Using CPU only..."
 }
 
