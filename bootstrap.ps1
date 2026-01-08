@@ -1,8 +1,10 @@
 $ErrorActionPreference = "Stop"
 
-# 1. Pre-flight Check: Is Docker Running?
-docker info > $null 2>&1
-if ($LASTEXITCODE -ne 0) {
+try {
+    $null = docker info 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "Docker connection failed" }
+}
+catch {
     Write-Host "Error: Docker is not running or not accessible." -ForegroundColor Red
     Write-Host "Please start Docker Desktop and try again."
     exit 1
@@ -25,19 +27,28 @@ if (Get-Command "nvidia-smi" -ErrorAction SilentlyContinue) {
     Write-Host "[bootstrap] NVIDIA GPU detected. Enabling GPU support..."
     $COMPOSE_ARGS += "-f"
     $COMPOSE_ARGS += "compose.bootstrap.gpu.yml"
-} else {
+}
+else {
     Write-Host "[bootstrap] No NVIDIA GPU detected. Using CPU only..."
 }
 
 Write-Host "[bootstrap] 1. Generating historical data (training mode)..."
-# We run 'run' for the generation service which is a standard container
-docker compose -p "$PROJECT_NAME" $COMPOSE_ARGS run --rm history-gen
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if (Test-Path "insight-backend/data/hist_with_anoms.csv") {
+    Write-Host "  -> Data already exists. Skipping generation." -ForegroundColor Yellow
+}
+else {
+    docker compose -p "$PROJECT_NAME" $COMPOSE_ARGS run --rm history-gen
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 
 Write-Host "[bootstrap] 2. Training model..."
-# We run 'run' for the trainer as it's a task
-docker compose -p "$PROJECT_NAME" $COMPOSE_ARGS run --rm trainer
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if (Test-Path "insight-backend/models/lstm_ae.pt") {
+    Write-Host "  -> Model already exists. Skipping training." -ForegroundColor Yellow
+}
+else {
+    docker compose -p "$PROJECT_NAME" $COMPOSE_ARGS run --rm trainer
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 
 Write-Host "[bootstrap] Setup Complete!"
 Write-Host "You can now run the main stack. We recommend using './start.ps1' to also auto-detect GPU."

@@ -3,6 +3,7 @@ services:
     build:
       context: ./insight-backend
       dockerfile: Dockerfile
+      target: cpu
     container_name: insight_trainer
 
     env_file:

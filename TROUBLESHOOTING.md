@@ -2,6 +2,8 @@
 
 Common issues and solutions for the Insight Stack.
 
+> For **Optimization System** issues (Bayesian optimizer, suggestions, WebIQ widgets), see **[Optimization Troubleshooting](insight-backend/optimization/TROUBLESHOOTING.md)**.
+
 ## Connectivity Issues
 
 ### "Endpoint not resolvable" (OPC UA)

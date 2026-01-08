@@ -1,5 +1,7 @@
 # Insight Backend — Simulator and Functional Tests
 
+> **[View API Reference](./API_REFERENCE.md)** - Documentation for all HTTP endpoints.
+
 ## Add the OPC UA simulator (optional)
 
 Start only the simulator:
@@ -14,6 +16,16 @@ To run without a simulator, set:
 # In compose for the 'insight' service (or environment)
 OPCUA_MODE=off
 ```
+
+---
+
+## Optimization System
+
+The Insight Backend includes a Bayesian Optimization system for adaptive parameter tuning.
+
+- **[Optimization Documentation](optimization/README.md)**: Full guide on architecture, configuration, and algorithms.
+- **[Algorithm Deep Dive](optimization/ALGORITHM.md)**: Details on the Bayesian optimization logic.
+- **[WebIQ Guide](optimization/WEBIQ_GUIDE.md)**: How to use the HMI widgets.
 
 ---
 

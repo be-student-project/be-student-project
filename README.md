@@ -33,7 +33,7 @@ This repository is organized into the following modules, each with its own docum
 
 - **[Configuration](CONFIGURATION.md)**: Environment variables and settings.
 - **[Troubleshooting](TROUBLESHOOTING.md)**: Solutions for common issues.
-- **[API Reference](API_REFERENCE.md)**: API documentation for the Insight Backend.
+- **[API Reference](insight-backend/API_REFERENCE.md)**: API documentation for the Insight Backend.
 - **[GPU Prerequisites](GPU_PREREQUISITES.md)**: Requirements for GPU acceleration.
 - **[ML Training & Dataset Generation](ML_TRAINING_AND_DATASET.md)**: Instructions for generating historical data and training.
 
@@ -42,6 +42,11 @@ This repository is organized into the following modules, each with its own docum
 ### 1. Prerequisite Checks
 
 Ensure you have Docker and Docker Compose installed.
+
+> **Windows Users**: If you are unable to run `.ps1` scripts, you may need to set the execution policy. Run the following command in PowerShell:
+> ```powershell
+> Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+> ```
 
 **Configuration:**
 Copy the example environment file:

@@ -16,4 +16,25 @@ The MCP server exposes tools that the LLM can call to retrieve information. It i
 
 The MCP server is typically deployed as a container within the Docker Compose stack. It communicates with the `insight-backend` and other services.
 
-See the root `docker-compose.yml` for deployment configurations.
+## File Structure
+ 
+ - `app/mcp_server.py`: Entry point for the FastMCP server.
+ - `app/tools/`: Implementation of MCP tools (Database, Explanation, etc.).
+ - `app/providers/`: Data providers for querying MySQL and other sources.
+ - `app/database_manager.py`: Async database connection logic.
+ - `models/`: GGUF model storage (mounted volume).
+ 
+ ## Configuration
+ 
+ The MCP server is configured via environment variables.
+ 
+ > **[View Full Configuration](../CONFIGURATION.md#mcp-server)** for details.
+ 
+ Key variables:
+ - `MODEL`: Path to the GGUF model.
+ - `PROFILE`: Performance profile (`cpu_only`, `gpu_accel`, `auto`).
+ - `LOG_LEVEL`: Logging verbosity.
+ 
+ ## Deployment
+ 
+ See the root `docker-compose.yml` for deployment configurations.

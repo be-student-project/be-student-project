@@ -37,6 +37,15 @@ d to configure the Insight Stack services. These variables are typically set in 
 | `DB_USER` | *(Required)* | Database username (from `.env`). |
 | `DB_PSW` | *(Required)* | Database password (from `.env`). |
 
+## Optimization (Insight Backend)
+> See **[Optimization Configuration](insight-backend/optimization/CONFIGURATION.md)** for the complete list of settings, target weights, and algorithm parameters.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OPTIMIZATION_ENABLED` | `off` | Master switch to enable the optimizer loop. |
+| `OPTIMIZATION_MODE` | `bayesian` | Algorithm: `bayesian` (recommended), `explore`, `exploit`, or `balanced`. |
+| `OPTIMIZATION_INTERVAL_SEC` | `60.0` | Seconds between optimization episodes. |
+
 ## Simulator
 
 | Variable | Default | Description |

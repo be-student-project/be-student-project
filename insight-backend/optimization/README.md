@@ -58,38 +58,40 @@ OPTIMIZATION_ENABLED=on
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        WebIQ HMI                                │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐          │
-│  │   Overview   │  │   Settings   │  │  Suggestions │          │
-│  │   Dashboard  │  │   Widget     │  │    Popup     │          │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘          │
-└─────────┼─────────────────┼─────────────────┼──────────────────┘
-          │                 │                 │
-          ▼                 ▼                 ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                     FastAPI Backend (:8088)                     │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────────┐ │
-│  │ /optimization│  │/optimization│  │   Optimization Runner   │ │
-│  │  /status    │  │/capabilities│  │   (Background Loop)     │ │
-│  │  /config    │  │/suggestions │  │                         │ │
-│  └─────────────┘  └─────────────┘  └───────────┬─────────────┘ │
-└────────────────────────────────────────────────┼────────────────┘
-                                                 │
-          ┌──────────────────────────────────────┼──────────────┐
-          │                                      ▼              │
-          │  ┌─────────────────┐    ┌─────────────────────────┐ │
-          │  │  OPC UA Server  │◄───│   Bayesian Optimizer    │ │
-          │  │   (Simulator)   │    │   (Gaussian Process)    │ │
-          │  └────────┬────────┘    └─────────────────────────┘ │
-          │           │                                         │
-          │           ▼                                         │
-          │  ┌─────────────────┐    ┌─────────────────────────┐ │
-          │  │  ML Anomaly     │    │      MySQL Database     │ │
-          │  │  Detection      │    │  (Episodes, Suggestions)│ │
-          │  └─────────────────┘    └─────────────────────────┘ │
-          └─────────────────────────────────────────────────────┘
+```mermaid
+graph TD
+    subgraph WebIQ [WebIQ HMI]
+        direction TB
+        Overview[Overview<br/>Dashboard]
+        Settings[Settings<br/>Widget]
+        Suggestions[Suggestions<br/>Popup]
+    end
+
+    subgraph Backend [FastAPI Backend :8088]
+        direction TB
+        API[API Endpoints<br/>/status, /config<br/>/capabilities]
+        Runner[Optimization Runner<br/>Background Loop]
+    end
+
+    subgraph Infrastructure
+        direction TB
+        OPC[OPC UA Server<br/>(Simulator/Machine)]
+        ML[ML Anomaly<br/>Detection]
+        DB[(MySQL Database)]
+        Optimizer[Bayesian Optimizer<br/>(Gaussian Process)]
+    end
+
+    Overview & Settings & Suggestions --> API
+    API --> Runner
+    
+    Runner -->|1. Get Setpoints| Optimizer
+    Optimizer -->|2. Suggest Params| Runner
+    Runner -->|3. Write Tags| OPC
+    OPC -->|4. Telemetry| ML
+    ML -->|5. Anomaly Score| Runner
+    Runner -->|6. Store Result| DB
+    Runner -->|7. Gen Suggestion| DB
+    DB -->|8. Show Pending| Suggestions
 ```
 
 ### Data Flow
@@ -217,21 +219,21 @@ insight-backend/optimization/
 ├── database_logger.py      # Automatic logging
 ├── database_integration.py # Query helpers
 ├── historical_pretraining.py # Pre-training from history
+├── historical_pretraining.py # Pre-training from history
 │
 ├── WebIq/                  # HMI widgets
 │   ├── optimization_settings.html
 │   ├── optimization_settings.ls.js
 │   └── optimization_details_popup.html
 │
-├── documentation/          # You are here
-│   ├── README.md           # This file
-│   ├── CONFIGURATION.md    # All settings
-│   ├── WEBIQ_GUIDE.md      # Widget usage
-│   ├── ALGORITHM.md        # Technical deep dive
-│   ├── DATABASE.md         # Schema and queries
-│   └── TROUBLESHOOTING.md  # Common issues
+├── tests/                  # Unit and integration tests
 │
-└── tests/                  # Unit and integration tests
+├── README.md           # This file
+├── CONFIGURATION.md    # All settings
+├── WEBIQ_GUIDE.md      # Widget usage
+├── ALGORITHM.md        # Technical deep dive
+├── DATABASE.md         # Schema and queries
+└── TROUBLESHOOTING.md  # Common issues
 ```
 
 ---

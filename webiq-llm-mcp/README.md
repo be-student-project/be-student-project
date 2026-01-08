@@ -2,6 +2,8 @@
 
 This directory contains the integration components for connecting the WebIQ HMI with the LLM via the Model Context Protocol (MCP).
 
+> **Note**: This module is currently under active development. The integration scripts and configuration files will be populated in upcoming releases.
+
 ## Purpose
 
 This module enables the WebIQ HMI to interact with the AI assistant, allowing users to ask natural language questions about the machine status, anomalies, and operational data.
