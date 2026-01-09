@@ -1,6 +1,6 @@
 # WebIQ Widget Guide
 
-Complete guide for the optimization widget in WebIQ.
+Complete guide for the optimization widget, AI-Chat widget and Anomalies widget in WebIQ.
 
 ---
 
@@ -14,6 +14,8 @@ Complete guide for the optimization widget in WebIQ.
 - [Suggestion System](#suggestion-system)
 - [Multi-Widget Setup](#multi-widget-setup)
 - [Styling & Customization](#styling--customization)
+- [AI Chat Widget](#ai-chat-widget)
+- [Anomaly List Widget](#anomaly-list-widget)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -322,6 +324,594 @@ Current setting in `optimization_settings.html`:
 
 ---
 
+## AI Chat Widget
+
+### Overview
+
+The AI Chat widget provides an interactive AI assistant interface for operators to:
+- Ask questions about machine operation
+- Get help with anomalies and issues
+- Receive context-aware guidance
+- Access system insights and recommendations
+
+### Files
+
+| File | Purpose |
+|------|---------|
+| `ai-widget.html` | Chat interface layout and styling |
+| `ai_chat_widget.ls.js` | Chat controller and API communication |
+
+---
+
+### Widget Layout
+
+```
+┌─────────────────────────────────┐
+│ Prompt                          │
+│ ┌─────────────────────────────┐ │
+│ │ Enter your question...      │ │
+│ │                             │ │
+│ └─────────────────────────────┘ │
+│ [Ask]            [Clear]        │
+│ Status: idle                    │
+├─────────────────────────────────┤
+│ Assistant                       │
+│ ┌─────────────────────────────┐ │
+│ │ Response will appear here   │ │
+│ │                             │ │
+│ └─────────────────────────────┘ │
+└─────────────────────────────────┐
+```
+
+### Adding to WebIQ
+
+1. Insert Custom Widget → Select ai-widget
+2. Widget connects to AI service automatically
+3. No additional configuration required
+
+---
+
+### Using the Chat
+
+#### Asking Questions
+
+1. Type question in the **Prompt** textarea
+2. Click **Ask** button
+3. Watch status indicator for progress
+4. Response streams into **Assistant** area
+
+#### Example Questions
+
+- "What is causing the current anomaly?"
+- "How can I improve machine throughput?"
+- "Explain the last suggestion"
+- "What parameters affect quality?"
+
+#### Clear Button
+
+Clears the prompt textarea for new input. Does not clear the assistant response.
+
+---
+
+### Status Indicators
+
+| Status | Meaning |
+|--------|---------|
+| **idle** | Ready for new question |
+| **waiting for response** | Request sent, awaiting AI |
+| **receiving response** | Streaming answer from AI |
+| **busy** | Server processing queue |
+| **error** | Failed to get response |
+| **timeout** | No response received (2 min) |
+
+Status indicator shows color-coded background:
+- Gray: idle
+- Yellow/pulsing: waiting/busy
+- Green: working/receiving
+- Red: error/timeout
+
+### Queue Position
+
+When backend is busy, status shows:
+```
+busy (Queue position: 2)
+```
+
+Indicates how many requests ahead in queue.
+
+---
+
+### Virtual Items
+
+Chat widget uses WebIQ virtual items for data binding:
+
+| Virtual Item | Purpose |
+|--------------|---------|
+| `virtual:AI_Query` | Current prompt text |
+| `virtual:AI_Response` | Assistant's answer |
+| `virtual:AI_Status` | Connection/processing status |
+| `virtual:AI_Queue` | Queue position (if busy) |
+| `virtual:AI_ContextTitle` | Anomaly context title |
+| `virtual:AI_ContextBody` | Full anomaly context |
+| `virtual:AI_SelectedAnomaly` | Selected anomaly ID |
+
+### Integration with Anomalies
+
+When "Open in chat" is clicked from anomaly widget:
+1. `AI_Query` is pre-filled with anomaly context
+2. `AI_ContextBody` contains full anomaly details
+3. Operator can immediately ask questions
+
+---
+
+### Configuration
+
+#### Backend URL
+
+Set in `ai_chat_widget.ls.js`:
+
+```javascript
+const BASE_URL = "http://127.0.0.1:8090";
+```
+
+Update to match your AI service endpoint.
+
+#### Item Names
+
+Customize virtual item names if needed:
+
+```javascript
+const PROMPT_ITEM = "virtual:AI_Query";
+const ANSWER_ITEM = "virtual:AI_Response";
+const STATUS_ITEM = "virtual:AI_Status";
+```
+
+#### Timeout
+
+Default response timeout: 120 seconds (2 minutes)
+
+Adjust in `ai_chat_widget.ls.js`:
+```javascript
+setTimeout(function () {
+  // timeout logic
+}, 120000); // milliseconds
+```
+
+---
+
+### User Actions
+
+Widget calls WebIQ user actions for AI requests:
+
+| Action | Purpose |
+|--------|---------|
+| `ai-ask-stream` | Streaming chat request |
+| `ai-ask-once` | Single-shot request (fallback) |
+
+Ensure these user actions are registered in WebIQ.
+
+---
+
+### Styling
+
+#### CSS Classes
+
+| Class | Element |
+|-------|---------|
+| `.ai-panel` | Main container |
+| `.ai-card` | Prompt/answer sections |
+| `.ai-prompt` | Question textarea |
+| `.ai-answer` | Response textarea |
+| `.ai-status` | Status indicator |
+| `.ai-btn` | Action buttons |
+
+#### Status Colors
+
+```css
+.ai-status.status-idle { color: #6b7280; }
+.ai-status.status-busy { color: #f59e0b; }
+.ai-status.status-working { color: #22c55e; }
+.ai-status.status-error { color: #ef4444; }
+```
+
+#### Customization
+
+Override styles in custom stylesheet:
+
+```css
+.ai-panel {
+  background: #161b24;
+  color: #f9fafb;
+}
+
+.ai-btn {
+  background: #00e0c6;
+  color: #042326;
+}
+```
+
+---
+
+## Anomaly List Widget
+
+### Overview
+
+The Anomaly List widget displays detected anomalies with:
+- Real-time anomaly monitoring
+- Severity classification and filtering
+- Detailed anomaly information
+- AI advisor actions and recommendations
+- Direct integration with AI chat
+
+### Files
+
+| File | Purpose |
+|------|---------|
+| `anomalies_widget.html` | Anomaly list layout and styling |
+| `anomalies_ls.js` | Controller, backend integration, filtering |
+
+---
+
+### Widget Layout
+
+```
+┌─────────────────────────────────────────────────┐
+│ Anomaly List    [Acknowledge] [Acknowledge all] │
+│ [✓] Errors [✓] Warnings [✓] Notifications       │
+│ Filter: ____________________                    │
+├─────────────────┬───────────────────────────────┤
+│ List            │ Detail                        │
+│ ┌─────────────┐ │ No anomaly selected          │
+│ │ LEV. ID     │ │                              │
+│ │ 🔴 3 12:30  │ │                              │
+│ │ Machine1    │ │                              │
+│ └─────────────┘ │                              │
+│ 2 entries       │ [Acknowledge] [Open in chat] │
+└─────────────────┴───────────────────────────────┘
+```
+
+---
+
+### Anomaly Table Columns
+
+| Column | Description |
+|--------|-------------|
+| **LEV.** | Severity level (0-3) with color pill |
+| **ID** | Unique anomaly identifier |
+| **Started** | Timestamp when detected |
+| **Equipment** | Affected equipment/machine |
+| **Type** | Anomaly classification |
+| **Tag** | Affected OPC UA tag |
+| **Score** | Anomaly score (0-1) |
+| **Ack.** | Acknowledgment status (Yes/No) |
+
+---
+
+### Severity Levels
+
+| Level | Label | Color | Meaning |
+|-------|-------|-------|---------|
+| 0 | Info | Gray | Informational, no action needed |
+| 1 | Info | Green | Normal operation info |
+| 2 | Warning | Yellow | Attention required |
+| 3 | Error | Red | Critical issue, immediate action |
+
+### Severity Pill Display
+
+```
+┌────────────┐
+│ Warning    │  ← Yellow background
+└────────────┘
+
+┌────────────┐
+│ Error      │  ← Red background
+└────────────┘
+```
+
+---
+
+### Filtering Anomalies
+
+#### Severity Chips
+
+Toggle anomaly types:
+- **Errors** (severity 3): Critical issues
+- **Warnings** (severity 2): Caution items
+- **Notifications** (severity 0-1): Info messages
+
+Click chip to enable/disable that severity level.
+
+#### Text Filter
+
+Search by:
+- Equipment name
+- Anomaly type
+- Affected tag
+- Description text
+
+Type in filter box, results update immediately.
+
+---
+
+### Viewing Anomaly Details
+
+1. Click any row in the anomaly table
+2. Right panel shows full details:
+   - Title and severity badge
+   - Equipment, started time, status
+   - Full description
+   - AI advisor actions (if available)
+3. Selected row highlights with cyan accent
+
+### Detail Panel Sections
+
+| Section | Content |
+|---------|---------|
+| **Header** | Title, severity badge |
+| **Meta** | Equipment, started time, status |
+| **Description** | Full anomaly explanation |
+| **Advisor Actions** | Recommended steps from AI |
+
+---
+
+### Acknowledging Anomalies
+
+#### Single Acknowledgment
+
+1. Select anomaly from list
+2. Click **Acknowledge** in detail panel
+3. Anomaly marked as acknowledged
+4. Refreshes from backend
+
+#### Acknowledge All
+
+1. Click **Acknowledge all** in header
+2. All visible anomalies marked
+3. Confirmation in console/logs
+
+### Acknowledgment Effects
+
+- Sets `is_acknowledged: true` on anomaly
+- Status changes to "Ack." in detail
+- Anomaly may be filtered out (depending on backend config)
+- Backend API: `POST /anomalies/{id}/ack`
+
+---
+
+### AI Chat Integration
+
+#### Open in Chat
+
+1. Select anomaly from list
+2. Click **Open in chat** button
+3. AI chat widget receives:
+   - Full anomaly context
+   - Feature contributions
+   - Advisor actions
+   - Pre-filled prompt
+
+#### Context Provided
+
+```
+Anomaly context
+----------------
+ID: 42
+Equipment: Machine1
+Type: HighAnomalyScore
+Tag: ChuckSpeedRPM
+Score: 0.875
+Severity: 3
+Started: 2026-01-09 14:23:15
+
+Description:
+Detected unusual pattern in chuck speed...
+
+Feature contributions:
+ChuckSpeedRPM: 0.456
+FilmTension: 0.234
+...
+
+Advisor actions:
+1. Check chuck speed sensor calibration
+2. Inspect mechanical components
+3. Review recent parameter changes
+
+Help me resolve this
+```
+
+Operator can then ask specific questions about the anomaly.
+
+---
+
+### Backend Integration
+
+#### Polling
+
+Widget polls backend every 5 seconds:
+
+```javascript
+const POLL_INTERVAL_MS = 5000;
+```
+
+Adjust in `anomalies_ls.js` if needed.
+
+#### Backend URL
+
+```javascript
+const INSIGHT_BASE_URL = "http://localhost:8088";
+```
+
+Update to match your backend server.
+
+#### Endpoints Used
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/anomalies?status=unacknowledged&limit=100` | GET | Fetch active anomalies |
+| `/anomalies/{id}/ack` | POST | Acknowledge single anomaly |
+
+---
+
+### Configuration
+
+#### Visible Anomalies
+
+Default query parameters:
+- `status=unacknowledged`: Only show unacknowledged
+- `limit=100`: Maximum 100 anomalies
+
+Modify in `anomalies_ls.js`:
+
+```javascript
+const url = INSIGHT_BASE_URL + 
+  "/anomalies?status=unacknowledged&limit=100";
+```
+
+#### Auto-refresh
+
+Automatic refresh every 5 seconds. To change:
+
+```javascript
+const POLL_INTERVAL_MS = 10000; // 10 seconds
+```
+
+Or disable auto-refresh, use manual refresh button only.
+
+---
+
+### Virtual Items Integration
+
+Widget writes to virtual items for external access:
+
+| Virtual Item | Purpose |
+|--------------|---------|
+| `AI_ContextTitle` | Selected anomaly title |
+| `AI_ContextBody` | Full context for chat |
+| `AI_SelectedAnomaly` | Selected anomaly ID |
+| `AI_Query` | Pre-filled chat prompt |
+
+Also writes to variable store:
+
+| Variable | Purpose |
+|----------|---------|
+| `SelectedAnomalyAction` | Last action taken (e.g., "ack:42") |
+
+---
+
+### Styling & Customization
+
+#### CSS Variables
+
+```css
+:root {
+  --anomaly-bg: #161b24;
+  --anomaly-card-bg: #0f172a;
+  --anomaly-border: #1f2937;
+  --anomaly-text: #f9fafb;
+  --anomaly-accent: #00e0c6;
+}
+```
+
+#### Severity Colors
+
+```css
+.ai-sev-0 { background: #111827; color: #9ca3af; }
+.ai-sev-1 { background: #22c55e1f; color: #22c55e; }
+.ai-sev-2 { background: #eab3081f; color: #eab308; }
+.ai-sev-3 { background: #ef44441f; color: #ef4444; }
+```
+
+#### Responsive Layout
+
+At narrow widths (<900px), layout switches to vertical:
+
+```css
+@media (max-width: 900px) {
+  .ai-anomaly-layout {
+    flex-direction: column;
+  }
+}
+```
+
+List appears above detail panel on mobile/small screens.
+
+---
+
+### Button Actions
+
+#### Toolbar Buttons
+
+| Button | Data Attribute | Action |
+|--------|----------------|--------|
+| Acknowledge | `data-ai-action="ack-selected"` | Ack selected anomaly |
+| Acknowledge all | `data-ai-action="ack-all"` | Ack all visible anomalies |
+| Refresh | `data-ai-action="refresh"` | Manual refresh from backend |
+
+#### Detail Panel Buttons
+
+| Button | Data Attribute | Action |
+|--------|----------------|--------|
+| Acknowledge | `data-ai-action="ack-selected-detail"` | Ack from detail view |
+| Open in chat | `data-ai-action="open-chat-context"` | Send to AI chat |
+
+All buttons call `handleButtonClick()` event handler.
+
+---
+
+### Data Mapping
+
+#### Severity Mapping
+
+Widget checks multiple fields for severity:
+
+```javascript
+function mapSeverity(item) {
+  if (typeof item.severity_advisor_code === "number") 
+    return item.severity_advisor_code;
+  if (typeof item.severity_model === "number")
+    return item.severity_model;
+  if (typeof item.severity === "number")
+    return item.severity;
+  return 0;
+}
+```
+
+#### Acknowledgment Status
+
+Checks multiple field names for compatibility:
+
+```javascript
+function mapAck(item) {
+  if (typeof item.is_acknowledged !== "undefined")
+    return !!item.is_acknowledged;
+  if (typeof item.acknowledged !== "undefined")
+    return !!item.acknowledged;
+  return false;
+}
+```
+
+---
+
+### Feature Contributions
+
+Detail panel includes feature contribution data for AI analysis:
+
+```javascript
+if (item.context_snapshot && 
+    item.context_snapshot.per_feature) {
+  // Sort by absolute contribution value
+  const sortedFeatures = Object.keys(perFeature)
+    .map(key => ({ name: key, value: perFeature[key] }))
+    .sort((a, b) => 
+      Math.abs(b.value) - Math.abs(a.value)
+    );
+}
+```
+
+Helps AI chat provide better context-aware recommendations.
+
+---
+
 ## Troubleshooting
 
 ### Widget Shows "Offline"
@@ -395,3 +985,123 @@ Ensure CSS has:
 |-----|---------|
 | `opt_hidden_params_{id}` | JSON array of hidden tag names |
 | `opt_expanded_{id}` | Widget expansion state |
+---
+
+### AI Chat Issues
+
+#### No Response from AI
+
+1. Check AI service is running on configured port
+2. Verify `BASE_URL` in `ai_chat_widget.ls.js`
+3. Check browser console for network errors
+4. Ensure user actions `ai-ask-stream` is registered
+
+#### Status Stuck on "waiting for response"
+
+1. Check 2-minute timeout hasn't been reached
+2. Verify backend AI service is processing
+3. Look for queue position indicator
+4. Try refreshing the page
+
+#### Response Not Streaming
+
+1. Ensure `ai-ask-stream` action is available
+2. Check virtual items are properly bound
+3. Verify WebIQ ItemManager access
+4. Check browser console for JavaScript errors
+
+#### Widget Not Found Error
+
+Widget shows: "AI widget not found: ensure HTML root has id='ai-panel'"
+
+**Fix:**
+1. Verify `ai-widget.html` has `<div id="ai-panel">`
+2. Check widget loaded correctly in iX Developer
+3. Ensure no duplicate IDs in page
+
+#### Virtual Items Not Updating
+
+1. Check ItemManager is available: `shmi.requires("visuals.session.ItemManager")`
+2. Verify virtual items exist in WebIQ configuration
+3. Check browser console for write errors
+4. Ensure item names match exactly (case-sensitive)
+
+---
+
+### Anomaly Widget Issues
+
+#### No Anomalies Appear
+
+1. Check backend URL: `http://localhost:8088/anomalies`
+2. Verify anomalies exist in database
+3. Check query parameters (status, limit)
+4. Review browser console for fetch errors
+
+#### Poll Not Working
+
+1. Verify `POLL_INTERVAL_MS` is set correctly
+2. Check `pollTimer` is not null
+3. Ensure `self.onDisable` hasn't cleared timer
+4. Check browser console for repeated errors
+
+#### Cannot Acknowledge Anomalies
+
+1. Verify backend endpoint: `POST /anomalies/{id}/ack`
+2. Check CORS headers if cross-origin
+3. Ensure backend accepts JSON body
+4. Review network tab for response codes
+
+#### Filter Not Working
+
+1. Check text input has correct ID: `ai-anomaly-filter-text`
+2. Verify chip checkboxes have `data-ai-filter` attribute
+3. Ensure `filterItems()` is called on input
+4. Check browser console for errors
+
+#### Detail Panel Empty
+
+1. Verify row click handler is attached
+2. Check `selectedId` is set correctly
+3. Ensure `renderDetail()` receives valid item
+4. Look for missing detail element IDs
+
+#### Open in Chat Not Working
+
+1. Verify AI chat widget is on same page/view
+2. Check virtual items are being written
+3. Ensure `writeVirtual()` function works
+4. Verify AI chat widget reads context items
+
+#### Table Layout Broken
+
+1. Check CSS classes are properly defined
+2. Verify responsive media queries are active
+3. Ensure no conflicting styles from parent
+4. Check browser zoom level
+
+---
+
+### Integration Issues
+
+#### Chat Not Receiving Anomaly Context
+
+1. Verify both widgets use same virtual item names
+2. Check `AI_ContextBody` is written correctly
+3. Ensure chat widget polls for item changes
+4. Review timing of writes vs reads
+
+#### Multiple Widgets Conflict
+
+1. Ensure unique widget IDs if multiple instances
+2. Check localStorage keys don't overlap
+3. Verify backend queries use correct equipment parameter
+4. Ensure each widget has separate polling timer
+
+#### Performance Degradation
+
+1. Reduce anomaly polling frequency (increase `POLL_INTERVAL_MS`)
+2. Limit anomaly query results (reduce `limit` parameter)
+3. Disable auto-refresh, use manual refresh only
+4. Check for memory leaks in browser console
+
+---
